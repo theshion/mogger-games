@@ -17,7 +17,7 @@ export const fill = (el, ...kids) => el.replaceChildren(...kids.flat(3).filter((
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const PATHS = {
-  back: 'M15 5l-7 7 7 7', close: 'M5 5l14 14M19 5L5 19', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14',
+  back: 'M15 5l-7 7 7 7', check: 'M5 12.500l4.500 4.500L19 7.500', close: 'M5 5l14 14M19 5L5 19', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14',
   play: 'M7 4.5v15l12-7.5z', rank: 'M4 20V11h5v9M9.500 20V4h5v16M15 20v-6h5v6', me: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4.500 20.500c1-4 4-5.500 7.500-5.500s6.500 1.500 7.500 5.500',
   say: 'M4 5h16v11H10l-5 4v-4H4z', sound: 'M4 9.500v5h3.500L12 19V5L7.500 9.500zM16 9c1.500 1.800 1.500 4.200 0 6M18.500 6.500c3 3.300 3 7.700 0 11', mute: 'M4 9.500v5h3.500L12 19V5L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5',
   rules: 'M5 4h11l3 3v13H5zM9 10h6M9 14h6', share: 'M12 15V4M8 7.500L12 3.500l4 4M6 12v8h12v-8', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', mix: 'M3 7h4l9 10h5M3 17h4l3-3.300M13 10.300L16 7h5M18.500 4.500L21 7l-2.500 2.500M18.500 14.500L21 17l-2.500 2.500',

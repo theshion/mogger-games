@@ -5,17 +5,18 @@ import { cfg, log, ROOT } from './config.js';
 import * as db from './db.js';
 import { Room, rooms, hooks } from './rooms.js';
 import { GAMES, TITLES } from './games/index.js';
+import * as chat from './chat.js';
 
-export const me = { username: '', direct: false };
-const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+export const me = { id: 0, username: '', direct: false, inline: false };
+export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function api(method, body = {}, file) {
-  const opt = { method: 'POST', signal: AbortSignal.timeout(method === 'getUpdates' ? 65000 : 20000) };
-  if (file) {
+  const files = [file || []].flat(), opt = { method: 'POST', signal: AbortSignal.timeout(method === 'getUpdates' || files.length > 1 ? 65000 : 20000) };
+  if (files.length) {
     opt.body = new FormData();
     for (const [k, v] of Object.entries(body)) opt.body.set(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
-    opt.body.set(file.field, new Blob([fs.readFileSync(file.path)]), path.basename(file.path));
+    for (const f of files) opt.body.set(f.field, new Blob([fs.readFileSync(f.path)]), path.basename(f.path));
   } else { opt.headers = { 'content-type': 'application/json' }; opt.body = JSON.stringify(body); }
   let r;
   try { r = await (await fetch(`${cfg.api}/bot${cfg.token}/${method}`, opt)).json(); } catch (e) { throw new Error(`${method}: ${e.name}`); } // never the address: it holds the token
@@ -27,7 +28,9 @@ export async function api(method, body = {}, file) {
 // goes through the bot's private chat, which shows the button there.
 export const link = (start) => (me.direct ? `https://t.me/${me.username}?startapp=${start}` : `https://t.me/${me.username}?start=${start}`);
 
-const COMMANDS = [['play', 'Pick a game'], ['uno', 'Open an Uno table'], ['ludo', 'Open a Ludo table'], ['snakes', 'Open a Snakes & Ladders table'], ['top', 'This week\'s best players'], ['help', 'How it works']];
+const COMMANDS = [['play', 'Pick a game'], ['uno', 'Open an Uno table'], ['ludo', 'Open a Ludo table'], ['snakes', 'Open a Snakes & Ladders table'], ['join', 'Join a table, add its code for a certain one'], ['modes', 'All games and modes'], ['top', 'This week\'s best players'], ['help', 'How it works']];
+const IN_GROUP = [...COMMANDS.slice(0, 5), ['begin', 'Start the game, for the host'], ['invite', 'Call people to the table'], ['skipturn', 'Skip a player who takes too long'], ['leave', 'Leave the table'], ['close', 'Close the table'], ...COMMANDS.slice(5)];
+const commandList = (list, scope) => ({ commands: list.map(([command, description]) => ({ command, description })), ...(scope ? { scope } : {}) });
 const open = (text, start = '') => ({ text, web_app: { url: `${cfg.url}/${start ? `?start=${start}` : ''}` }, style: 'primary' });
 const cover = (name) => path.join(ROOT, 'public', 'img', `${name}.jpg`);
 
@@ -40,7 +43,7 @@ async function photo(chat, name, caption, keyboard, extra = {}) {
   return m;
 }
 
-function tableText(room) {
+export function tableText(room) {
   const names = room.seats.map((s) => (s.bot ? `${s.name} (computer)` : esc(s.name)));
   const head = `<b>${esc(TITLES[room.game])}</b> · ${room.G.modes[room.mode].name}`;
   if (room.phase === 'end') {
@@ -48,23 +51,38 @@ function tableText(room) {
     return `${head}\n\n<b>${room.result[0].seats.map((s) => names[s]).join(' + ')} won</b>\n<blockquote>${lines.join('\n')}</blockquote>`;
   }
   const who = names.length ? `<blockquote>${names.map((n, i) => `<b>${i + 1}</b>  ${n}`).join('\n')}</blockquote>` : '<blockquote>Nobody yet, be the first</blockquote>';
-  return room.phase === 'play' ? `${head}\n\n<b>Playing now</b>\n${who}` : `${head}\n\n<b>${names.length < room.cap ? 'Table is open' : 'Table is full'}</b> · ${names.length} of ${room.cap}\n${who}\n<i>${names.length < room.cap ? 'Tap join, the host starts the game' : 'The host can start the game now'}</i>`;
+  return room.phase === 'play' ? `${head}\n\n<b>Playing now</b>\n${who}` : `${head}\n\n<b>${names.length < room.cap ? 'Table is open' : 'Table is full'}</b> · ${names.length} of ${room.cap}\n${who}\n${chat.inChat(room) ? '<i>Play right here with cards, or in the app</i>' : `<i>${names.length < room.cap ? 'Tap join, the host starts the game' : 'The host can start the game now'}</i>`}\n\nTable code: <code>${room.code}</code>`;
 }
-const tableKeys = (room) => (room.phase === 'end' ? [[{ text: 'Play again', callback_data: `new:${room.game}:${room.mode}`, style: 'success' }]]
-  : [[{ text: room.phase === 'play' ? 'Watch' : room.seats.length < room.cap ? 'Join the table' : 'Open the table', url: link(`r_${room.code}`), style: room.phase === 'play' ? undefined : 'primary' }]]);
+const tableKeys = (room) => (room.phase === 'lobby' && chat.inChat(room) ? chat.lobbyKeys(room) : room.phase === 'end' ? [[{ text: 'Play again', callback_data: `new:${room.game}:${room.mode}`, style: 'success' }]]
+  : [[{ text: room.phase === 'play' ? 'Watch' : room.seats.length < room.cap ? 'Join the table' : 'Open the table', url: link(`r_${room.code}`), style: room.phase === 'play' ? undefined : 'primary' }], ...(room.phase === 'lobby' ? [[chat.inviteKey(room)]] : [])]);
 
-async function openTable(chat, game, mode, from, reply) {
-  const user = db.login(from), room = new Room({ game, mode, chat: { id: chat.id }, host: user.uid });
-  room.chat.text = tableText(room);
-  try {
-    const m = await photo(chat.id, game, room.chat.text, tableKeys(room), reply ? { reply_parameters: { message_id: reply, allow_sending_without_reply: true } } : {});
-    room.chat.msg = m.message_id;
-  } catch (e) { room.close(); throw e; }
+// Post the table, or move it down to the newest message.
+export async function sendTable(room, more = '', extra = {}) {
+  const old = room.chat.msg;
+  room.chat.msg = 0; room.chat.text = tableText(room) + more;
+  const m = await photo(room.chat.id, room.game, room.chat.text, tableKeys(room), { ...(room.chat.topic ? { message_thread_id: room.chat.topic } : {}), ...extra });
+  room.chat.msg = m.message_id;
+  if (old) api('deleteMessage', { chat_id: room.chat.id, message_id: old }).catch(() => {});
+  hooks.changed(room); // somebody may have joined meanwhile
+}
+async function openTable(where, game, mode, from, m) {
+  if (!me.inline || !me.direct) await meet().catch(() => {}); // perhaps it was just switched on
+  const user = db.login(from), extra = m ? { reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true } } : {};
+  const mine = [...rooms.values()].find((r) => r.chat?.id === where.id && r.phase === 'lobby' && r.host === user.uid && r.game === game && r.chat.msg);
+  if (mine) { if (mode !== 'classic' && mine.humans().length <= (GAMES[game].modes[mode].seats || 99)) mine.setMode(mode); return sendTable(mine, '', extra); }
+  const room = new Room({ game, mode, chat: { id: where.id, ...(m?.is_topic_message ? { topic: m.message_thread_id } : {}) }, host: user.uid });
+  try { if (chat.inChat(room)) room.joinChat(user); await sendTable(room, '', extra); } catch (e) { room.close(); throw e; }
+  if (chat.inChat(room)) chat.makePack(user.uid);
+}
+async function meet() {
+  const m = await api('getMe');
+  Object.assign(me, { id: m.id, username: m.username, direct: !!m.has_main_web_app, inline: !!m.supports_inline_queries });
 }
 
 // Keep the table message in the group up to date, at most once every three seconds.
 const dirty = new Map();
-hooks.changed = (room) => {
+hooks.changed = (room, ev) => {
+  chat.follow(room, ev);
   if (!room.chat?.msg || dirty.has(room.code)) return;
   dirty.set(room.code, setTimeout(async () => {
     dirty.delete(room.code);
@@ -76,27 +94,41 @@ hooks.changed = (room) => {
   }, 3000));
 };
 
-const HOME_TEXT = '<b>Mogger Games</b>\n\nUno, Ludo and Snakes & Ladders with your friends, live, right here in Telegram.\n\n<blockquote><b>In a group:</b> Send /uno, /ludo or /snakes\n<b>With friends:</b> Share your table link\n<b>Alone:</b> Quick match or the computer</blockquote>'.replace('Snakes & ', 'Snakes &amp; ');
+const HOME_TEXT = '<b>Mogger Games</b>\n\nUno, Ludo and Snakes & Ladders with your friends, live, right here in Telegram.\n\n<blockquote><b>In a group:</b> Send /play and pick a game\n<b>With friends:</b> Share your table link\n<b>Alone:</b> Quick match or the computer</blockquote>'.replace('Snakes & ', 'Snakes &amp; ');
+const GROUP_TEXT = '<b>Mogger Games</b>\n\n<blockquote>/play Pick a game\n/join Join the table\n/begin Start the game\n/invite Call people to the table\n/modes All games and modes\n/top Best in this group</blockquote>\n\nUno runs right here in the chat and in the app. Ludo and Snakes &amp; Ladders open in the app.';
 const pickKeys = Object.keys(GAMES).map((g) => ({ text: g === 'snakes' ? 'Snakes' : TITLES[g], callback_data: `new:${g}:classic`, style: 'primary' }));
 
 async function onMessage(m) {
+  if (m.via_bot?.id === me.id) return m.from && m.chat.type !== 'private' ? chat.played(m) : undefined;
   const text = m.text || '', cmd = text.match(/^\/([a-z]+)(?:@(\w+))?(?:\s+(\S+))?/i);
   if (!cmd || (cmd[2] && cmd[2].toLowerCase() !== me.username.toLowerCase()) || !m.from || m.from.is_bot) return;
-  const name = cmd[1].toLowerCase(), arg = cmd[3] || '', dm = m.chat.type === 'private';
+  let name = cmd[1].toLowerCase(), arg = cmd[3] || '';
+  const dm = m.chat.type === 'private';
+  if (name === 'play' && Object.hasOwn(GAMES, arg.toLowerCase())) { name = arg.toLowerCase(); arg = ''; }
+  if (name === 'modes') return api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', text: chat.modesText() });
   if (name === 'top') {
     const list = db.top({ span: 'week', chat: dm ? 0 : m.chat.id, limit: 10 });
     const rows = list.map((u, i) => `<b>${i + 1}</b>  ${esc(u.name)} · ${u.xp} XP · ${u.wins} ${u.wins === 1 ? 'win' : 'wins'}`);
     return api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', text: list.length ? `<b>${dm ? 'Best players' : 'Best in this group'}</b> · this week\n<blockquote>${rows.join('\n')}</blockquote>` : '<b>Nobody on the board yet</b>\nSend /uno, /ludo or /snakes to start' });
   }
   if (dm) {
+    chat.makePack(m.from.id);
+    if (name === 'join') {
+      const code = arg.toUpperCase().replace(/[^A-Z0-9]/g, ''), room = rooms.get(code);
+      return api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', ...(room ? { text: `<b>${esc(TITLES[room.game])}</b> · table ${room.code}\nTap to sit down`, reply_markup: { inline_keyboard: [[open('Join the table', `r_${code}`)]] } } : { text: code ? 'No table with that code' : 'Send the code too, like <code>/join ABCDE</code>' }) });
+    }
     const known = /^(r|g_[a-z]+)_[A-Z0-9]{4,12}$/.test(arg);
     if (name === 'start' && known) return api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', text: '<b>Your table is ready</b>\nTap to sit down', reply_markup: { inline_keyboard: [[open('Join the table', arg)]] } });
     if (GAMES[name]) return photo(m.chat.id, name, `<b>${esc(TITLES[name])}</b>\nPick a mode and play`, [[open('Play', `o_${name}`)]]);
     if (['start', 'help', 'play'].includes(name)) return photo(m.chat.id, 'home', HOME_TEXT, [[open('Play')], [{ text: 'Add to a group', url: `https://t.me/${me.username}?startgroup=true` }]]);
     return;
   }
-  if (GAMES[name]) return openTable(m.chat, name, Object.hasOwn(GAMES[name].modes, arg) ? arg : 'classic', m.from, m.message_id);
-  if (['play', 'help', 'start'].includes(name)) return photo(m.chat.id, 'home', '<b>What are we playing?</b>\nPick a game and I open a table', [pickKeys]);
+  if (Object.hasOwn(GAMES, name)) return openTable(m.chat, name, Object.hasOwn(GAMES[name].modes, arg.toLowerCase()) ? arg.toLowerCase() : 'classic', m.from, m);
+  if (name === 'play' && arg && !cmd[2]) return; // "/play some song" is for a music bot
+  if (await chat.command(name, arg, m)) return;
+  const topic = m.is_topic_message ? { message_thread_id: m.message_thread_id } : {};
+  if (name === 'play') return photo(m.chat.id, 'home', '<b>What are we playing?</b>\nPick a game and I open a table', [pickKeys], topic);
+  if (['help', 'start'].includes(name)) return photo(m.chat.id, 'home', GROUP_TEXT, [pickKeys], topic);
 }
 
 // The first time only, and only what the owner has left empty: bio, description and picture.
@@ -113,6 +145,9 @@ async function dressUp(id) {
 
 const taps = new Map();
 async function onCallback(q) {
+  const old = /^t:again:(\w+)$/.exec(q.data || '');
+  if (old && !rooms.has(old[1])) q.data = 'new:uno:classic'; // that table is long gone
+  else if (q.data?.startsWith('t:')) return chat.tap(q);
   const [, game, mode] = (q.data || '').match(/^new:(\w+):(\w+)$/) || [];
   if (!game || !Object.hasOwn(GAMES, game) || !q.message) return api('answerCallbackQuery', { callback_query_id: q.id });
   const key = q.message.chat.id;
@@ -122,9 +157,17 @@ async function onCallback(q) {
   await openTable(q.message.chat, game, mode, q.from);
 }
 
+// Added to a group: say hello, and give the group its own command list right away.
+async function onMember(u) {
+  const now = u.new_chat_member?.status, was = u.old_chat_member?.status;
+  if (!/group$/.test(u.chat.type) || !['member', 'administrator'].includes(now)) return;
+  await api('setMyCommands', commandList(IN_GROUP, { type: 'chat', chat_id: u.chat.id })).catch((e) => log(e.message));
+  if (['left', 'kicked', undefined].includes(was)) await photo(u.chat.id, 'home', GROUP_TEXT, [pickKeys]);
+}
+
 const onInline = (q) => api('answerInlineQuery', {
   inline_query_id: q.id, cache_time: 0, is_personal: true,
-  results: Object.keys(GAMES).map((g) => {
+  results: chat.cards(q) || Object.keys(GAMES).map((g) => {
     const code = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[b % 31]).join('');
     return { type: 'article', id: code, title: TITLES[g], description: 'Open a table in this chat', thumbnail_url: `${cfg.url}/img/${g}-t.jpg`,
       input_message_content: { message_text: `<b>${esc(TITLES[g])}</b>\nA table is open, come and play`, parse_mode: 'HTML' }, reply_markup: { inline_keyboard: [[{ text: 'Join the table', url: link(`g_${g}_${code}`), style: 'primary' }]] } };
@@ -165,18 +208,19 @@ async function fetchAvatar(u, file, none) {
 export async function run() {
   if (!cfg.token) return log('No BOT_TOKEN: the bot is off');
   for (let wait = 3; ; wait = Math.min(wait * 2, 60)) {
-    try { const m = await api('getMe'); me.id = m.id; me.username = m.username; me.direct = !!m.has_main_web_app; break; } catch (e) {
+    try { await meet(); break; } catch (e) {
       if (e.code === 401 || e.code === 404) return log('Telegram does not know this BOT_TOKEN. Check it in .env');
       log(e.message); await sleep(wait * 1000);
     }
   }
-  log(`Bot @${me.username} is on.`, me.direct ? 'Links open the app directly.' : 'Tip: set the main Mini App in BotFather so links open the app directly.');
-  const setup = [['setMyCommands', { commands: COMMANDS.map(([command, description]) => ({ command, description })) }]];
+  log(`Bot @${me.username} is on.`, me.direct ? 'Links open the app directly.' : 'Tip: set the main Mini App in BotFather so links open the app directly.', me.inline ? '' : 'Tip: turn on Inline Mode in BotFather to play Uno in group chats.');
+  const setup = [['setMyCommands', commandList(COMMANDS)], ['setMyCommands', commandList(COMMANDS, { type: 'all_private_chats' })], ['setMyCommands', commandList(IN_GROUP, { type: 'all_group_chats' })], ['setMyCommands', commandList(IN_GROUP, { type: 'all_chat_administrators' })]];
   if (cfg.url) setup.push(['setChatMenuButton', { menu_button: { type: 'web_app', text: 'Play', web_app: { url: `${cfg.url}/` } } }]);
   for (const [k, v] of setup) await api(k, v).catch((e) => log(e.message));
   await dressUp(me.id).catch((e) => log(e.message));
-  setInterval(() => api('getMe').then((m) => { me.direct = !!m.has_main_web_app; }).catch(() => {}), 10 * 60e3).unref();
-  const on = { message: onMessage, callback_query: onCallback, inline_query: onInline };
+  if (me.inline) chat.makePack(); // look for the card stickers
+  setInterval(() => meet().catch(() => {}), 10 * 60e3).unref();
+  const on = { message: onMessage, callback_query: onCallback, inline_query: onInline, my_chat_member: onMember };
   for (let offset = 0; ;) {
     try {
       const list = await api('getUpdates', { offset, timeout: 50, allowed_updates: Object.keys(on) });

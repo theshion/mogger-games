@@ -55,6 +55,19 @@ export class Room {
     if (this.pub && this.seats.length === this.cap && this.autoAt - Date.now() > 4000) this.countdown(4000);
     this.changed();
   }
+  // Sit down from the group chat, without the app.
+  joinChat(user) {
+    for (const r of rooms.values()) {
+      if (r === this || r.chat?.id !== this.chat.id || r.seatOf(user.uid) < 0 || r.phase === 'end') continue;
+      if (r.phase === 'play') fail('Finish your other game in this group first');
+      r.leave(user.uid);
+    }
+    if (this.phase !== 'lobby' && !this.seats.some((s) => s.uid === user.uid)) fail('The game has already started');
+    this.join(user);
+    const s = this.seats[this.seatOf(user.uid)];
+    if (!s) fail('The table is full');
+    s.chat = true; this.active = Date.now();
+  }
   countdown(ms) { clearTimeout(this.autoTimer); this.autoAt = Date.now() + ms; this.autoTimer = setTimeout(() => this.autoStart(), ms); }
   autoStart() {
     if (this.phase !== 'lobby' || !this.humans().length) return;
@@ -92,16 +105,18 @@ export class Room {
     this.plan(1200);
     this.changed([{ e: 'start' }]);
   }
-  move(uid, m) {
+  // say = call Uno by itself, for moves made in the chat
+  move(uid, m, say = false) {
     const s = this.seatOf(uid);
     if (this.phase !== 'play' || s < 0) fail('You are not playing');
     const { a, c, k, to, i, v } = m; // nothing else from a client reaches the rules
-    this.apply(s, { a, c, k, to, i, v });
+    this.apply(s, { a, c, k, to, i, v, ...(say ? { u: true } : {}) });
     this.seats[s].miss = 0; this.seats[s].auto = false;
   }
   apply(s, m) {
     const ev = this.G.act(this.g, s, m, rnd);
     this.active = Date.now();
+    if (m.a !== 'uno' && m.a !== 'catch') this.pick = null; // a wild card waiting for its colour
     const busy = this.G.span(ev);
     if (this.g.over) this.finish(); else this.plan(busy, m.a === 'uno' || m.a === 'catch');
     this.changed(ev);
@@ -117,24 +132,36 @@ export class Room {
     if (forced) wait = busy + 550;
     else if (!human) wait = busy + (this.humans().length ? 700 + rnd(700) : 50);
     else {
-      if (!keep || !this.turnEnds) { this.turnTime = this.time * 1000; this.turnEnds = now + busy + this.turnTime; }
+      if (!keep || !this.turnEnds) { this.turnTime = (seat.chat ? Math.max(this.time * 2, 60) : this.time) * 1000; this.turnEnds = now + busy + this.turnTime; }
       wait = Math.max(300, this.turnEnds - now);
     }
     if (!human || forced) { this.turnTime = 0; this.turnEnds = 0; }
-    this.timer = setTimeout(() => {
+    this.late = () => {
+      clearTimeout(this.timer);
       try {
         if (human && !forced) {
           if (++seat.miss >= 2) seat.auto = true;
           const m = this.G.bot(g, s, rnd); delete m.u;
-          this.apply(s, m);
+          this.apply(s, this.pick?.s === s ? { a: 'play', c: this.pick.c, k: m.k || 'r', to: m.to ?? this.others(s)[0] } : m);
         } else this.apply(s, forced || this.G.bot(g, s, rnd));
       } catch (e) { log('move failed', this.game, this.code, e.stack); this.close(); }
-    }, wait);
+    };
+    this.timer = setTimeout(this.late, wait);
     // Computer players notice a forgotten "Uno" now and then.
     if (g.risk != null && !this.seats[g.risk].bot) {
       const b = this.seats.findIndex((x, i) => x.bot && !g.out.includes(i));
       if (b >= 0 && rnd(100) < 60) this.reactTimer = setTimeout(() => { if (this.g === g && g.risk != null && !g.over) try { this.apply(b, { a: 'catch' }); } catch { /* too late */ } }, 2200 + rnd(1500));
     }
+  }
+
+  others(s) { return this.seats.map((_, i) => i).filter((i) => i !== s && !this.g.out?.includes(i)); }
+  // Somebody at the table is tired of waiting.
+  skip(uid) {
+    if (this.phase !== 'play' || this.seatOf(uid) < 0) fail('You are not playing');
+    if (!this.turnEnds) fail('Nobody to skip');
+    const left = Math.ceil((this.turnEnds - this.turnTime + 20000 - Date.now()) / 1000);
+    if (left > 0) fail(`Give them ${left} more ${left === 1 ? 'second' : 'seconds'}`);
+    this.late();
   }
 
   finish() {
@@ -160,7 +187,7 @@ export class Room {
   }
   again() {
     if (this.phase !== 'end') return;
-    this.seats = this.seats.filter((s) => s.bot || (!s.left && this.online(s.uid)));
+    this.seats = this.seats.filter((s) => s.bot || (!s.left && (s.chat || this.online(s.uid))));
     Object.assign(this, { phase: 'lobby', g: null, result: null, pub: false, active: Date.now() });
     if (this.seatOf(this.host) < 0) this.host = this.humans()[0]?.uid || null;
     if (this.humans().length === 1 && this.seats.length >= (this.G.modes[this.mode].seats || 2) && !this.chat) return this.start(); // alone with the computer: straight on
@@ -179,7 +206,7 @@ export class Room {
     const you = this.seatOf(user.uid);
     return {
       t: 'room', code: this.code, game: this.game, mode: this.mode, opts: this.opts, time: this.time, pub: this.pub, phase: this.phase, cap: this.cap, seq: this.seq, round: this.round, you, host: this.host === user.uid,
-      seats: this.seats.map((s) => ({ key: s.key, name: s.name, bot: !!s.bot, auto: !!s.auto, left: !!s.left, on: !!s.bot || this.online(s.uid), host: !!s.uid && s.uid === this.host })),
+      seats: this.seats.map((s) => ({ key: s.key, name: s.name, bot: !!s.bot, auto: !!s.auto, left: !!s.left, on: !!s.bot || !!s.chat || this.online(s.uid), host: !!s.uid && s.uid === this.host })),
       g: this.g ? this.G.view(this.g, you) : null, ev: ev.map((e) => this.G.seen(e, you)),
       ends: this.turnEnds ? Math.max(0, this.turnEnds - Date.now()) : 0, total: this.turnTime, starts: this.autoAt ? Math.max(0, this.autoAt - Date.now()) : 0,
       result: this.result, xp: this.xp?.[you] || 0, watching: Math.max(0, new Set([...this.watch].filter((c) => this.seatOf(c.user.uid) < 0).map((c) => c.user.uid)).size),
@@ -189,7 +216,7 @@ export class Room {
     if (this.closed) return;
     this.seq++;
     for (const c of this.watch) hooks.send(c, this.view(c.user, ev));
-    hooks.changed(this);
+    hooks.changed(this, ev);
   }
 }
 
@@ -199,6 +226,8 @@ export function enter(conn, room) {
   room.watch.add(conn);
   room.active = Date.now();
   room.join(conn.user);
+  const seat = room.seats[room.seatOf(conn.user.uid)];
+  if (seat?.chat) { seat.chat = false; if (room.phase === 'play' && room.g.turn === room.seats.indexOf(seat)) room.plan(); }
   hooks.send(conn, room.view(conn.user));
 }
 // gone = the player pressed leave; otherwise the connection just dropped and the seat stays.

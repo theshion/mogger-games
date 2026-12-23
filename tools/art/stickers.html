@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/css/app.css">
+<style>html,body{background:none!important}#s{position:relative;width:342px;height:512px;--w:341px;display:grid;place-items:center}
+#s .card{box-shadow:none}#s.dim .card{filter:saturate(.55) brightness(.42)}
+#s .tool{--c1:#3a2748;--c2:#120a1a}#s .tool .in{width:62%;top:40%;background:linear-gradient(135deg,var(--a1),var(--a2));text-shadow:none}
+#s .tool .in svg{width:54%;height:54%;stroke-width:2.6}#s .tool b{position:absolute;left:0;right:0;bottom:13%;text-align:center;font:400 62px/1 Bowlby}</style>
+<div id="s"></div>
+<script type="module">
+import { card } from '/js/uno.js'; import { CARDS } from '/js/cards.js'; import { h, icon } from '/js/ui.js';
+const tools = { draw: ['Draw', 'plus', '#ff4f8b', '#ffb700'], pass: ['Keep', 'check', '#13b26b', '#0c7d8f'], info: ['Table', 'rules', '#4d7dff', '#8b4dff'] };
+const seen = new Set(), faces = CARDS.map((c, id) => [c.c + c.v, id]).filter(([k]) => !seen.has(k) && seen.add(k));
+window.list = [...faces.map(([k]) => k), ...faces.map(([k]) => `${k}-dim`), ...Object.keys(tools)];
+window.show = async (name) => {
+  const s = document.getElementById('s'), [k, dim] = name.split('-'), t = tools[k];
+  s.className = dim || ''; s.replaceChildren(t ? h('div', { cls: 'card tool', style: { '--a1': t[2], '--a2': t[3] } }, h('div.in', null, icon(t[1])), h('b', null, t[0])) : card(faces.find((f) => f[0] === k)[1]));
+  await document.fonts.ready;
+};
+window.webp = async (png) => { const i = new Image(); i.src = png; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); return c.toDataURL('image/webp', .86); };
+</script>

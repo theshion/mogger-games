@@ -28,7 +28,11 @@ git clone https://github.com/theshion/mogger-games && cd mogger-games
 
 It asks for the bot token (hidden while you paste) and an address. No domain? Press Enter and it uses a free one made from your server's IP address, with HTTPS.
 
-Then in @BotFather: `/mybots` > your bot > Bot Settings > Configure Mini App > Enable Mini App, and send the address the script printed. For sharing tables in any chat, also turn on Inline Mode.
+Then in @BotFather: `/mybots` > your bot > Bot Settings > Configure Mini App > Enable Mini App, and send the address the script printed. Also turn on Inline Mode there (Bot Settings > Inline Mode): Uno in the group chat needs it. Then send your bot `/start` once, it makes its own pack of card stickers, which takes a minute or two.
+
+### In a group
+
+`/play` opens a table with a code. People tap Join, send `/join`, or use the code in the app or in any other chat. `/invite` calls the people who played there before. Uno can be played with card stickers right in the chat, in the app, or both at the same table. Ludo and Snakes & Ladders open in the app. If several bots are in the group, pick commands from the `/` list or make this bot an admin, otherwise Telegram may not pass a bare `/play` on to it.
 
 | Command | What it does |
 | --- | --- |
@@ -48,6 +52,6 @@ npm install && DEV=1 npm start   # http://localhost:8080/?guest=Ana  (another na
 npm test
 ```
 
-`server/games/` holds the rules, one file a game. `server/rooms.js` runs the tables, `server/telegram.js` is the bot, `public/` is the app. The pictures are drawn by the pages in `tools/art/`. `DEV=1` lets anyone in without Telegram: never use it on a server.
+`server/games/` holds the rules, one file a game. `server/rooms.js` runs the tables, `server/telegram.js` is the bot, `server/chat.js` is Uno in the group chat, `public/` is the app. The pictures are drawn by the pages in `tools/art/`. `DEV=1` lets anyone in without Telegram: never use it on a server.
 
 Fonts: Onest, Unbounded, Bowlby One, Lilita One and Chango, all under the SIL Open Font License. Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.

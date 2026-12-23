@@ -10,7 +10,7 @@ import WebSocket from 'ws';
 import { sign, verify } from '../server/auth.js';
 
 const TOKEN = '1:TEST', data = fs.mkdtempSync(path.join(os.tmpdir(), 'games-')), calls = [];
-let api, app, port, updates = [], id = 1, mid = 1;
+let api, app, port, updates = [], id = 1, mid = 1, pack = 0;
 const login = (n, start) => sign({ user: JSON.stringify({ id: n, first_name: `P${n} <b>` }), auth_date: `${Math.floor(Date.now() / 1000)}`, ...(start ? { start_param: start } : {}) }, TOKEN);
 const until = async (f, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 20))) { const x = f(); if (x) return x; } throw new Error(`timed out: ${f}`); };
 
@@ -38,11 +38,15 @@ before(async () => {
     const m = q.url.split('/').pop(); let b = {}; try { b = JSON.parse(raw); } catch { b = { raw }; }
     let result = true;
     if (m === 'getUpdates') { for (let i = 0; i < 20 && !updates.length; i++) await new Promise((x) => setTimeout(x, 25)); if (r.destroyed) return; /* asked by the server that was just stopped */ result = updates.splice(0); } else calls.push([m, b]);
-    if (m === 'getMe') result = { id: 1, username: 'gamesbot', has_main_web_app: true };
+    if (m === 'getMe') result = { id: 1, username: 'gamesbot', has_main_web_app: true, supports_inline_queries: true };
     if (m === 'sendPhoto') result = { message_id: ++mid, photo: [{ file_id: 'F' }] };
     if (m === 'getUserProfilePhotos') result = { total_count: 0, photos: [] };
     if (m === 'getMyDescription') result = { description: 'Written by the owner' };
     if (m === 'getMyShortDescription') result = { short_description: '' };
+    if (m === 'sendMessage' || m === 'sendSticker') result = { message_id: ++mid };
+    if (m === 'createNewStickerSet') pack = 50;
+    if (m === 'addStickerToSet') pack++;
+    if (m === 'getStickerSet') { if (!pack) { r.setHeader('content-type', 'application/json'); return r.end('{"ok":false,"error_code":400,"description":"STICKERSET_INVALID"}'); } result = { stickers: Array.from({ length: pack }, (_, i) => ({ file_id: `S${i}`, file_unique_id: `U${i}` })) }; }
     r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ ok: true, result }));
   }).listen(0, '127.0.0.1');
   await new Promise((r) => api.on('listening', r));
@@ -132,4 +136,70 @@ test('the bot answers in private chats and inline', async () => {
   const all = JSON.stringify(calls);
   assert.match(all, /start=r_ABCDE/); assert.match(all, /start=o_uno/); assert.match(all, /startapp=g_snakes_/);
   assert.ok(!all.includes(TOKEN));
+});
+
+const group = { id: -200, type: 'supergroup' }, who = (n) => ({ id: n, first_name: `P${n}` });
+const say = (n, text) => updates.push({ update_id: id++, message: { message_id: ++mid, chat: group, from: who(n), text } });
+const tap = (n, data) => updates.push({ update_id: id++, callback_query: { id: `q${id}`, from: who(n), data, message: { message_id: 1, chat: group } } });
+const sent = (method, f = () => true) => calls.findLast(([m, b]) => m === method && f(b))?.[1];
+async function look(n) {
+  const qid = `i${id}`; updates.push({ update_id: id++, inline_query: { id: qid, from: who(n), query: '', chat_type: 'supergroup' } });
+  return (await until(() => sent('answerInlineQuery', (b) => b.inline_query_id === qid))).results;
+}
+
+test('the group gets its own commands and a hello', async () => {
+  calls.length = 0;
+  updates.push({ update_id: id++, my_chat_member: { chat: group, from: who(51), old_chat_member: { status: 'left' }, new_chat_member: { status: 'member' } } });
+  const c = await until(() => sent('setMyCommands', (b) => b.scope?.chat_id === -200));
+  assert.ok(c.commands.some((x) => x.command === 'invite'));
+  assert.match((await until(() => sent('sendPhoto'))).caption, /\/join/);
+  calls.length = 0; say(51, '/play Some Song'); say(51, '/play');
+  await until(() => sent('sendPhoto')); await new Promise((r) => setTimeout(r, 100));
+  assert.equal(calls.filter(([m]) => m === 'sendPhoto').length, 1); // the song was for the music bot
+});
+
+test('Uno in the group chat, together with a player in the app', { timeout: 90000 }, async () => {
+  calls.length = 0;
+  await until(() => pack === 111); // made for the person who wrote to the bot in private
+  say(51, '/uno@gamesbot');
+  const code = /<code>([A-Z0-9]{5})<\/code>/.exec((await until(() => sent('sendPhoto'))).caption)[1];
+  tap(52, `t:start:${code}`); await until(() => sent('answerCallbackQuery', (b) => b.show_alert && /Join/.test(b.text)));
+  tap(52, `t:join:${code}`); await until(() => sent('answerCallbackQuery', (b) => b.text === 'You are in'));
+  const app3 = await player(53, `r_${code}`);
+  await until(() => app3.room?.seats.length === 3);
+  say(52, '/begin'); await until(() => sent('sendMessage', (b) => /Only the host/.test(b.text)));
+  say(54, '/invite'); assert.match((await until(() => sent('sendPhoto', (b) => /calls/.test(b.caption)))).caption, /P54/);
+  tap(51, `t:start:${code}`);
+  await until(() => app3.room.phase === 'play');
+  await until(() => sent('sendSticker')); const first = await until(() => sent('sendMessage', (b) => /your turn/.test(b.text)));
+  assert.equal(first.reply_markup.inline_keyboard[0][0].switch_inline_query_current_chat, '');
+  const files = calls.filter(([m]) => m === 'sendSticker').length; assert.equal(files, 1);
+  let moves = 0, colours = 0;
+  for (const end = Date.now() + 75000; Date.now() < end && app3.room.phase === 'play';) {
+    const g = app3.room.g, seq = app3.room.seq;
+    if (g.turn === 2) app3.send({ t: 'move', m: g.can.length ? { a: 'play', c: g.can[0], k: 'r' } : g.drawn != null ? { a: 'pass' } : { a: 'draw' } });
+    else {
+      const n = 51 + g.turn, list = await look(n);
+      if (app3.room.seq !== seq) continue;
+      const go = list.filter((x) => /^(c\d|draw|pass)/.test(x.id)), x = go.find((y) => y.id[0] === 'c') || go[0];
+      assert.equal(list.length, g.counts[g.turn] + 2); assert.ok(x, JSON.stringify(list));
+      if (!moves) { const wrong = await look(51 + (1 - g.turn)); assert.ok(wrong.every((y) => !/^(c\d|draw|pass)/.test(y.id))); }
+      updates.push({ update_id: id++, message: { message_id: ++mid, chat: group, from: who(n), via_bot: { id: 1 }, sticker: { file_unique_id: `U${x.sticker_file_id.slice(1)}` } } });
+      if (+x.id.slice(1) >= 100) {
+        await until(() => sent('sendMessage', (b) => /pick a colour/.test(b.text) && b.text.includes(`P${n}`)));
+        tap(n === 51 ? 52 : 51, `t:col:${code}:g`); await until(() => sent('answerCallbackQuery', (b) => /not your card/.test(b.text)));
+        tap(n, `t:col:${code}:g`); colours++;
+      }
+      moves++;
+    }
+    await until(() => app3.room.seq > seq);
+    await new Promise((r) => setTimeout(r, 90));
+  }
+  assert.equal(app3.room.phase, 'end'); assert.ok(moves > 5);
+  const over = await until(() => sent('sendMessage', (b) => / won</.test(b.text)));
+  assert.match(over.reply_markup.inline_keyboard[0][0].callback_data, /^t:again:/);
+  calls.length = 0; tap(52, `t:again:${code}`);
+  await until(() => app3.room.phase === 'lobby'); assert.equal(app3.room.seats.length, 3);
+  assert.ok(await until(() => sent('sendPhoto')));
+  say(51, '/close'); await until(() => app3.last('closed')); app3.ws.close();
 });

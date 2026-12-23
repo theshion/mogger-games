@@ -73,7 +73,8 @@ setup() {
 Last step, in @BotFather:
   /mybots > your bot > Bot Settings > Configure Mini App > Enable Mini App
   and send this address:  https://$(value DOMAIN)
-Optional, to share tables in any chat: Bot Settings > Inline Mode > Turn on
+To play Uno in the group chat itself: Bot Settings > Inline Mode > Turn on
+Then send your bot /start once, it makes its card stickers
 TXT
 }
 case "${1:-setup}" in

@@ -58,6 +58,8 @@ export function top({ game = '', span = 'week', chat = 0, limit = 30 }) {
     WHERE r.ts>? AND (?='' OR r.game=?) AND (?=0 OR r.chat=?) AND u.hidden=0 GROUP BY r.uid HAVING SUM(r.xp)>0 ORDER BY xp DESC, wins DESC LIMIT ?`)
     .all(now() - (BACK[span] || BACK.week), game, game, chat, chat, limit);
 }
+// People who played in this group lately, to call them to a new table.
+export const regulars = (chat, limit = 12) => q('SELECT u.uid, u.name FROM results r JOIN users u USING(uid) WHERE r.chat=? AND u.hidden=0 GROUP BY r.uid ORDER BY MAX(r.ts) DESC LIMIT ?').all(chat, limit);
 export function stats(uid) {
   const games = q('SELECT game, COUNT(*) played, SUM(win) wins FROM results WHERE uid=? GROUP BY game').all(uid);
   const last = q('SELECT ts, game, mode, place, players, win, xp FROM results WHERE uid=? ORDER BY id DESC LIMIT 12').all(uid);
