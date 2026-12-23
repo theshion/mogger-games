@@ -1,0 +1,118 @@
+// Small helpers: elements, icons, sheets, sounds and the Telegram bridge.
+export const $ = (q, el = document) => el.querySelector(q);
+export function h(tag, props, ...kids) {
+  const [name, ...cls] = tag.split('.'), el = document.createElement(name || 'div');
+  if (cls.length) el.className = cls.join(' ');
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'style') for (const [a, b] of Object.entries(v)) el.style.setProperty(a, b);
+    else if (k === 'cls') el.className += ` ${v}`;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat(3)) if (c != null && c !== false) el.append(c); // text always goes in as text
+  return el;
+}
+export const fill = (el, ...kids) => el.replaceChildren(...kids.flat(3).filter((c) => c != null && c !== false));
+export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const PATHS = {
+  back: 'M15 5l-7 7 7 7', close: 'M5 5l14 14M19 5L5 19', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14',
+  play: 'M7 4.5v15l12-7.5z', rank: 'M4 20V11h5v9M9.500 20V4h5v16M15 20v-6h5v6', me: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4.500 20.500c1-4 4-5.500 7.500-5.500s6.500 1.500 7.500 5.500',
+  say: 'M4 5h16v11H10l-5 4v-4H4z', sound: 'M4 9.500v5h3.500L12 19V5L7.500 9.500zM16 9c1.500 1.800 1.500 4.200 0 6M18.500 6.500c3 3.300 3 7.700 0 11', mute: 'M4 9.500v5h3.500L12 19V5L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5',
+  rules: 'M5 4h11l3 3v13H5zM9 10h6M9 14h6', share: 'M12 15V4M8 7.500L12 3.500l4 4M6 12v8h12v-8', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', mix: 'M3 7h4l9 10h5M3 17h4l3-3.300M13 10.300L16 7h5M18.500 4.500L21 7l-2.500 2.500M18.500 14.500L21 17l-2.500 2.500',
+  skip: 'M12 3a9 9 0 100 18 9 9 0 000-18zM6 6l12 12', rev: 'M4 9h13l-4-4.500M20 15H7l4 4.500',
+  shield: 'M12 3l7.500 3v6c0 4.500-3 7.500-7.500 9-4.500-1.500-7.500-4.500-7.500-9V6z', pick: 'M5 5h14v14H5zM9 9h.01M15 15h.01M12 12h.01', double: 'M4 7l6 5-6 5zM12 7l6 5-6 5z', swap: 'M4 8h14l-3.500-3.500M20 16H6l3.500 3.500', freeze: 'M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9',
+};
+export function icon(name, extra = '') {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', `i ${extra}`); s.setAttribute('aria-hidden', 'true');
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  p.setAttribute('d', PATHS[name]); s.append(p);
+  return s;
+}
+export function svg(markup, box) { // only for drawings made by the app itself
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', box); s.innerHTML = markup;
+  return s;
+}
+
+const HUES = ['#8f3b32', '#37694c', '#365a96', '#8a6420', '#6d4a7c', '#3f6f74', '#8b4d60'];
+const nopic = new Set();
+export function ava(p, size, cls = '') {
+  let n = 0; for (const c of p.key || '') n = (n * 31 + c.charCodeAt(0)) >>> 0;
+  const el = h('div.ava', { cls, style: { ...(size ? { '--s': `${size}px` } : {}), '--c': HUES[n % HUES.length] } }, [...(p.name || '?').trim()][0]?.toUpperCase() || '?');
+  if (!nopic.has(p.key)) el.append(h('img', { src: p.bot ? `/img/bot-${p.key}.jpg` : `/a/${p.key}.jpg`, alt: '', draggable: 'false', onerror: (e) => { nopic.add(p.key); setTimeout(() => nopic.delete(p.key), 600000); e.target.remove(); } }));
+  return el;
+}
+
+// ---------------------------------------------------------------- telegram
+export const tg = () => window.Telegram?.WebApp;
+export function initData() {
+  if (tg()?.initData) return tg().initData;
+  return new URLSearchParams(location.hash.slice(1)).get('tgWebAppData') || ''; // if telegram.org could not be reached
+}
+export function buzz(kind = 'light') {
+  const f = tg()?.HapticFeedback;
+  try { if (['success', 'error', 'warning'].includes(kind)) f?.notificationOccurred(kind); else if (kind === 'tick') f?.selectionChanged(); else f?.impactOccurred(kind); } catch { /* old Telegram */ }
+}
+
+// ---------------------------------------------------------------- overlays
+const over = $('#over');
+let sheetEl = null, sheetDone = null;
+export function sheet(content, { onclose, lock, w } = {}) {
+  closeSheet();
+  const box = h('div.sheet', { role: 'dialog' }, content);
+  sheetEl = h('div', { 'data-w': w }, h('div.shade', { onclick: () => !lock && closeSheet() }), box);
+  sheetDone = onclose;
+  over.append(sheetEl);
+  return box;
+}
+export function closeSheet() { if (!sheetEl) return false; const f = sheetDone; sheetEl.remove(); sheetEl = sheetDone = null; f?.(); return true; }
+let toastTimer;
+export function toast(text) { $('#toast')?.remove(); clearTimeout(toastTimer); over.append(h('div', { id: 'toast', role: 'status' }, text)); toastTimer = setTimeout(() => $('#toast')?.remove(), 2400); }
+export const ask = (title, text, yes) => new Promise((res) => {
+  let ok = false;
+  sheet([h('h2', null, title), h('p', null, text), h('div.two', null, h('button.btn', { onclick: closeSheet }, 'Cancel'), h('button.btn.red', { onclick: () => { ok = true; closeSheet(); } }, yes))], { onclose: () => res(ok) });
+});
+
+// ---------------------------------------------------------------- sound
+let ctx, on = true;
+try { on = localStorage.getItem('sound') !== 'off'; } catch { /* storage is blocked */ }
+export const soundOn = () => on;
+export function setSound(v) { on = v; try { localStorage.setItem('sound', v ? 'on' : 'off'); } catch { /* fine */ } }
+addEventListener('pointerdown', () => { try { ctx ||= new AudioContext(); if (ctx.state === 'suspended') ctx.resume(); } catch { /* no audio */ } }, { capture: true });
+function tone(f, t, len, vol = 0.12, type = 'triangle', to = f) {
+  const o = ctx.createOscillator(), g = ctx.createGain(), at = ctx.currentTime + t;
+  o.type = type; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(to, at + len);
+  g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+  o.connect(g).connect(ctx.destination); o.start(at); o.stop(at + len + 0.02);
+}
+function noise(t, len, vol, freq, q = 1) {
+  const n = Math.ceil(ctx.sampleRate * len), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = vol;
+  s.connect(f).connect(g).connect(ctx.destination); s.start(ctx.currentTime + t);
+}
+const FX = {
+  card: () => noise(0, 0.09, 0.5, 1900, 0.8), draw: () => noise(0, 0.07, 0.35, 3000, 0.9),
+  dice: () => { for (let i = 0; i < 6; i++) noise(i * 0.085 + Math.random() * 0.02, 0.045, 0.7 - i * 0.07, 900 + Math.random() * 700, 3); },
+  step: () => tone(420, 0, 0.06, 0.08, 'triangle', 520), out: () => tone(300, 0, 0.18, 0.12, 'triangle', 760),
+  hit: () => { tone(320, 0, 0.3, 0.16, 'sawtooth', 70); noise(0, 0.12, 0.5, 500); }, snake: () => { noise(0, 0.5, 0.28, 5200, 1.2); tone(520, 0, 0.7, 0.1, 'sine', 110); },
+  ladder: () => [392, 494, 587, 784].forEach((f, i) => tone(f, i * 0.09, 0.14, 0.09)), item: () => [660, 990].forEach((f, i) => tone(f, i * 0.07, 0.16, 0.09)),
+  turn: () => [523, 784].forEach((f, i) => tone(f, i * 0.09, 0.2, 0.09, 'sine')), uno: () => [330, 330, 660].forEach((f, i) => tone(f, i * 0.09, 0.12, 0.13, 'square')),
+  bad: () => tone(180, 0, 0.16, 0.12, 'square', 120), win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.3, 0.1)), lose: () => [392, 330, 262].forEach((f, i) => tone(f, i * 0.16, 0.32, 0.09)), say: () => tone(700, 0, 0.07, 0.06, 'sine', 900),
+};
+export function sfx(name) { if (on && ctx?.state === 'running' && !document.hidden) try { FX[name]?.(); } catch { /* never break a game over a beep */ } }
+
+// A ring around a picture that empties while the turn runs out.
+export function timer(host, ends, total) {
+  host.querySelector('.timer')?.remove();
+  if (!total || ends <= 0) return;
+  const s = svg('<circle cx="50" cy="50" r="47" pathLength="100" stroke-dasharray="100" vector-effect="non-scaling-stroke"/>', '0 0 100 100');
+  s.setAttribute('class', 'timer'); host.append(s);
+  const left = Math.min(ends, total);
+  s.firstChild.animate([{ strokeDashoffset: 100 - (left / total) * 100 }, { strokeDashoffset: 100 }], { duration: left, delay: Math.max(0, ends - total), fill: 'both' });
+}
+export const tile = (code) => h('div.tilesrow', { 'aria-label': `Table code ${code}` }, [...code].map((c) => h('div.lt', null, c)));

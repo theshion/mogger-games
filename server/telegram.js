@@ -1,0 +1,176 @@
+// The bot around the app: commands, group tables, inline sharing, profile pictures.
+import fs from 'node:fs';
+import path from 'node:path';
+import { cfg, log, ROOT } from './config.js';
+import * as db from './db.js';
+import { Room, rooms, hooks } from './rooms.js';
+import { GAMES, TITLES } from './games/index.js';
+
+export const me = { username: '', direct: false };
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export async function api(method, body = {}, file) {
+  const opt = { method: 'POST', signal: AbortSignal.timeout(method === 'getUpdates' ? 65000 : 20000) };
+  if (file) {
+    opt.body = new FormData();
+    for (const [k, v] of Object.entries(body)) opt.body.set(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
+    opt.body.set(file.field, new Blob([fs.readFileSync(file.path)]), path.basename(file.path));
+  } else { opt.headers = { 'content-type': 'application/json' }; opt.body = JSON.stringify(body); }
+  let r;
+  try { r = await (await fetch(`${cfg.api}/bot${cfg.token}/${method}`, opt)).json(); } catch (e) { throw new Error(`${method}: ${e.name}`); } // never the address: it holds the token
+  if (!r.ok) throw Object.assign(new Error(`${method}: ${r.description}`), { code: r.error_code, wait: r.parameters?.retry_after });
+  return r.result;
+}
+
+// A link that opens the app from any chat. Without a main Mini App set in BotFather it
+// goes through the bot's private chat, which shows the button there.
+export const link = (start) => (me.direct ? `https://t.me/${me.username}?startapp=${start}` : `https://t.me/${me.username}?start=${start}`);
+
+const COMMANDS = [['play', 'Pick a game'], ['uno', 'Open an Uno table'], ['ludo', 'Open a Ludo table'], ['snakes', 'Open a Snakes & Ladders table'], ['top', 'This week\'s best players'], ['help', 'How it works']];
+const open = (text, start = '') => ({ text, web_app: { url: `${cfg.url}/${start ? `?start=${start}` : ''}` }, style: 'primary' });
+const cover = (name) => path.join(ROOT, 'public', 'img', `${name}.jpg`);
+
+async function photo(chat, name, caption, keyboard, extra = {}) {
+  const body = { chat_id: chat, caption, parse_mode: 'HTML', reply_markup: { inline_keyboard: keyboard }, ...extra };
+  const known = db.kvGet(`file_${name}`), size = fs.statSync(cover(name)).size;
+  if (known?.size === size) try { return await api('sendPhoto', { ...body, photo: known.id }); } catch (e) { if (e.code !== 400) throw e; }
+  const m = await api('sendPhoto', body, { field: 'photo', path: cover(name) });
+  db.kvSet(`file_${name}`, { id: m.photo.at(-1).file_id, size });
+  return m;
+}
+
+function tableText(room) {
+  const names = room.seats.map((s) => (s.bot ? `${s.name} (computer)` : esc(s.name)));
+  const head = `<b>${esc(TITLES[room.game])}</b> · ${room.G.modes[room.mode].name}`;
+  if (room.phase === 'end') {
+    const lines = room.result.map((r) => `<b>${r.place}</b>  ${r.seats.map((s) => names[s]).join(' + ')}`);
+    return `${head}\n\n<b>${room.result[0].seats.map((s) => names[s]).join(' + ')} won</b>\n<blockquote>${lines.join('\n')}</blockquote>`;
+  }
+  const who = names.length ? `<blockquote>${names.map((n, i) => `<b>${i + 1}</b>  ${n}`).join('\n')}</blockquote>` : '<blockquote>Nobody yet, be the first</blockquote>';
+  return room.phase === 'play' ? `${head}\n\n<b>Playing now</b>\n${who}` : `${head}\n\n<b>Table is open</b> · ${names.length} of ${room.cap}\n${who}\n<i>Tap join, the host starts the game</i>`;
+}
+const tableKeys = (room) => (room.phase === 'end' ? [[{ text: 'Play again', callback_data: `new:${room.game}:${room.mode}`, style: 'success' }]]
+  : [[{ text: room.phase === 'play' ? 'Watch' : 'Join the table', url: link(`r_${room.code}`), style: room.phase === 'play' ? undefined : 'primary' }]]);
+
+async function openTable(chat, game, mode, from, reply) {
+  const user = db.login(from), room = new Room({ game, mode, chat: { id: chat.id }, host: user.uid });
+  room.chat.text = tableText(room);
+  try {
+    const m = await photo(chat.id, game, room.chat.text, tableKeys(room), reply ? { reply_parameters: { message_id: reply, allow_sending_without_reply: true } } : {});
+    room.chat.msg = m.message_id;
+  } catch (e) { room.close(); throw e; }
+}
+
+// Keep the table message in the group up to date, at most once every three seconds.
+const dirty = new Map();
+hooks.changed = (room) => {
+  if (!room.chat?.msg || dirty.has(room.code)) return;
+  dirty.set(room.code, setTimeout(async () => {
+    dirty.delete(room.code);
+    const text = room.closed && room.phase !== 'end' ? `<b>${esc(TITLES[room.game])}</b>\n\nThis table is closed` : tableText(room);
+    if (text === room.chat.text) return;
+    room.chat.text = text;
+    const keys = room.closed ? [[{ text: 'New table', callback_data: `new:${room.game}:${room.mode}`, style: 'success' }]] : tableKeys(room);
+    try { await api('editMessageCaption', { chat_id: room.chat.id, message_id: room.chat.msg, caption: text, parse_mode: 'HTML', reply_markup: { inline_keyboard: keys } }); } catch (e) { if (!/not modified/.test(e.message)) log(e.message); }
+  }, 3000));
+};
+
+const HOME_TEXT = '<b>Mogger Games</b>\n\nUno, Ludo and Snakes & Ladders with your friends, live, right here in Telegram.\n\n<blockquote><b>In a group</b>  send /uno, /ludo or /snakes\n<b>With friends</b>  open the app and share your table\n<b>Alone</b>  quick match, or play the computer</blockquote>'.replace('Snakes & ', 'Snakes &amp; ');
+const pickKeys = Object.keys(GAMES).map((g) => ({ text: g === 'snakes' ? 'Snakes' : TITLES[g], callback_data: `new:${g}:classic`, style: 'primary' }));
+
+async function onMessage(m) {
+  const text = m.text || '', cmd = text.match(/^\/([a-z]+)(?:@(\w+))?(?:\s+(\S+))?/i);
+  if (!cmd || (cmd[2] && cmd[2].toLowerCase() !== me.username.toLowerCase()) || !m.from || m.from.is_bot) return;
+  const name = cmd[1].toLowerCase(), arg = cmd[3] || '', dm = m.chat.type === 'private';
+  if (name === 'top') {
+    const list = db.top({ span: 'week', chat: dm ? 0 : m.chat.id, limit: 10 });
+    const rows = list.map((u, i) => `<b>${i + 1}</b>  ${esc(u.name)} · ${u.xp} XP · ${u.wins} ${u.wins === 1 ? 'win' : 'wins'}`);
+    return api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', text: list.length ? `<b>${dm ? 'Best players' : 'Best in this group'}</b> · this week\n<blockquote>${rows.join('\n')}</blockquote>` : '<b>Nobody on the board yet</b>\nSend /uno, /ludo or /snakes to start' });
+  }
+  if (dm) {
+    const known = /^(r|g_[a-z]+)_[A-Z0-9]{4,12}$/.test(arg);
+    if (name === 'start' && known) return api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', text: '<b>Your table is ready</b>\nTap to sit down', reply_markup: { inline_keyboard: [[open('Join the table', arg)]] } });
+    if (GAMES[name]) return photo(m.chat.id, name, `<b>${esc(TITLES[name])}</b>\nPick a mode and play`, [[open('Play', `o_${name}`)]]);
+    if (['start', 'help', 'play'].includes(name)) return photo(m.chat.id, 'home', HOME_TEXT, [[open('Play')], [{ text: 'Add to a group', url: `https://t.me/${me.username}?startgroup=true` }]]);
+    return;
+  }
+  if (GAMES[name]) return openTable(m.chat, name, Object.hasOwn(GAMES[name].modes, arg) ? arg : 'classic', m.from, m.message_id);
+  if (['play', 'help', 'start'].includes(name)) return photo(m.chat.id, 'home', '<b>What are we playing?</b>\nPick a game and I open a table', [pickKeys]);
+}
+
+const taps = new Map();
+async function onCallback(q) {
+  const [, game, mode] = (q.data || '').match(/^new:(\w+):(\w+)$/) || [];
+  if (!game || !Object.hasOwn(GAMES, game) || !q.message) return api('answerCallbackQuery', { callback_query_id: q.id });
+  const key = q.message.chat.id;
+  if (Date.now() - (taps.get(key) || 0) < 5000) return api('answerCallbackQuery', { callback_query_id: q.id, text: 'A table was just opened' });
+  taps.set(key, Date.now()); if (taps.size > 5000) taps.clear();
+  await api('answerCallbackQuery', { callback_query_id: q.id, text: 'Table opened' });
+  await openTable(q.message.chat, game, mode, q.from);
+}
+
+const onInline = (q) => api('answerInlineQuery', {
+  inline_query_id: q.id, cache_time: 0, is_personal: true,
+  results: Object.keys(GAMES).map((g) => {
+    const code = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[b % 31]).join('');
+    return { type: 'article', id: code, title: TITLES[g], description: 'Open a table in this chat', thumbnail_url: `${cfg.url}/img/${g}-t.jpg`,
+      input_message_content: { message_text: `<b>${esc(TITLES[g])}</b>\nA table is open, come and play`, parse_mode: 'HTML' }, reply_markup: { inline_keyboard: [[{ text: 'Join the table', url: link(`g_${g}_${code}`), style: 'primary' }]] } };
+  }),
+});
+
+// ------------------------------------------------------------ profile pictures
+const AVA_AGE = 24 * 3600e3, busy = new Map();
+export async function avatar(key) {
+  const u = db.byKey(key);
+  if (!u) return null;
+  const file = path.join(cfg.data, 'ava', `${u.key}.jpg`), none = `${file}.none`;
+  const fresh = (f) => { try { return Date.now() - fs.statSync(f).mtimeMs < AVA_AGE; } catch { return false; } };
+  if (fresh(file)) return file;
+  if (fresh(none)) return fs.existsSync(file) ? file : null;
+  if (!busy.has(key)) busy.set(key, fetchAvatar(u, file, none).finally(() => busy.delete(key)));
+  await busy.get(key);
+  return fs.existsSync(file) ? file : null;
+}
+async function fetchAvatar(u, file, none) {
+  const get = async (url) => {
+    const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    const b = Buffer.from(await r.arrayBuffer());
+    if (!r.ok || b.length > 2e6 || b[0] !== 0xff || b[1] !== 0xd8) throw new Error('not a jpeg');
+    fs.writeFileSync(file, b);
+  };
+  if (cfg.token) try {
+    const p = await api('getUserProfilePhotos', { user_id: u.uid, limit: 1 });
+    if (p.photos[0]) {
+      const size = p.photos[0].find((s) => s.width >= 160) || p.photos[0].at(-1), f = await api('getFile', { file_id: size.file_id });
+      return await get(`${cfg.api}/file/bot${cfg.token}/${f.file_path}`);
+    }
+  } catch { /* try the address from the login */ }
+  try { if (/^https:\/\/(t\.me|[a-z0-9-]+\.(telesco\.pe|telegram-cdn\.org))\//.test(u.photo || '')) return await get(u.photo); } catch { /* no picture */ }
+  fs.writeFileSync(none, '');
+}
+
+export async function run() {
+  if (!cfg.token) return log('No BOT_TOKEN: the bot is off');
+  for (let wait = 3; ; wait = Math.min(wait * 2, 60)) {
+    try { const m = await api('getMe'); me.username = m.username; me.direct = !!m.has_main_web_app; break; } catch (e) {
+      if (e.code === 401 || e.code === 404) return log('Telegram does not know this BOT_TOKEN. Check it in .env');
+      log(e.message); await sleep(wait * 1000);
+    }
+  }
+  log(`Bot @${me.username} is on.`, me.direct ? 'Links open the app directly.' : 'Tip: set the main Mini App in BotFather so links open the app directly.');
+  const setup = [['setMyCommands', { commands: COMMANDS.map(([command, description]) => ({ command, description })) }]];
+  if (cfg.url) setup.push(['setChatMenuButton', { menu_button: { type: 'web_app', text: 'Play', web_app: { url: `${cfg.url}/` } } }]);
+  for (const [k, v] of setup) await api(k, v).catch((e) => log(e.message));
+  setInterval(() => api('getMe').then((m) => { me.direct = !!m.has_main_web_app; }).catch(() => {}), 10 * 60e3).unref();
+  const on = { message: onMessage, callback_query: onCallback, inline_query: onInline };
+  for (let offset = 0; ;) {
+    try {
+      const list = await api('getUpdates', { offset, timeout: 50, allowed_updates: Object.keys(on) });
+      for (const u of list) {
+        offset = u.update_id + 1;
+        for (const k in on) if (u[k]) on[k](u[k]).catch?.((e) => log(e.message));
+      }
+    } catch (e) { log(e.message); await sleep((e.wait || 3) * 1000); }
+  }
+}

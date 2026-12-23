@@ -1,0 +1,18 @@
+<style>
+@font-face{font-family:Bowlby;src:url(node_modules/@fontsource/bowlby-one/files/bowlby-one-latin-400-normal.woff2)}@font-face{font-family:Lilita;src:url(node_modules/@fontsource/lilita-one/files/lilita-one-latin-400-normal.woff2)}@font-face{font-family:Chango;src:url(node_modules/@fontsource/chango/files/chango-latin-400-normal.woff2)}@font-face{font-family:Unb;font-weight:200 900;src:url(node_modules/@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2)}@font-face{font-family:Onest;font-weight:100 900;src:url(node_modules/@fontsource-variable/onest/files/onest-latin-wght-normal.woff2)}
+*{box-sizing:border-box;margin:0}.c{position:relative;overflow:hidden;color:#fff}.c img{position:absolute;filter:drop-shadow(0 26px 24px #0006)}
+.w{width:1280px;height:720px}.s{width:640px;height:640px}.d{width:1024px;height:1024px}.a{width:400px;height:400px}
+.w b{position:absolute;left:84px;top:270px;font-weight:400;line-height:1.02;white-space:nowrap}.w i{position:absolute;left:88px;font:600 28px Onest;color:#ffffffd9}
+.uno{background:radial-gradient(90% 120% at 70% 45%,#ff4f8b,#c2135f 45%,#4b0b48)}.ludo{background:radial-gradient(90% 120% at 70% 45%,#25c4e6,#0a7fb5 48%,#063a63)}.snakes{background:radial-gradient(90% 120% at 70% 45%,#4ec27a,#137a4c 48%,#063b2a)}.home{background:radial-gradient(90% 120% at 68% 48%,#ffc94d,#ff8a2b 42%,#d6331f 100%)}
+.uno b{font-family:Bowlby;font-size:104px}.ludo b{font-family:Lilita;font-size:124px}.snakes b{font-family:Chango;font-size:64px;top:262px}.home b{font:800 68px/1.1 Unb;top:255px}
+.pat{position:absolute;inset:0;opacity:.13}
+</style><body><script>
+const pat={uno:`<circle cx="60" cy="60" r="26" fill="none" stroke="#fff" stroke-width="12"/><rect x="130" y="128" width="40" height="40" rx="8" fill="#fff" transform="rotate(20 150 148)"/>`,ludo:`<path d="M60 34l8 18 19 2-14 13 4 19-17-10-17 10 4-19-14-13 19-2z" fill="#fff"/><circle cx="150" cy="150" r="13" fill="#fff"/>`,snakes:`<path d="M60 30c26 16 26 44 0 64-26-20-26-48 0-64z" fill="#fff"/><path d="M150 120c26 16 26 44 0 64-26-20-26-48 0-64z" fill="#fff" transform="rotate(40 150 150)"/>`,home:`<circle cx="50" cy="50" r="12" fill="#fff"/><circle cx="150" cy="150" r="12" fill="#fff"/>`};
+const P=k=>`<svg class="pat" width="100%" height="100%"><defs><pattern id="p${k}" width="200" height="200" patternUnits="userSpaceOnUse" patternTransform="rotate(-14)">${pat[k]}</pattern></defs><rect width="100%" height="100%" fill="url(#p${k})"/></svg>`;
+const T={uno:['Uno','Last card? Say it.',395],ludo:['Ludo','Six opens the gate.',412],snakes:['Snakes &<br>Ladders','Mind the snakes.',408],home:['Mogger<br>Games','Uno, Ludo, Snakes & Ladders',420]},I={uno:[560,40,760],ludo:[540,70,760],snakes:[600,-60,740],home:[555,30,760]};
+let h='';for(const k in T){const [x,y,w]=I[k],o=k==='home'?'trio':k;h+=`<div class="c w ${k}" id="${k}">${P(k)}<img src="out/${o}.png" style="left:${x}px;top:${y}px;width:${w}px"><b>${T[k][0]}</b><i style="top:${T[k][2]}px">${T[k][1]}</i></div>`;
+ h+=`<div class="c s ${k}" id="${k}-t">${P(k)}<img src="out/${o}.png" style="${k==='snakes'?'height:760px;left:-22px;top:-60px':'width:700px;left:-30px;top:40px'}"></div>`}
+h+=`<div class="c d home" id="dp">${P('home')}<img src="out/trio.png" style="width:1120px;left:-48px;top:4px"></div>`;
+const B={bolt:'#6d3bd1',pixel:'#ffc531',nova:'#ff8a5c',turbo:'#183a6b',gizmo:'#ffd9e6',ziggy:'#ff4f6d',cosmo:'#1da27b'};for(const k in B)h+=`<div class="c a" id="bot-${k}" style="background:${B[k]}"><img src="out/${k}.png" style="width:400px;filter:none"></div>`;
+document.body.innerHTML=h;document.fonts.ready.then(()=>window.done=1)
+</script>

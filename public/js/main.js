@@ -1,0 +1,293 @@
+// The app: connection, home, tables, results. The boards live in uno.js, ludo.js and snakes.js.
+import { $, h, fill, icon, ava, tg, initData, buzz, sheet, closeSheet, toast, ask, sfx, soundOn, setSound, tile, wait } from './ui.js';
+import * as uno from './uno.js';
+import * as ludo from './ludo.js';
+import * as snakes from './snakes.js';
+
+const BOARDS = { uno, ludo, snakes };
+const app = $('#app'), query = new URLSearchParams(location.search);
+const S = { me: null, games: null, phrases: [], times: [], online: 0, link: '', tab: 'play', room: null, resume: null, top: { game: '', span: 'week', list: null }, mode: {} };
+const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+// ---------------------------------------------------------------- connection
+let ws, tries = 0, dead = false, first = true, lastPong = 0;
+export function send(m) { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); else toast('Connecting again, one moment'); }
+function connect() {
+  if (dead) return;
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  const mine = ws;
+  ws.onopen = () => {
+    const start = first ? tg()?.initDataUnsafe?.start_param || query.get('start') || '' : '';
+    ws.send(JSON.stringify({ t: 'hello', init: initData(), guest: query.get('guest') || undefined, start, back: S.room?.code }));
+  };
+  ws.onmessage = (e) => { if (mine === ws) { lastPong = Date.now(); on(JSON.parse(e.data)); } };
+  ws.onclose = () => {
+    if (mine !== ws || dead) return;
+    if (S.me) banner(true);
+    setTimeout(connect, Math.min(400 * 2 ** tries++, 6000));
+  };
+}
+setInterval(() => { if (ws?.readyState === 1 && S.me) { if (lastPong && Date.now() - lastPong > 25000) ws.close(); else send({ t: 'ping' }); } }, 9000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ws?.readyState > 1) { tries = 0; connect(); } });
+function banner(show) { $('#lost')?.remove(); if (show) app.prepend(h('div.warn', { id: 'lost' }, 'Connection lost, trying again')); }
+
+function on(m) {
+  if (m.t === 'ready') {
+    tries = 0; banner(false);
+    Object.assign(S, { me: m.me, games: m.games, phrases: m.phrases, times: m.times, online: m.online, link: m.link });
+    const start = first ? tg()?.initDataUnsafe?.start_param || query.get('start') || '' : '';
+    if (first || !S.room) home();
+    else S.room.waiting = true; // the server puts us back at the table, or it is gone
+    if (first && /^o_/.test(start) && S.games[start.slice(2)]) pick(start.slice(2));
+    first = false;
+    if (S.room) setTimeout(() => { if (S.room?.waiting) { S.room = null; game = null; home(); toast('That table is gone'); } }, 1500);
+  } else if (m.t === 'login') {
+    dead = true;
+    fill(app, h('div.boot', null, h('img', { src: '/img/home-art.webp', alt: '' }), h('div.logo', null, 'Mogger', h('br'), 'Games'), h('p.empty', null, 'Open the game from the bot in Telegram, so your friends can see who is playing.')));
+  } else if (m.t === 'room') { S.resume = null; room(m); }
+  else if (m.t === 'closed') { S.room = null; game = null; closeSheet(); home(); send({ t: 'me' }); if (m.text) toast(m.text); }
+  else if (m.t === 'resume') { S.resume = m; if (!S.room) home(); }
+  else if (m.t === 'err') { toast(m.text); buzz('error'); if (S.room?.waiting) { S.room = null; game = null; home(); } }
+  else if (m.t === 'say') bubble(m);
+  else if (m.t === 'top') { if (m.game === S.top.game && m.span === S.top.span) { S.top.list = m.list; if (S.tab === 'rank' && !S.room) home(); } }
+  else if (m.t === 'me') { S.me = m.me; S.online = m.online; if (!S.room) home(); }
+}
+
+// ---------------------------------------------------------------- telegram around the app
+const BARS = { home: '#121319', uno: '#3a0740', ludo: '#06305a', snakes: '#052a1f' };
+function chrome() {
+  const t = tg(), w = S.room?.game || 'home';
+  document.body.dataset.w = w;
+  try { t?.setHeaderColor?.(BARS[w]); t?.setBackgroundColor?.(BARS[w]); t?.setBottomBarColor?.(BARS[w]); } catch { /* old Telegram */ }
+  if (!t) return;
+  const back = !!S.room || S.tab !== 'play', playing = S.room?.phase === 'play' && S.room.you >= 0;
+  try {
+    back ? t.BackButton.show() : t.BackButton.hide();
+    playing ? t.enableClosingConfirmation() : t.disableClosingConfirmation();
+  } catch { /* old Telegram */ }
+}
+function goBack() {
+  if (closeSheet()) return;
+  if (S.room) leave(); else if (S.tab !== 'play') { S.tab = 'play'; home(); }
+}
+async function leave() {
+  if (S.room?.phase === 'play' && S.room.you >= 0 && !(await ask('Leave this game?', 'The computer plays on for you and you get no XP.', 'Leave'))) return;
+  if (!S.room) return;
+  send({ t: 'leave' });
+  S.room = null; game = null; home(); send({ t: 'me' });
+}
+const share = (code) => {
+  const url = `${S.link}r_${code}`, t = tg(), text = `Come and play ${S.games[S.room.game].title} with me`;
+  buzz('tick');
+  if (t?.openTelegramLink && t.initData) t.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`);
+  else copy(url);
+};
+async function copy(text) { try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast(text); } }
+
+// ---------------------------------------------------------------- home
+function home() {
+  if (S.room) return;
+  chrome();
+  const old = $('.scroll', app), keep = old && app.dataset.at === S.tab ? old.scrollTop : 0;
+  const lv = S.me.level;
+  fill(app,
+    h('div.head', null, ava(S.me, 44), h('div.grow', null, h('div.cut', null, h('b', null, S.me.name)), h('div.small.dim', null, `Level ${lv.n}`), h('div.bar', null, h('i', { style: { width: `${(lv.have / lv.need) * 100}%` } }))), h('div.live', null, `${S.online} online`), soundBtn()),
+    h('div.scroll', null, S.tab === 'play' ? playTab() : S.tab === 'rank' ? rankTab() : meTab()),
+    h('nav.tabs', null, [['play', 'Play'], ['rank', 'Ranks'], ['me', 'Profile']].map(([k, t]) => h('button', { cls: S.tab === k ? 'on' : '', onclick: () => { S.tab = k; buzz('tick'); if (k === 'rank') loadTop(); if (k === 'me') send({ t: 'me' }); home(); } }, icon(k), t))),
+  );
+  app.dataset.at = S.tab;
+  $('.scroll', app).scrollTop = keep;
+}
+function soundBtn() { const b = h('button.icon', { 'aria-label': 'Sound', onclick: () => { setSound(!soundOn()); fill(b, icon(soundOn() ? 'sound' : 'mute')); toast(soundOn() ? 'Sound on' : 'Sound off'); } }, icon(soundOn() ? 'sound' : 'mute')); return b; }
+
+function playTab() {
+  const input = h('input', { placeholder: 'Table code', maxlength: 12, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': 'Table code', onkeydown: (e) => e.key === 'Enter' && go() });
+  const go = () => { if (input.value.trim()) send({ t: 'join', code: input.value }); else input.focus(); };
+  return [
+    S.resume && h('button.resume', { onclick: () => send({ t: 'join', code: S.resume.code }) }, h('img', { src: `/img/${S.resume.game}-t.jpg`, alt: '' }), h('div.grow', null, h('b', null, 'Back to your table'), h('span.small', null, `${S.games[S.resume.game].title} · ${S.resume.code}`)), icon('play')),
+    h('div.tiles', null, Object.entries(S.games).map(([k, g]) => h('button.tile', { 'data-w': k, onclick: () => pick(k) }, h('b', null, g.title), h('span', null, `${g.min} to ${g.max} players`), h('img', { src: `/img/${k}-art.webp`, alt: '' })))),
+    h('div.code', null, input, h('button.btn', { onclick: go }, 'Join')),
+  ];
+}
+
+function pick(k) {
+  const g = S.games[k];
+  S.mode[k] ||= 'classic';
+  const draw = () => {
+    const go = (kind, n) => { closeSheet(); buzz(); send({ t: 'create', game: k, mode: S.mode[k], kind, players: n }); };
+    const bots = () => (g.modes[S.mode[k]].seats ? go('bots') : sheet([h('h2', null, 'How many players?'), h('div.nums', null, Array.from({ length: g.max - g.min + 1 }, (_, i) => h('button.btn', { onclick: () => go('bots', g.min + i) }, g.min + i))), h('p.small', null, 'You and the computer')], { w: k }));
+    fill(box,
+      h('div.tile', { 'data-w': k }, h('b', null, g.title), h('button.how', { onclick: () => howTo(k) }, icon('rules'), 'How to play'), h('img', { src: `/img/${k}-art.webp`, alt: '' })),
+      ...Object.entries(g.modes).map(([id, x]) => h('button.mode', { cls: id === S.mode[k] ? 'on' : '', onclick: () => { S.mode[k] = id; buzz('tick'); draw(); } }, h('i'), h('div.grow', null, h('b', null, x.name), h('span', null, x.about)))),
+      h('div.acts', null,
+        h('button.btn.red', { onclick: () => go('quick') }, 'Quick match'),
+        h('div.two', null, h('button.btn.bone', { onclick: () => go('friends') }, 'With friends'), h('button.btn', { onclick: bots }, 'Vs computer'))),
+    );
+  };
+  const box = sheet([], { w: k });
+  draw();
+}
+
+const HOW = {
+  uno: ['Match the card on the pile by colour, number or sign. No match? Draw one.', ['Skip', 'The next player sits out.'], ['Reverse', 'The direction turns around.'], ['+2 and +4', 'The next player draws and loses the turn. In Stack mode they can pass it on.'], ['Wild', 'Fits on anything, you pick the colour.'], ['Uno', 'Press Uno when you go down to one card. If you forget and someone catches you, you draw two.'], 'First with an empty hand wins.'],
+  ludo: ['Roll a six to bring a token out, then take it all the way around to the centre.', ['Another roll', 'You get one for a six, a capture and a token that reaches home. Three sixes in a row lose the turn.'], ['Capture', 'Land on a token of another colour and it goes back to its yard.'], ['Safe squares', 'Nobody can be captured on a star or a start square.'], ['Home', 'You need the exact number to finish.']],
+  snakes: ['Roll, walk, and be the first on 100.', ['Ladders', 'Take you up.'], ['Snakes', 'Take you down.'], ['A six', 'You roll again. Three in a row lose the turn.'], ['Square 100', 'Rolled too much? You bounce back.'], ['Power-ups', 'Walk onto one to keep it, up to three. Use one before you roll.']],
+};
+const howTo = (k) => sheet([h('h2', null, `How to play ${S.games[k].title}`), HOW[k].map((p) => h('p', null, Array.isArray(p) ? [h('b', null, `${p[0]}: `), p[1]] : p)), h('button.btn', { onclick: closeSheet }, 'Got it')], { w: k });
+
+function loadTop() { S.top.list = null; send({ t: 'top', game: S.top.game, span: S.top.span }); }
+function rankTab() {
+  const set = (o) => { Object.assign(S.top, o); buzz('tick'); loadTop(); home(); }, chip = (on, text, o) => h('button.chip', { cls: on ? 'on' : '', onclick: () => set(o) }, text);
+  return [
+    h('div.chips', null, chip(S.top.span === 'week', 'This week', { span: 'week' }), chip(S.top.span === 'all', 'All time', { span: 'all' })),
+    h('div.chips', { style: { margin: '8px 0 14px' } }, chip(!S.top.game, 'All games', { game: '' }), Object.keys(S.games).map((k) => chip(S.top.game === k, k === 'snakes' ? 'Snakes' : S.games[k].title, { game: k }))),
+    !S.top.list ? h('div.empty', null, 'Loading') : !S.top.list.length ? h('div.empty', null, 'Nobody is on the board yet. Win a game and take the first place.')
+      : h('div.list', null, S.top.list.map((u, i) => h('div.li', { cls: u.key === S.me.key ? 'me' : '' }, h('div.num', null, i + 1), ava(u, 40), h('div.grow', null, h('div.cut', null, h('b', null, u.name)), h('div.small.dim', null, `${count(u.wins, 'win')} · ${count(u.games, 'game')}`)), h('b', null, `${u.xp} XP`)))),
+  ];
+}
+const PLACE = ['', '1st', '2nd', '3rd'], place = (n) => PLACE[n] || `${n}th`;
+function meTab() {
+  const m = S.me, sum = (k) => m.games.reduce((a, g) => a + g[k], 0);
+  return [
+    h('div.stat', null, [[sum('played'), 'Played'], [sum('wins'), 'Won'], [m.best, 'Best streak']].map(([a, b]) => h('div', null, h('b', null, a), h('span', null, b)))),
+    h('div.list', null, Object.entries(S.games).map(([k, g]) => { const x = m.games.find((y) => y.game === k) || { played: 0, wins: 0 }; return h('div.li', null, h('img', { src: `/img/${k}-t.jpg`, alt: '', width: 40, height: 40, style: { 'border-radius': '4px' } }), h('div.grow', null, h('b', null, g.title), h('div.small.dim', null, `${count(x.played, 'game')}`)), h('b', null, x.played ? `${Math.round((x.wins / x.played) * 100)}% won` : 'Not played')); })),
+    m.last.length > 0 && [h('h2.sec', null, 'Last games'), h('div.list', null, m.last.map((r) => h('div.li', null, h('div.num', null, r.place), h('div.grow', null, h('b', null, S.games[r.game].title), h('div.small.dim', null, `${S.games[r.game].modes[r.mode]?.name || ''} · ${place(r.place)} of ${r.players}`)), h('b', null, `+${r.xp} XP`))))],
+    h('h2.sec', null, 'Settings'),
+    h('div.list', null, h('button.opt', { cls: m.hidden ? 'on' : '', onclick: () => send({ t: 'hide', on: !m.hidden }) }, h('div.grow', null, h('b', null, 'Hide me from ranks'), h('div.small.dim', null, 'Your name and picture stay out of the list')), h('i.sw'))),
+  ];
+}
+
+// ---------------------------------------------------------------- tables
+let game = null; // the open board: { code, round, el, update }
+function room(v) {
+  const was = S.room;
+  S.room = v;
+  v.at = performance.now();
+  if (!was || was.code !== v.code || was.phase !== v.phase) { closeSheet(); chrome(); }
+  if (v.phase === 'lobby') { game = null; return lobby(v); }
+  if (!game || game.code !== v.code || game.round !== v.round) openGame(v);
+  else game.push(v);
+}
+
+function lobby(v) {
+  const g = S.games[v.game], m = g.modes[v.mode], keep = $('.scroll', app)?.scrollTop || 0, free = v.cap - v.seats.length;
+  const team = !!v.opts.team, need = m.seats || g.min, ready = v.seats.length >= need;
+  const opt = (o) => { buzz('tick'); send({ t: 'opts', ...o }); };
+  const seat = (s, i) => h('div.seat', null, h('div', { cls: s.on ? '' : 'off' }, ava(s, 56, i === v.you ? 'ring' : '')), h('div.nm.cut', null, s.name), h('div.tag', null, team ? `Team ${i % 2 ? 'B' : 'A'}` : s.host ? 'Host' : s.bot ? 'Computer' : s.on ? 'Ready' : 'Away'),
+    v.host && i !== v.you && h('button.x', { 'aria-label': `Remove ${s.name}`, onclick: () => send({ t: 'kick', i }) }, icon('close')));
+  fill(app,
+    h('div.gbar', null, h('button.icon', { 'aria-label': 'Leave', onclick: leave }, icon('back')), h('div.t', null, h('b', null, g.title)), h('button.icon', { 'aria-label': 'How to play', onclick: () => howTo(v.game) }, icon('rules'))),
+    h('div.scroll', null,
+      v.pub ? h('p.note', { style: { 'text-align': 'center', margin: '14px 0' } }, 'Looking for players') : [tile(v.code.slice(0, 8)), h('div.two', null, h('button.btn.bone', { onclick: () => share(v.code) }, icon('share'), 'Invite'), h('button.btn', { onclick: () => copy(`${S.link}r_${v.code}`) }, icon('copy'), 'Copy link'))],
+      h('div.seats', null, v.seats.map(seat), Array.from({ length: Math.min(free, 8 - v.seats.length) }, () => (v.host && !v.pub ? h('button.seat.none', { onclick: () => { buzz('tick'); send({ t: 'bot' }); } }, h('div.ava', { style: { '--s': '56px' } }, icon('plus')), h('div.tag', null, 'Add computer')) : h('div.seat.none', null, h('div.ava', { style: { '--s': '56px' } }), h('div.tag', null, 'Empty'))))),
+      v.pub ? h('div.mode.on', null, h('i'), h('div.grow', null, h('b', null, m.name), h('span', null, m.about))) : [
+        h('h2.sec', null, 'Mode'),
+        v.host ? h('div.chips', null, Object.entries(g.modes).map(([k, x]) => h('button.chip', { cls: k === v.mode ? 'on' : '', onclick: () => opt({ mode: k }) }, x.name))) : h('div.chips', null, h('span.chip.on', { style: { 'line-height': '38px' } }, m.name)),
+        h('p.small.dim', { style: { margin: '8px 0 0' } }, m.about),
+        h('h2.sec', null, 'Seconds a turn'),
+        h('div.chips', null, S.times.filter((t) => v.host || t === v.time).map((t) => h('button.chip', { cls: t === v.time ? 'on' : '', disabled: !v.host, onclick: () => opt({ time: t }) }, t))),
+        h('h2.sec', null, 'House rules'),
+        h('div.list', null, Object.entries(g.rules).filter(([k]) => !(team && k === 'places')).map(([k, [a, b]]) => h('button.opt', { cls: v.opts[k] ? 'on' : '', disabled: !v.host, onclick: () => opt({ rule: k }) }, h('div.grow', null, h('b', null, a), h('div.small.dim', null, b)), h('i.sw')))),
+      ]),
+    h('div.foot', null, v.pub ? h('button.btn', { disabled: true, id: 'soon' }, 'Starting soon')
+      : v.host ? h('div.row', null, team && v.seats.length > 2 && h('button.btn', { style: { width: '64px', padding: 0 }, 'aria-label': 'Mix teams', onclick: () => send({ t: 'mix' }) }, icon('mix')), h('button.btn.red.grow', { disabled: !ready, onclick: () => { buzz('medium'); send({ t: 'start' }); } }, ready ? 'Start the game' : `Needs ${count(need - v.seats.length, 'more player')}`))
+        : h('button.btn', { disabled: true }, v.you < 0 ? 'The table is full, you are watching' : 'Waiting for the host')),
+  );
+  $('.scroll', app).scrollTop = keep;
+  tick();
+}
+let ticking;
+function tick() {
+  clearTimeout(ticking);
+  const v = S.room, b = $('#soon');
+  if (!b || !v?.starts) return;
+  b.textContent = `Starts in ${Math.max(0, Math.ceil((v.starts - (performance.now() - v.at)) / 1000))}`;
+  ticking = setTimeout(tick, 300);
+}
+
+// ---------------------------------------------------------------- playing
+function openGame(v) {
+  const g = S.games[v.game], title = h('div.t', null), stage = h('div.game');
+  const sound = soundBtn();
+  fill(app, h('div.gbar', null, h('button.icon', { 'aria-label': 'Leave', onclick: leave }, icon('back')), sound, title, h('button.icon', { 'aria-label': 'How to play', onclick: () => howTo(v.game) }, icon('rules')), h('button.icon', { 'aria-label': 'Say something', onclick: phrases }, icon('say'))), stage);
+  const ctx = {
+    root: stage, info: g, me: S.me,
+    act: (m) => { if ((!me.queue.length && !me.busy) || m.a === 'uno' || m.a === 'catch') send({ t: 'move', m }); },
+    free: () => !me.queue.length && !me.busy,
+    note(text) { $('.big-note', stage)?.remove(); const n = h('div.big-note', null, text); stage.append(n); setTimeout(() => n.remove(), 1300); },
+  };
+  const me = { code: v.code, round: v.round, queue: [], busy: false, view: v };
+  const paint = (x) => {
+    fill(title, h('b', null, g.modes[x.mode].name), h('div.note', null, x.you < 0 ? 'Watching' : x.watching ? `${x.watching} watching` : g.title));
+    me.board.render(x);
+    $('.away', stage)?.remove();
+    if (x.you >= 0 && x.seats[x.you].auto && x.phase === 'play') stage.append(h('div.away', null, h('div.grow', null, h('b', null, 'The computer plays for you')), h('button.btn.red', { onclick: () => send({ t: 'back' }) }, 'I am back')));
+  };
+  const turnOf = (x) => x.phase === 'play' && x.g.turn === x.you;
+  me.board = BOARDS[v.game].mount(ctx, v);
+  me.push = async (x) => {
+    me.queue.push(x);
+    if (me.busy) return;
+    me.busy = true;
+    while (me.queue.length && game === me) {
+      const y = me.queue.shift(), mine = turnOf(me.view), before = me.view;
+      if (y.ev.length && !document.hidden && me.queue.length < 3) try { await Promise.race([me.board.play(y, before), wait(6000)]); } catch (e) { console.error(e); }
+      if (game !== me) return;
+      me.view = y;
+      paint(y);
+      if (turnOf(y) && (!mine || y.ev.some((e) => e.e === 'roll' || e.e === 'start'))) { if (!mine) { sfx('turn'); buzz('medium'); } }
+      if (y.phase === 'end' && before.phase !== 'end') { await wait(500); if (game === me) result(y); }
+    }
+    me.busy = false;
+    if (game === me) me.board.idle?.(me.view);
+  };
+  game = me;
+  paint(v);
+  me.board.idle?.(v);
+  if (v.phase === 'end') result(v);
+  else if (v.ev.some((e) => e.e === 'start') && turnOf(v)) sfx('turn');
+}
+function phrases() {
+  if (!S.room || S.room.you < 0) return;
+  sheet([h('h2', null, 'Say it'), h('div.phr', null, S.phrases.map((t, i) => h('button.btn', { onclick: () => { send({ t: 'say', i }); closeSheet(); } }, t)))]);
+}
+function bubble({ s, i }) {
+  const at = $(`[data-seat="${s}"]`, app)?.getBoundingClientRect(), host = $('.game', app);
+  if (!at || !host) return;
+  const box = host.getBoundingClientRect(), b = h('div.say', null, S.phrases[i]);
+  host.append(b);
+  const w = b.offsetWidth / 2 + 8;
+  b.style.left = `${Math.min(box.width - w, Math.max(w, at.left + at.width / 2 - box.left))}px`;
+  b.style.top = `${Math.max(16, at.top - box.top + (at.top - box.top > 60 ? -14 : at.height + 12))}px`;
+  sfx('say');
+  setTimeout(() => b.remove(), 2300);
+}
+
+function result(v) {
+  $('.end', app)?.remove(); closeSheet();
+  const r = v.result, best = r[0].seats, won = best.includes(v.you), names = best.map((s) => v.seats[s].name);
+  sfx(won || v.you < 0 ? 'win' : 'lose'); buzz(won ? 'success' : 'light');
+  const colors = ['var(--r)', 'var(--y)', 'var(--g)', 'var(--b)'];
+  app.append(h('div.end', null,
+    won && h('div.bits', { 'aria-hidden': 'true' }, Array.from({ length: 26 }, (_, i) => h('i', { style: { left: `${Math.random() * 100}%`, background: colors[i % 4], 'animation-duration': `${2.4 + Math.random() * 2.6}s`, 'animation-delay': `${-Math.random() * 4}s` } }))),
+    h('div.scroll', null,
+      h('div.champ', { style: { zoom: best.length > 1 ? 0.8 : 1 } }, best.map((s) => ava(v.seats[s]))),
+      h('h1', null, won ? 'You won' : `${names.join(' + ')} won`),
+      v.xp > 0 && h('div.pls', null, `+${v.xp} XP`),
+      h('div.list', null, r.flatMap((x) => x.seats.map((s) => h('div.li', { cls: s === v.you ? 'me' : '' }, h('div.num', null, x.place), ava(v.seats[s], 38), h('div.grow', null, h('div.cut', null, h('b', null, v.seats[s].name)), h('div.small.dim', null, v.seats[s].left ? 'Left' : v.seats[s].bot ? 'Computer' : BOARDS[v.game].score?.(v.g, s) || '')))))),
+    ),
+    h('div.foot', null, h('div.two', null, h('button.btn', { onclick: leave }, 'Home'), h('button.btn.red', { onclick: () => { buzz(); send({ t: 'again' }); } }, 'Play again'))),
+  ));
+}
+
+// ---------------------------------------------------------------- start
+(async () => {
+  for (let i = 0; i < 25 && !tg(); i++) await wait(100); // go on without telegram.org if it does not answer
+  const t = tg();
+  try {
+    t?.ready(); t?.expand();
+    t?.disableVerticalSwipes?.(); t?.BackButton?.onClick(goBack);
+  } catch { /* old Telegram */ }
+  connect();
+})();
+addEventListener('keydown', (e) => e.key === 'Escape' && goBack());

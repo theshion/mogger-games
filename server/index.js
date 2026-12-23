@@ -1,0 +1,141 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { WebSocketServer } from 'ws';
+import { cfg, log, ROOT } from './config.js';
+import { verify } from './auth.js';
+import * as db from './db.js';
+import * as R from './rooms.js';
+import * as tg from './telegram.js';
+import { GAMES, catalog } from './games/index.js';
+
+const PUBLIC = path.join(ROOT, 'public');
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const CSP = "default-src 'none'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors https://web.telegram.org https://*.telegram.org";
+const files = new Map(); // everything in public/, read once
+for (const f of fs.readdirSync(PUBLIC, { recursive: true })) {
+  const full = path.join(PUBLIC, f), type = TYPES[path.extname(f)];
+  if (type && fs.statSync(full).isFile()) { const body = fs.readFileSync(full); files.set(`/${f}`, { body, type, tag: `"${crypto.createHash('sha1').update(body).digest('base64url')}"` }); }
+}
+
+const server = http.createServer(async (req, res) => {
+  const p = req.url.split('?')[0];
+  const send = (code, body = '', head = {}) => { res.writeHead(code, { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', ...head }); res.end(req.method === 'HEAD' ? undefined : body); };
+  if (req.method !== 'GET' && req.method !== 'HEAD') return send(405);
+  if (p === '/health') return send(200, 'ok');
+  const a = p.match(/^\/a\/([\w-]{12})\.jpg$/);
+  if (a) {
+    const file = await tg.avatar(a[1]).catch(() => null);
+    return file ? send(200, fs.readFileSync(file), { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=3600' }) : send(404, '', { 'cache-control': 'private, max-age=600' });
+  }
+  const f = files.get(p === '/' ? '/index.html' : p);
+  if (!f) return send(404, 'Not found');
+  const head = { 'content-type': f.type, etag: f.tag, 'cache-control': /^\/(fonts)\//.test(p) ? 'public, max-age=2592000' : 'no-cache' };
+  if (f.type.startsWith('text/html')) head['content-security-policy'] = CSP;
+  return req.headers['if-none-match'] === f.tag ? send(304, '', head) : send(200, f.body, head);
+});
+
+const conns = new Set();
+R.hooks.send = (c, m) => { if (c.ws.readyState === 1) c.ws.send(JSON.stringify(m)); };
+const send = R.hooks.send;
+const online = () => new Set([...conns].map((c) => c.user?.uid).filter(Boolean)).size;
+const profile = (u) => ({ key: u.key, name: u.name, xp: u.xp, level: db.level(u.xp), streak: u.streak, best: u.best, hidden: !!u.hidden, ...db.stats(u.uid) });
+
+// Open the table a link points to: r_CODE, or g_GAME_CODE from an inline message.
+function openLink(c, start) {
+  const [, kind, game, code] = /^(r|g_([a-z]+))_([A-Z0-9]{4,12})$/.exec(start || '') || [];
+  if (!kind) return false;
+  let room = R.rooms.get(code);
+  if (!room && game && Object.hasOwn(GAMES, game)) room = new R.Room({ code, game, mode: 'classic' });
+  if (!room) { send(c, { t: 'err', text: 'That table is closed, open a new one' }); return false; }
+  R.enter(c, room);
+  return true;
+}
+
+const handlers = {
+  create(c, m) {
+    if (!Object.hasOwn(GAMES, m.game)) throw new Error('Unknown game');
+    const mode = Object.hasOwn(GAMES[m.game].modes, m.mode) ? m.mode : 'classic';
+    if (m.kind === 'quick') return R.enter(c, R.quick(m.game, mode));
+    const room = new R.Room({ game: m.game, mode });
+    R.enter(c, room);
+    if (m.kind === 'bots') {
+      const want = room.G.modes[mode].seats || Math.min(Math.max(+m.players || 2, 2), room.cap);
+      while (room.seats.length < want) room.addBot(true);
+      room.start();
+    }
+  },
+  join(c, m) {
+    const room = R.rooms.get(String(m.code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''));
+    if (!room) throw new Error('No table with that code');
+    R.enter(c, room);
+  },
+  leave: (c) => R.exit(c, true),
+  move(c, m) { if (c.room && m.m && typeof m.m === 'object') c.room.move(c.user.uid, m.m); },
+  back(c) { const s = c.room?.seats[c.room.seatOf(c.user.uid)]; if (s?.auto) { s.auto = false; s.miss = 0; c.room.plan(); c.room.changed(); } },
+  again: (c) => c.room?.again(),
+  say(c, m) {
+    const s = c.room ? c.room.seatOf(c.user.uid) : -1;
+    if (s < 0 || !R.PHRASES[m.i] || Date.now() - (c.said || 0) < 1200) return;
+    c.said = Date.now();
+    for (const x of c.room.watch) send(x, { t: 'say', s, i: m.i });
+  },
+  top(c, m) {
+    const game = Object.hasOwn(GAMES, m.game) ? m.game : '', span = m.span === 'all' ? 'all' : 'week';
+    send(c, { t: 'top', game, span, list: db.top({ game, span }).map(({ key, name, xp, wins, games }) => ({ key, name, xp, wins, games, level: undefined })) });
+  },
+  me: (c) => send(c, { t: 'me', me: profile(db.user(c.user.uid)), online: online() }),
+  hide(c, m) { db.setHidden(c.user.uid, m.on === true); handlers.me(c); },
+  ping: (c) => send(c, { t: 'pong' }),
+};
+for (const t of ['bot', 'kick', 'mix', 'opts', 'start']) handlers[t] = (c, m) => { if (c.room) R.lobby(c.room, c.user, m); };
+
+function hello(c, m) {
+  let u = verify(m.init, cfg.token);
+  if (!u && cfg.dev && m.guest) u = { user: { id: 1e12 + (parseInt(crypto.createHash('sha1').update(String(m.guest)).digest('hex').slice(0, 8), 16)), first_name: String(m.guest) }, start: '' };
+  if (!u) { send(c, { t: 'login' }); return c.ws.close(4001); }
+  c.user = db.login(u.user);
+  conns.add(c);
+  send(c, { t: 'ready', me: profile(c.user), games: catalog, phrases: R.PHRASES, times: R.TIMES, online: online(), link: tg.me.username ? tg.link('') : `${cfg.url}/?start=` });
+  const start = m.start || u.start;
+  if (m.back && R.rooms.get(m.back)?.seatOf(c.user.uid) >= 0) return R.enter(c, R.rooms.get(m.back)); // the connection dropped for a moment
+  if (openLink(c, start)) return;
+  const room = R.roomOf(c.user.uid);
+  if (room) send(c, { t: 'resume', code: room.code, game: room.game, phase: room.phase });
+}
+
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16384 });
+wss.on('connection', (ws) => {
+  const c = { ws, user: null, room: null, budget: 40, at: Date.now(), alive: true };
+  const late = setTimeout(() => { if (!c.user) ws.close(); }, 10000);
+  ws.on('pong', () => { c.alive = true; });
+  ws.on('error', () => {});
+  ws.on('close', () => { clearTimeout(late); conns.delete(c); if (c.room) R.exit(c, false); });
+  ws.on('message', (raw) => {
+    const now = Date.now();
+    c.budget = Math.min(40, c.budget + (now - c.at) / 80); c.at = now; // about 12 messages a second
+    if (--c.budget < 0) return ws.close(4008);
+    let m;
+    try { m = JSON.parse(raw); } catch { return; }
+    if (!m || typeof m !== 'object') return;
+    try {
+      if (!c.user) { if (m.t === 'hello') hello(c, m); return; }
+      if (Object.hasOwn(handlers, m.t)) handlers[m.t](c, m);
+    } catch (e) {
+      if (e.constructor !== Error) log('error', m.t, e.stack);
+      send(c, { t: 'err', text: e.constructor === Error ? e.message : 'Something went wrong' });
+      if (c.room) send(c, c.room.view(c.user));
+    }
+  });
+});
+setInterval(() => { for (const ws of wss.clients) ws.ping(); for (const c of conns) { if (!c.alive) c.ws.terminate(); c.alive = false; } }, 25000).unref();
+setInterval(() => R.save(), 15000).unref();
+
+R.load();
+server.listen(cfg.port, cfg.host, () => log(`Mogger Games on port ${server.address().port}`));
+tg.run().catch((e) => log('bot stopped', e.message));
+
+function stop() { try { R.save(); db.close(); } catch { /* closing anyway */ } process.exit(0); }
+process.on('SIGTERM', stop); process.on('SIGINT', stop);
+process.on('unhandledRejection', (e) => log('unhandled', e?.message));

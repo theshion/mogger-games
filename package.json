@@ -1,0 +1,11 @@
+{
+  "name": "mogger-games",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Uno, Ludo and Snakes & Ladders as a Telegram Mini App",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": { "start": "node server/index.js", "test": "node --test test/*.test.js" },
+  "engines": { "node": ">=22.13" },
+  "dependencies": { "ws": "^8.18.0" }
+}

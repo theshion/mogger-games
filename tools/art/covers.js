@@ -1,0 +1,2 @@
+const {chromium}=require('playwright');(async()=>{const s=await require('./serve')();const b=await chromium.launch();const p=await b.newPage({viewport:{width:1300,height:900}});await p.goto(`http://127.0.0.1:${s.address().port}/art/covers.html`);await p.waitForFunction('window.done');await p.waitForTimeout(500);
+for(const id of await p.$$eval('[id]',e=>e.filter(x=>x.classList.contains('c')).map(x=>x.id)))await p.locator('#'+id).screenshot({path:`out/c-${id}.png`});await b.close();s.close()})()
