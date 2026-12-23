@@ -1,6 +1,6 @@
 // The Ludo board.
 import { h, fill, ava, svg, sfx, buzz, wait, timer } from './ui.js';
-import { dice } from './dice.js';
+import { dice, mini } from './dice.js';
 
 const HUE = ['#ff3b55', '#14b76c', '#ffb700', '#2480ff'], DEEP = ['#d3142f', '#07894a', '#ef8f00', '#0c55cf'];
 export const NAMES = ['Red', 'Green', 'Yellow', 'Blue'];
@@ -50,6 +50,7 @@ export function mount(ctx, first) {
   const die = dice(() => { if (v.g.turn === v.you && v.g.phase === 'roll' && ctx.free()) { buzz('medium'); ctx.act({ a: 'roll' }); } });
   ctx.root.append(up, stage, low, h('div.dock', null, info, die.el, info2));
   let v = first, U = 24;
+  const last = []; // what everybody rolled last
   const toks = first.g.pos.map((row, s) => row.map((_, i) => { const el = h('div.tok', { 'data-t': `${s}.${i}`, onclick: () => tap(s, i) }, pawn(colorOf(first.g, s))); board.append(el); return el; }));
   const faces = first.seats.map((p, s) => { const el = h('div.yd', { style: { '--pc': HUE[colorOf(first.g, s)] } }, ava(p)); board.append(el); return el; });
   const xy = (s, p, i) => turn(place(colorOf(v.g, s), p, i), k);
@@ -77,9 +78,9 @@ export function mount(ctx, first) {
   function panel(x, s, right) {
     if (s == null) return h('div.pl');
     const p = x.seats[s], g = x.g, c = colorOf(g, s), on = x.phase === 'play' && g.turn === s, a = ava(p, 42, 'ring'), home = g.pos[s].filter((q) => q === 57).length;
-    a.style.setProperty('--ring', HUE[c]); a.dataset.seat = s;
+    a.style.setProperty('--ring', '#fff'); a.dataset.seat = s;
     if (on && x.total) timer(a, x.ends - (performance.now() - x.at), x.total);
-    return h('div.pl', { cls: `${right ? 'r' : ''} ${on ? 'on' : ''}` }, a, h('div.in2', null, h('div.nm.cut', null, p.name), h('div.sub', null, g.opts.team ? `Team ${s % 2 ? 'B' : 'A'} · ${home} of ${g.pos[s].length}` : g.opts.hunt && !g.hits[s] ? 'No capture yet' : `${home} of ${g.pos[s].length} home`)));
+    return h('div.pl', { cls: `${right ? 'r' : ''} ${on ? 'on' : ''}`, style: { '--pc': HUE[c] } }, a, h('div.in2', null, h('div.nm.cut', null, p.name), h('div.sub', null, `${g.opts.team ? `${s % 2 ? 'B' : 'A'} · ` : ''}${home}/${g.pos[s].length}${g.opts.team ? '' : ' in'}`)), mini(last[s]));
   }
   function render(x) {
     v = x; const g = x.g, by = {};
@@ -108,7 +109,7 @@ export function mount(ctx, first) {
     die.set(false, HUE[colorOf(x.g, x.ev.find((e) => e.e === 'roll')?.s ?? x.g.turn)]);
     toks.flat().forEach((t) => t.classList.remove('can'));
     for (const e of x.ev) {
-      if (e.e === 'roll') await die.roll(e.v);
+      if (e.e === 'roll') { await die.roll(e.v); last[e.s] = e.v; }
       else if (e.e === 'three') { ctx.note('Three sixes, turn lost'); sfx('bad'); await wait(650); }
       else if (e.e === 'none') await wait(300);
       else if (e.e === 'move') await walk(toks[e.s][e.i], e.from, e.steps, e.s, e.i, e.steps.length > 1 ? 140 : 190);

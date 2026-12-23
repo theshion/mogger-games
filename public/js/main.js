@@ -120,8 +120,7 @@ function pick(k) {
       h('div.tile', { 'data-w': k }, h('b', null, g.title), h('button.how', { onclick: () => howTo(k) }, icon('rules'), 'How to play'), h('img', { src: `/img/${k}-art.webp`, alt: '' })),
       ...Object.entries(g.modes).map(([id, x]) => h('button.mode', { cls: id === S.mode[k] ? 'on' : '', onclick: () => { S.mode[k] = id; buzz('tick'); draw(); } }, h('i'), h('div.grow', null, h('b', null, x.name), h('span', null, x.about)))),
       h('div.acts', null,
-        h('button.btn.red', { onclick: () => go('quick') }, 'Quick match'),
-        h('div.two', null, h('button.btn.bone', { onclick: () => go('friends') }, 'With friends'), h('button.btn', { onclick: bots }, 'Vs computer'))),
+        [['quick', 'Quick match', () => go('quick')], ['friends', 'Friends', () => go('friends')], ['bots', 'Computer', bots]].map(([id, name, f]) => h('button.go', { cls: id, onclick: f }, h('img', { src: `/img/go-${id}.webp`, alt: '' }), name))),
     );
   };
   const box = sheet([], { w: k });
