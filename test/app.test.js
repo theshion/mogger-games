@@ -37,10 +37,12 @@ before(async () => {
     let raw = ''; for await (const c of q) raw += c;
     const m = q.url.split('/').pop(); let b = {}; try { b = JSON.parse(raw); } catch { b = { raw }; }
     let result = true;
-    if (m === 'getUpdates') { for (let i = 0; i < 20 && !updates.length; i++) await new Promise((x) => setTimeout(x, 25)); result = updates.splice(0); } else calls.push([m, b]);
+    if (m === 'getUpdates') { for (let i = 0; i < 20 && !updates.length; i++) await new Promise((x) => setTimeout(x, 25)); if (r.destroyed) return; /* asked by the server that was just stopped */ result = updates.splice(0); } else calls.push([m, b]);
     if (m === 'getMe') result = { id: 1, username: 'gamesbot', has_main_web_app: true };
     if (m === 'sendPhoto') result = { message_id: ++mid, photo: [{ file_id: 'F' }] };
-    if (m === 'getUserProfilePhotos') result = { photos: [] };
+    if (m === 'getUserProfilePhotos') result = { total_count: 0, photos: [] };
+    if (m === 'getMyDescription') result = { description: 'Written by the owner' };
+    if (m === 'getMyShortDescription') result = { short_description: '' };
     r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ ok: true, result }));
   }).listen(0, '127.0.0.1');
   await new Promise((r) => api.on('listening', r));
@@ -96,6 +98,13 @@ test('strange messages do no harm', async () => {
   p.ws.send('{'); p.send({ t: 'ping' });
   await until(() => p.last('pong')); p.ws.close();
   assert.equal((await fetch(`http://127.0.0.1:${port}/health`)).status, 200);
+});
+
+test('an empty bot profile is filled in, the owner\'s own text stays', async () => {
+  await until(() => calls.find(([m]) => m === 'setMyProfilePhoto'));
+  const names = calls.map(([m]) => m);
+  assert.ok(names.includes('setMyShortDescription')); assert.ok(!names.includes('setMyDescription'));
+  assert.match(calls.find(([m]) => m === 'setMyProfilePhoto')[1].raw, /attach:\/\/picture[\s\S]*name="picture"/);
 });
 
 test('a group table: message, joining, result of a restart', async () => {

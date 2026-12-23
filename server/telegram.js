@@ -48,10 +48,10 @@ function tableText(room) {
     return `${head}\n\n<b>${room.result[0].seats.map((s) => names[s]).join(' + ')} won</b>\n<blockquote>${lines.join('\n')}</blockquote>`;
   }
   const who = names.length ? `<blockquote>${names.map((n, i) => `<b>${i + 1}</b>  ${n}`).join('\n')}</blockquote>` : '<blockquote>Nobody yet, be the first</blockquote>';
-  return room.phase === 'play' ? `${head}\n\n<b>Playing now</b>\n${who}` : `${head}\n\n<b>Table is open</b> · ${names.length} of ${room.cap}\n${who}\n<i>Tap join, the host starts the game</i>`;
+  return room.phase === 'play' ? `${head}\n\n<b>Playing now</b>\n${who}` : `${head}\n\n<b>${names.length < room.cap ? 'Table is open' : 'Table is full'}</b> · ${names.length} of ${room.cap}\n${who}\n<i>${names.length < room.cap ? 'Tap join, the host starts the game' : 'The host can start the game now'}</i>`;
 }
 const tableKeys = (room) => (room.phase === 'end' ? [[{ text: 'Play again', callback_data: `new:${room.game}:${room.mode}`, style: 'success' }]]
-  : [[{ text: room.phase === 'play' ? 'Watch' : 'Join the table', url: link(`r_${room.code}`), style: room.phase === 'play' ? undefined : 'primary' }]]);
+  : [[{ text: room.phase === 'play' ? 'Watch' : room.seats.length < room.cap ? 'Join the table' : 'Open the table', url: link(`r_${room.code}`), style: room.phase === 'play' ? undefined : 'primary' }]]);
 
 async function openTable(chat, game, mode, from, reply) {
   const user = db.login(from), room = new Room({ game, mode, chat: { id: chat.id }, host: user.uid });
@@ -76,7 +76,7 @@ hooks.changed = (room) => {
   }, 3000));
 };
 
-const HOME_TEXT = '<b>Mogger Games</b>\n\nUno, Ludo and Snakes & Ladders with your friends, live, right here in Telegram.\n\n<blockquote><b>In a group</b>  send /uno, /ludo or /snakes\n<b>With friends</b>  open the app and share your table\n<b>Alone</b>  quick match, or play the computer</blockquote>'.replace('Snakes & ', 'Snakes &amp; ');
+const HOME_TEXT = '<b>Mogger Games</b>\n\nUno, Ludo and Snakes & Ladders with your friends, live, right here in Telegram.\n\n<blockquote><b>In a group:</b> Send /uno, /ludo or /snakes\n<b>With friends:</b> Share your table link\n<b>Alone:</b> Quick match or the computer</blockquote>'.replace('Snakes & ', 'Snakes &amp; ');
 const pickKeys = Object.keys(GAMES).map((g) => ({ text: g === 'snakes' ? 'Snakes' : TITLES[g], callback_data: `new:${g}:classic`, style: 'primary' }));
 
 async function onMessage(m) {
@@ -97,6 +97,18 @@ async function onMessage(m) {
   }
   if (GAMES[name]) return openTable(m.chat, name, Object.hasOwn(GAMES[name].modes, arg) ? arg : 'classic', m.from, m.message_id);
   if (['play', 'help', 'start'].includes(name)) return photo(m.chat.id, 'home', '<b>What are we playing?</b>\nPick a game and I open a table', [pickKeys]);
+}
+
+// The first time only, and only what the owner has left empty: bio, description and picture.
+const BIO = 'Uno, Ludo and Snakes & Ladders with friends. Live in Telegram.';
+const ABOUT = 'Uno, Ludo and Snakes & Ladders, live with your friends.\n\n• 13 modes, 2 to 8 players\n• Quick match, private tables or the computer\n• XP, levels and weekly ranks\n• Works in groups: /uno, /ludo, /snakes\n\nPress Start to play';
+async function dressUp(id) {
+  if (db.kvGet('dressed')) return;
+  const empty = async (get, field) => !(await api(get))[field];
+  if (await empty('getMyShortDescription', 'short_description')) await api('setMyShortDescription', { short_description: BIO });
+  if (await empty('getMyDescription', 'description')) await api('setMyDescription', { description: ABOUT });
+  if (!(await api('getUserProfilePhotos', { user_id: id, limit: 1 })).total_count) await api('setMyProfilePhoto', { photo: { type: 'static', photo: 'attach://picture' } }, { field: 'picture', path: cover('bot') });
+  db.kvSet('dressed', true);
 }
 
 const taps = new Map();
@@ -153,7 +165,7 @@ async function fetchAvatar(u, file, none) {
 export async function run() {
   if (!cfg.token) return log('No BOT_TOKEN: the bot is off');
   for (let wait = 3; ; wait = Math.min(wait * 2, 60)) {
-    try { const m = await api('getMe'); me.username = m.username; me.direct = !!m.has_main_web_app; break; } catch (e) {
+    try { const m = await api('getMe'); me.id = m.id; me.username = m.username; me.direct = !!m.has_main_web_app; break; } catch (e) {
       if (e.code === 401 || e.code === 404) return log('Telegram does not know this BOT_TOKEN. Check it in .env');
       log(e.message); await sleep(wait * 1000);
     }
@@ -162,6 +174,7 @@ export async function run() {
   const setup = [['setMyCommands', { commands: COMMANDS.map(([command, description]) => ({ command, description })) }]];
   if (cfg.url) setup.push(['setChatMenuButton', { menu_button: { type: 'web_app', text: 'Play', web_app: { url: `${cfg.url}/` } } }]);
   for (const [k, v] of setup) await api(k, v).catch((e) => log(e.message));
+  await dressUp(me.id).catch((e) => log(e.message));
   setInterval(() => api('getMe').then((m) => { me.direct = !!m.has_main_web_app; }).catch(() => {}), 10 * 60e3).unref();
   const on = { message: onMessage, callback_query: onCallback, inline_query: onInline };
   for (let offset = 0; ;) {
