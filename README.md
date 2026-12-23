@@ -37,7 +37,7 @@ Then in @BotFather: `/mybots` > your bot > Bot Settings > Configure Mini App > E
 | `./games.sh restart` | Restart |
 | `./games.sh stop` | Stop everything, results are kept |
 
-Already have a web server on ports 80 and 443? Start only the app with `docker compose up -d --build games`, publish its port 8080 on 127.0.0.1 in a `docker-compose.override.yml`, and pass your HTTPS address, WebSockets included, to it.
+Already have a web server on ports 80 and 443? Put `LOCAL_PORT=8080` and `DOMAIN=your.domain` in `.env` before the setup. Then only the app starts, on `127.0.0.1:8080`, and your web server has to pass your domain, WebSockets included, to it.
 
 ## Work on it
 
