@@ -1,15 +1,17 @@
 // The Ludo boards: a cross with an arm for every colour, always on a square grid. Four colours get the usual
-// 15 by 15 board. Six and eight get the same board made bigger, with two arms on a side and a yard between them.
+// 15 by 15 board. Up to twelve get the same board made bigger, with more arms on a side and yards between them.
 // Both the server (rules) and the app (drawing) use this file.
 // Everything goes clockwise from the left side. A token starts on the second square of its arm.
 const KIND = {
   4: { a: 6, b: 0, sides: [1, 1, 1, 1] }, // a: how long an arm is, b: how wide a yard between two arms is
   6: { a: 5, b: 4, sides: [2, 1, 2, 1] },
   8: { a: 4, b: 4, sides: [2, 2, 2, 2] },
+  10: { a: 4, b: 3, sides: [3, 2, 3, 2] },
+  12: { a: 4, b: 3, sides: [3, 3, 3, 3] },
 };
 const made = {};
 export function boardFor(n) { // n players; with an odd number one yard stays empty
-  const arms = n < 5 ? 4 : n < 7 ? 6 : 8;
+  const arms = Math.max(4, n + (n % 2));
   return made[arms] ||= build(arms, KIND[arms]);
 }
 export function build(arms, { a, b, sides }) {

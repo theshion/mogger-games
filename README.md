@@ -8,7 +8,7 @@ Dead Air, Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini App and right
 | --- | --- | --- |
 | Dead Air | 2 to 12 | Full night, Short night, Long night, Haunted, No ghost |
 | Uno | 2 to 8 | Classic, Stack, Chaos, Speed, Team 2v2 |
-| Ludo | 2 to 8 | Classic, Quick, Hunter, Team 2v2 |
+| Ludo | 2 to 12 | Classic, Quick, Hunter, Team 2v2 |
 | Snakes & Ladders | 2 to 6 | Classic, Power-ups, Storm, Knockout |
 | Mafia | 5 to 16 | Classic, Simple, Chaos, Speed, Secret |
 

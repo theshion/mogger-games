@@ -36,7 +36,7 @@ for (const [key, G] of Object.entries(GAMES)) {
             assert.ok(Array.isArray(ev) && G.span(ev) >= 0);
             JSON.stringify(G.view(g, s));
             check(key, g, n);
-            assert.ok(++moves < 20000, `still going: seed ${seed}, ${n} players`);
+            assert.ok(++moves < (key === 'ludo' ? 90000 : 20000), `still going: seed ${seed}, ${n} players`);
           }
           lengths.push(moves);
           const r = G.result(g);
@@ -123,9 +123,9 @@ test('snakes: snakes, ladders, bouncing and boards', () => {
 
 test('ludo boards: one closed way around, every square once, in bounds', () => {
   const { board } = GAMES.ludo;
-  for (const n of [2, 4, 5, 6, 7, 8]) {
+  for (const n of [2, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
     const b = board(n), key = ([x, y]) => `${x},${y}`, all = [...b.track, ...b.lane.flat()];
-    assert.equal(b.arms, n < 5 ? 4 : n < 7 ? 6 : 8);
+    assert.equal(b.arms, Math.max(4, n + (n % 2)));
     for (const [x, y] of all) assert.ok(x >= 0 && y >= 0 && x < b.W && y < b.H && Number.isInteger(x) && Number.isInteger(y));
     b.track.forEach(([x, y], i) => { const [u, v] = b.track[(i + 1) % b.track.length]; assert.equal(Math.max(Math.abs(x - u), Math.abs(y - v)), 1, 'the next square is a neighbour'); });
     // the squares under the yards belong to nothing else
@@ -136,9 +136,9 @@ test('ludo boards: one closed way around, every square once, in bounds', () => {
   }
 });
 
-test('ludo with five to eight: bigger board, four tokens each, three home end it', () => {
+test('ludo with five to twelve: bigger board, four tokens each, three home end it', () => {
   const L = GAMES.ludo;
-  for (let n = 5; n <= 8; n++) {
+  for (let n = 5; n <= 12; n++) {
     const b = L.board(n), T = b.track.length, g = L.create(n, { tokens: 4, places: true, single: true, fast: true }, () => 0);
     assert.deepEqual(g.pos, Array(n).fill([0])); assert.deepEqual(L.create(n, L.modes.classic.opts, () => 0).pos, Array(n).fill([-1, -1, -1, -1]));
     assert.equal(new Set(g.pos.map((_, s) => cell(g, s, 0))).size, n, 'every start is another square');
@@ -156,7 +156,7 @@ test('ludo with five to eight: bigger board, four tokens each, three home end it
 
 test('ludo: nobody leaves the yard without a six, in every mode and at every table', () => {
   const L = GAMES.ludo;
-  for (const { opts, seats } of Object.values(L.modes)) for (const n of seats ? [seats] : [2, 3, 4, 5, 6, 7, 8]) {
+  for (const { opts, seats } of Object.values(L.modes)) for (const n of seats ? [seats] : [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
     const g = L.create(n, opts, () => 0), before = JSON.stringify(g.pos);
     assert.ok(g.pos.flat().every((p) => p === -1));
     for (const die of [1, 2, 3, 4, 5]) for (let i = 0; i < n; i++) { L.act(g, g.turn, { a: 'roll' }, () => die - 1); assert.equal(JSON.stringify(g.pos), before); assert.equal(g.phase, 'roll'); }
@@ -171,5 +171,16 @@ test('ludo short game: four tokens, two home are enough', () => {
     g.pos[0] = [home, home - 1, 5, -1]; g.turn = 0;
     L.act(g, 0, { a: 'roll' }, () => 0); L.act(g, 0, { a: 'move', i: 1 }, () => 0);
     assert.equal(g.over, short); if (short) assert.equal(L.result(g)[0][0], 0);
+  }
+});
+
+test('ludo: after an hour the player who got furthest wins', () => {
+  const L = GAMES.ludo;
+  for (const mode of ['classic', 'team']) {
+    const n = mode === 'team' ? 4 : 12, g = L.create(n, L.modes[mode].opts, () => 0);
+    g.pos[3] = [20, 5, -1, -1]; g.pos[1] = [9, -1, -1, -1]; g.turn = 0;
+    L.act(g, 0, { a: 'roll' }, () => 1); assert.ok(!g.over); assert.ok(L.view(g).left > 3500e3);
+    g.ends = Date.now() - 1; const ev = L.act(g, 1, { a: 'roll' }, () => 1); L.act(g, 1, { a: 'move', i: 0 }, () => 1);
+    assert.ok(g.over); assert.deepEqual(L.result(g)[0], mode === 'team' ? [1, 3] : [3]); assert.equal(L.result(g).flat().length, n); assert.ok(ev);
   }
 });

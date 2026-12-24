@@ -2,20 +2,22 @@
 // A token's position counts from its own start square: -1 waiting, then the track (its last square only
 // for a second lap), then the home lane, then home. On the usual board that is 0-51, 52-56 and 57.
 import { boardFor } from '../../public/js/ludomap.js';
-export const min = 2, max = 8;
+export const min = 2, max = 12;
+const HOUR = 60 * 60e3;
 const LAST = 3; // with five or more players the game ends when three are home
 export const board = boardFor, HOME = board(4).home, SAFE = board(4).safe;
 
 export const modes = {
-  classic: { name: 'Classic', about: 'Four tokens, all wait inside until you roll a six', opts: { tokens: 4, places: true } },
-  quick: { name: 'Quick', about: 'Two tokens, a six brings one out. Best for a big table', opts: { tokens: 2 } },
-  hunter: { name: 'Hunter', about: 'Capture a token first, only then your home lane opens', opts: { tokens: 4, hunt: true } },
-  team: { name: 'Team 2v2', about: 'With the player across from you, finish both colours', opts: { tokens: 4, team: true }, seats: 4 },
+  classic: { name: 'Classic', about: 'Four tokens, all wait inside until you roll a six', opts: { tokens: 4, places: true, timed: true } },
+  quick: { name: 'Quick', about: 'Two tokens, a six brings one out. Best for a big table', opts: { tokens: 2, timed: true } },
+  hunter: { name: 'Hunter', about: 'Capture a token first, only then your home lane opens', opts: { tokens: 4, hunt: true, timed: true } },
+  team: { name: 'Team 2v2', about: 'With the player across from you, finish both colours', opts: { tokens: 4, team: true, timed: true }, seats: 4 },
 };
 export const rules = {
   one: ['Start on a one too', 'A 1 brings a token out, not just a 6'],
   hunt: ['Capture to go home', 'Your home lane opens after your first capture'],
   fast: ['Fast start', 'One token is already out, and a 1 or a 6 brings out the others'],
+  timed: ['One hour at most', 'After that the player who got furthest wins'],
   short: ['Short game', 'Two tokens home are enough to win'],
   single: ['One token each', 'The shortest game, good for a big table'],
   places: ['Play for every place', 'Keep going after the first player is home'],
@@ -33,7 +35,7 @@ export function create(n, opts, rnd) {
   const k = opts.single ? 1 : opts.tokens || 4;
   if (opts.fast) opts = { ...opts, one: true, out: 1 }; // only when the host asks for it
   return { n, opts, pos: Array.from({ length: n }, () => Array.from({ length: k }, (_, i) => (i < (opts.out || 0) ? 0 : -1))),
-    turn: rnd(n), phase: 'roll', die: null, sixes: 0, can: [], hits: Array(n).fill(0), out: [], over: false };
+    turn: rnd(n), phase: 'roll', die: null, sixes: 0, can: [], hits: Array(n).fill(0), out: [], over: false, ends: opts.timed ? Date.now() + HOUR : 0 };
 }
 
 // The squares a token walks for this roll, or null when it can't move.
@@ -53,7 +55,8 @@ export function path(g, s, i, die) {
   return steps;
 }
 
-function next(g) {
+function next(g, ev) {
+  if (g.ends && Date.now() > g.ends) { g.over = true; ev.push({ e: 'time' }); return; }
   do g.turn = (g.turn + 1) % g.n; while (g.out.includes(g.turn) && !g.opts.team);
   g.phase = 'roll'; g.sixes = 0; g.can = [];
 }
@@ -67,10 +70,10 @@ export function act(g, s, m, rnd) {
     const die = g.die = rnd(6) + 1, who = hand(g, s);
     ev.push({ e: 'roll', s, v: die });
     g.sixes = die === 6 ? g.sixes + 1 : 0;
-    if (g.sixes === 3) { ev.push({ e: 'three', s }); next(g); return ev; }
+    if (g.sixes === 3) { ev.push({ e: 'three', s }); next(g, ev); return ev; }
     g.can = g.pos[who].map((_, i) => i).filter((i) => path(g, who, i, die));
     if (g.can.length) g.phase = 'move';
-    else { ev.push({ e: 'none', s }); if (die === 6) g.phase = 'roll'; else next(g); }
+    else { ev.push({ e: 'none', s }); if (die === 6) g.phase = 'roll'; else next(g, ev); }
     return ev;
   }
   if (m.a === 'move') {
@@ -103,7 +106,7 @@ export function act(g, s, m, rnd) {
         if (g.opts.team ? g.out.includes(mate(g, who)) : !g.opts.places || left < 2 || (g.n > 4 && g.out.length >= LAST)) { g.over = true; return ev; }
       }
     }
-    if (again) { g.phase = 'roll'; g.can = []; if (g.die !== 6) g.sixes = 0; } else next(g);
+    if (again) { g.phase = 'roll'; g.can = []; if (g.die !== 6) g.sixes = 0; } else next(g, ev);
     return ev;
   }
   fail('Unknown move');
@@ -137,14 +140,14 @@ export function bot(g, s, rnd) {
   return { a: 'move', i: g.can.slice().sort((a, b) => value(b) - value(a))[0] };
 }
 
-export const view = (g) => ({ n: g.n, opts: g.opts, pos: g.pos, turn: g.turn, phase: g.phase, die: g.die, can: g.can, hand: hand(g, g.turn), hits: g.hits, out: g.out, over: g.over, home: board(g.n).home });
+export const view = (g) => ({ n: g.n, opts: g.opts, pos: g.pos, turn: g.turn, phase: g.phase, die: g.die, can: g.can, hand: hand(g, g.turn), hits: g.hits, out: g.out, over: g.over, home: board(g.n).home, left: g.ends ? Math.max(0, g.ends - Date.now()) : null });
 export const seen = (e) => e;
 export const legal = (g, s) => g.turn === s && !g.over;
 
 export function result(g) {
   if (!g.over) return null;
-  if (g.opts.team) { const w = g.out.at(-1); return [[w, mate(g, w)], [(w + 1) % 4, (w + 3) % 4]]; }
   const far = (s) => g.pos[s].reduce((a, b) => a + b, 0);
+  if (g.opts.team) { const two = (s) => g.out.includes(s) && g.out.includes(mate(g, s)), w = [0, 1].find(two) ?? (far(0) + far(2) >= far(1) + far(3) ? 0 : 1); return [[w, w + 2], [1 - w, 3 - w]]; }
   const rest = g.pos.map((_, s) => s).filter((s) => !g.out.includes(s)).sort((a, b) => far(b) - far(a));
   return [...g.out, ...rest].map((s) => [s]);
 }
