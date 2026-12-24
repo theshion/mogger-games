@@ -7,30 +7,31 @@ const LAST = 3; // with five or more players the game ends when three are home
 export const board = boardFor, HOME = board(4).home, SAFE = board(4).safe;
 
 export const modes = {
-  classic: { name: 'Classic', about: 'Four tokens, a six brings one out. With 5 to 8 players everybody has one, already out', opts: { tokens: 4, places: true } },
-  quick: { name: 'Quick', about: 'Two tokens, one already on the board', opts: { tokens: 2, out: 1 } },
-  hunter: { name: 'Hunter', about: 'Capture a token first, only then your home lane opens', opts: { tokens: 4, hunt: true, one: true } },
-  team: { name: 'Team 2v2', about: 'With the player across from you, finish both colours', opts: { tokens: 4, team: true, one: true }, seats: 4 },
+  classic: { name: 'Classic', about: 'Four tokens, all wait inside until you roll a six', opts: { tokens: 4, places: true } },
+  quick: { name: 'Quick', about: 'Two tokens, a six brings one out. Best for a big table', opts: { tokens: 2 } },
+  hunter: { name: 'Hunter', about: 'Capture a token first, only then your home lane opens', opts: { tokens: 4, hunt: true } },
+  team: { name: 'Team 2v2', about: 'With the player across from you, finish both colours', opts: { tokens: 4, team: true }, seats: 4 },
 };
 export const rules = {
   one: ['Start on a one too', 'A 1 brings a token out, not just a 6'],
   hunt: ['Capture to go home', 'Your home lane opens after your first capture'],
   fast: ['Fast start', 'One token is already out, and a 1 or a 6 brings out the others'],
-  four: ['Four tokens for 5 or more', 'Big tables play with one token each. With four it can take two hours'],
+  short: ['Short game', 'Two tokens home are enough to win'],
+  single: ['One token each', 'The shortest game, good for a big table'],
   places: ['Play for every place', 'Keep going after the first player is home'],
 };
 
 const fail = (text) => { throw new Error(text); };
 export const colorOf = (g, s) => (g.n === 2 ? s * 2 : s);
 export const cell = (g, s, p) => { const { track, start } = board(g.n); return p < 0 || p >= track.length ? null : (p + start[colorOf(g, s)]) % track.length; };
-const done = (g, s) => g.pos[s].every((p) => p === board(g.n).home);
+const done = (g, s) => g.pos[s].filter((p) => p === board(g.n).home).length >= Math.min(g.opts.short ? 2 : 4, g.pos[s].length);
 const mate = (g, s) => (g.opts.team ? (s + 2) % 4 : null);
 // In a team, a player who is home moves the partner's tokens.
 export const hand = (g, s) => (g.opts.team && done(g, s) ? mate(g, s) : s);
 
 export function create(n, opts, rnd) {
-  const big = n > 4, k = big && !opts.four ? 1 : opts.tokens || 4; // with many players four tokens take hours
-  if (opts.fast || big) opts = { ...opts, one: true, out: Math.max(1, opts.out || 0) };
+  const k = opts.single ? 1 : opts.tokens || 4;
+  if (opts.fast) opts = { ...opts, one: true, out: 1 }; // only when the host asks for it
   return { n, opts, pos: Array.from({ length: n }, () => Array.from({ length: k }, (_, i) => (i < (opts.out || 0) ? 0 : -1))),
     turn: rnd(n), phase: 'roll', die: null, sixes: 0, can: [], hits: Array(n).fill(0), out: [], over: false };
 }

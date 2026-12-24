@@ -136,11 +136,11 @@ test('ludo boards: one closed way around, every square once, in bounds', () => {
   }
 });
 
-test('ludo with five to eight: bigger board, one token each, three home end it', () => {
+test('ludo with five to eight: bigger board, four tokens each, three home end it', () => {
   const L = GAMES.ludo;
   for (let n = 5; n <= 8; n++) {
-    const b = L.board(n), T = b.track.length, g = L.create(n, { tokens: 4, places: true }, () => 0);
-    assert.deepEqual(g.pos, Array(n).fill([0])); assert.deepEqual(L.create(n, { tokens: 4, four: true }, () => 0).pos[0], [0, -1, -1, -1]);
+    const b = L.board(n), T = b.track.length, g = L.create(n, { tokens: 4, places: true, single: true, fast: true }, () => 0);
+    assert.deepEqual(g.pos, Array(n).fill([0])); assert.deepEqual(L.create(n, L.modes.classic.opts, () => 0).pos, Array(n).fill([-1, -1, -1, -1]));
     assert.equal(new Set(g.pos.map((_, s) => cell(g, s, 0))).size, n, 'every start is another square');
     g.pos[0][0] = T - 2; assert.deepEqual(path(g, 0, 0, 1), [T]); assert.equal(path(g, 0, 0, 6), null);
     // captured on an open square, and back with a one
@@ -152,4 +152,24 @@ test('ludo with five to eight: bigger board, one token each, three home end it',
     assert.ok(g.over); assert.deepEqual(L.result(g).slice(0, 3).flat(), [2, 3, 0]); assert.equal(L.result(g).flat().length, n);
   }
   assert.deepEqual([L.HOME, ...SAFE], [57, 0, 8, 13, 21, 26, 34, 39, 47]);
+});
+
+test('ludo: nobody leaves the yard without a six, in every mode and at every table', () => {
+  const L = GAMES.ludo;
+  for (const { opts, seats } of Object.values(L.modes)) for (const n of seats ? [seats] : [2, 3, 4, 5, 6, 7, 8]) {
+    const g = L.create(n, opts, () => 0), before = JSON.stringify(g.pos);
+    assert.ok(g.pos.flat().every((p) => p === -1));
+    for (const die of [1, 2, 3, 4, 5]) for (let i = 0; i < n; i++) { L.act(g, g.turn, { a: 'roll' }, () => die - 1); assert.equal(JSON.stringify(g.pos), before); assert.equal(g.phase, 'roll'); }
+    const s = g.turn; L.act(g, s, { a: 'roll' }, () => 5); assert.equal(g.phase, 'move'); L.act(g, s, { a: 'move', i: 1 }, () => 0); assert.equal(g.pos[s][1], 0);
+  }
+});
+
+test('ludo short game: four tokens, two home are enough', () => {
+  const L = GAMES.ludo, { home } = L.board(8);
+  for (const short of [true, false]) {
+    const g = L.create(8, { ...L.modes.classic.opts, places: false, short }, () => 0);
+    g.pos[0] = [home, home - 1, 5, -1]; g.turn = 0;
+    L.act(g, 0, { a: 'roll' }, () => 0); L.act(g, 0, { a: 'move', i: 1 }, () => 0);
+    assert.equal(g.over, short); if (short) assert.equal(L.result(g)[0][0], 0);
+  }
 });

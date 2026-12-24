@@ -19,15 +19,23 @@ function mapFor(n, me) {
     const s = Math.min(a.w, a.h), r = s * (s === 6 ? 0.387 : 0.42), gap = s === 6 ? 0.9 : s === 5 ? 0.86 : s === 4 ? 0.8 : 0.55;
     Object.assign(a, { cx: a.x + a.w / 2, cy: a.y + a.h / 2, rx: r + (a.w - s) / 2, ry: r + (a.h - s) / 2, r, gx: a.w > s ? 1.02 : gap, gy: a.h > s ? 1.02 : gap });
   }
+  // Where tokens that are home stand: with eight arms every colour has a way with four places, up to the disc in the middle.
+  const C = [(B.W - 1) / 2, (B.H - 1) / 2], disc = B.arms === 8 ? 2.1 : B.arms === 6 ? 1.2 : 0;
+  const ends = B.goal.map(([a, b, stand, , tip]) => {
+    if (B.arms === 4) return Array(4).fill(stand);
+    if (B.arms === 6) return Array(4).fill([(a[0] + b[0] + tip[0]) / 3, (a[1] + b[1] + tip[1]) / 3]);
+    const from = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], L = Math.hypot(from[0] - C[0], from[1] - C[1]);
+    return [0, 1, 2, 3].map((i) => { const d = (disc + 0.62 + (i * (L - disc - 1.2)) / 3) / L; return [C[0] + (from[0] - C[0]) * d, C[1] + (from[1] - C[1]) * d]; });
+  });
   const at = (c, p, i) => {
     if (p < 0) { const a = yards[c], [u, v] = SPOTS[i]; return [a.cx - 0.5 + u * a.gx, a.cy - 0.5 + v * a.gy]; }
     const T = B.track.length;
-    return turn(p < T ? B.track[(p + B.start[c]) % T] : p < B.home ? B.lane[c][p - T] : B.goal[c][2]);
+    return turn(p < T ? B.track[(p + B.start[c]) % T] : p < B.home ? B.lane[c][p - T] : ends[c][i]);
   };
-  return { W, H, k, at, yard: (c) => [yards[c].cx - 0.5, yards[c].cy - 0.5], svg: draw(B, turn, yards, W, H) };
+  return { W, H, k, at, yard: (c) => [yards[c].cx - 0.5, yards[c].cy - 0.5], svg: draw(B, turn, yards, W, H, ends, disc) };
 }
 
-function draw(B, turn, yards, W, H) {
+function draw(B, turn, yards, W, H, ends, disc) {
   const line = `stroke="${INK}" stroke-width=".045"`, pt = (p) => turn(p).map((v) => v + 0.5).join(' ');
   const cell = (p, fill) => { const [x, y] = turn(p); return `<rect x="${x}" y="${y}" width="1" height="1" fill="${fill}" ${line}/>`; };
   // The dots get bigger towards one corner, like a print seen up close.
@@ -44,12 +52,30 @@ function draw(B, turn, yards, W, H) {
     o += cell(p, c < 0 ? PAPER : HUE[c]);
     if (B.safe.includes(i)) o += star(x + 0.5, y + 0.5, 0.4, c < 0 ? INK : PAPER);
   });
-  const mid = `${W / 2} ${H / 2}`;
-  B.goal.forEach(([a, b, , last], c) => {
+  const X = W / 2, Y = H / 2, f = (v) => v.toFixed(3);
+  if (disc) { // the floor around the middle, its dots get bigger towards the disc
+    const [p, q] = [turn([B.a - 0.5, B.a - 0.5]), turn([B.W - B.a - 0.5, B.H - B.a - 0.5])].map((v) => v.map((n) => n + 0.5)), x = Math.min(p[0], q[0]), y = Math.min(p[1], q[1]), w = Math.abs(p[0] - q[0]), h = Math.abs(p[1] - q[1]), far = Math.hypot(w, h) / 2;
+    o += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${PAPER}"/><g fill="${INK}" fill-opacity=".6">`;
+    for (let u = 0.17; u < w; u += 1 / 3) for (let v = 0.17; v < h; v += 1 / 3) { const r = 0.17 * Math.max(0, 1 - (Math.hypot(x + u - X, y + v - Y) - disc) / (far - disc)) ** 1.5; if (r > 0.03) o += `<circle cx="${f(x + u)}" cy="${f(y + v)}" r="${f(r)}"/>`; }
+    o += '</g>';
+  }
+  B.goal.forEach(([a, b, , , tip, last], c) => {
     for (const p of B.lane[c]) o += cell(p, HUE[c]);
-    if (!last) o += `<path d="M${pt(b)}L${pt(B.goal[(c + 1) % B.arms][0])}L${mid}z" fill="${INK}" ${line} stroke-linejoin="round"/>`;
-    o += `<path d="M${pt(a)}L${pt(b)}L${mid}z" fill="${HUE[c]}" ${line} stroke-linejoin="round"/>`;
+    o += `<path d="M${pt(a)}L${pt(b)}L${B.arms === 6 ? pt(tip) : `${X} ${Y}`}z" fill="${HUE[c]}" ${line} stroke-linejoin="round"/>`;
+    if (!disc) return;
+    // An arrow on the square where this colour turns in.
+    const [x, y] = turn(last), [u, v] = turn(B.lane[c][0]), dx = u - x, dy = v - y;
+    o += `<path d="M${x + 0.5 + dx * 0.32} ${y + 0.5 + dy * 0.32}L${x + 0.5 - dx * 0.24 + dy * 0.32} ${y + 0.5 - dy * 0.24 - dx * 0.32}L${x + 0.5 - dx * 0.24 - dy * 0.32} ${y + 0.5 - dy * 0.24 + dx * 0.32}z" fill="${HUE[c]}" ${line} stroke-linejoin="round"/>`;
+    if (B.arms === 8) for (const e of ends[c]) { const [ex, ey] = turn(e); o += `<circle cx="${f(ex + 0.5)}" cy="${f(ey + 0.56)}" r=".36" fill="${PAPER}" stroke="${DEEP[c]}" stroke-width=".07"/>`; }
   });
+  if (disc) {
+    o += `<circle cx="${X + 0.12}" cy="${Y + 0.14}" r="${disc}" fill="${INK}"/><circle cx="${X}" cy="${Y}" r="${disc}" fill="${INK}"/>`;
+    // A ring with a piece for every colour, each at the end of its own way.
+    const way = B.goal.map(([a, b], c) => { const [x, y] = turn(B.arms === 6 ? ends[c][0] : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); return [Math.atan2(y + 0.5 - Y, x + 0.5 - X), c]; }).sort((p, q) => p[0] - q[0]);
+    const R = disc * 0.89, wide = (disc * 0.16).toFixed(3), on = (g) => `${f(X + Math.cos(g) * R)} ${f(Y + Math.sin(g) * R)}`;
+    way.forEach(([g, c], i) => { const n = way.length; if (n === 6) g = ((i + 0.5) / 3 - 1) * Math.PI; const before = n === 6 ? g - Math.PI / 3 : i ? way[i - 1][0] : way[n - 1][0] - 2 * Math.PI, after = n === 6 ? g + Math.PI / 3 : i < n - 1 ? way[i + 1][0] : way[0][0] + 2 * Math.PI; o += `<path d="M${on((before + g) / 2 + 0.05)}A${R} ${R} 0 0 1 ${on((g + after) / 2 - 0.05)}" fill="none" stroke="${HUE[c]}" stroke-width="${wide}"/>`; });
+    o += `${star(X, Y - disc * 0.28, disc * 0.4, PAPER)}<text x="${X}" y="${f(Y + disc * 0.5)}" text-anchor="middle" font-size="${f(disc * 0.35)}" font-family="Gasoek,sans-serif" fill="${PAPER}">Home</text>`;
+  }
   return o;
 }
 const star = (x, y, r, fill) => `<path fill="${fill}" d="${Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4 - Math.PI / 2, q = i % 2 ? r * 0.3 : r; return `${i ? 'L' : 'M'}${(x + Math.cos(a) * q).toFixed(3)} ${(y + Math.sin(a) * q).toFixed(3)}`; }).join('')}z"/>`;
@@ -81,7 +107,7 @@ export function mount(ctx, first) {
     g.pos.forEach((row, s) => row.forEach((p, i) => { const c = xy(s, p, i), key = c.join(); if (!at.has(key)) at.set(key, []); at.get(key).push([s, i, c]); }));
     for (const list of at.values()) list.forEach(([s, i, [x, y]], n) => {
       const many = list.length, r = many > 1 ? 0.27 : 0, a = (n / many) * Math.PI * 2 + 0.7;
-      put(toks[s][i], x + Math.cos(a) * r, y + Math.sin(a) * r * 0.8, many > 1 ? 0.72 : 1);
+      put(toks[s][i], x + Math.cos(a) * r, y + Math.sin(a) * r * 0.8, many > 1 ? 0.72 : g.n > 6 && g.pos[s][i] === END ? 0.8 : 1);
       toks[s][i].style.zIndex = 3 + Math.round(y + Math.sin(a) * r);
     });
   }
@@ -95,7 +121,7 @@ export function mount(ctx, first) {
     const p = x.seats[s], g = x.g, c = colorOf(g, s), on = x.phase === 'play' && g.turn === s, a = ava(p, n > 6 ? 24 : n > 4 ? 30 : 42, 'ring'), home = g.pos[s].filter((q) => q === END).length;
     a.style.setProperty('--ring', PAPER); a.dataset.seat = s;
     if (on && x.total) timer(a, x.ends - (performance.now() - x.at), x.total);
-    return h('div.pl', { cls: `${right ? 'r' : ''} ${on ? 'on' : ''}`, style: { '--pc': HUE[c], '--pt': c === 2 || c === 5 || c === 6 ? INK : '#fff' } }, a, h('div.in2', null, h('div.nm.cut', null, s === x.you && n > 4 ? 'You' : p.name), h('div.sub', null, g.pos[s].length < 2 ? way(g, s) : `${g.opts.team ? `${s % 2 ? 'B' : 'A'} · ` : ''}${home}/${g.pos[s].length}${g.opts.team ? '' : ' in'}`)), mini(last[s]));
+    return h('div.pl', { cls: `${right ? 'r' : ''} ${on ? 'on' : ''}`, style: { '--pc': HUE[c], '--pt': c === 2 || c === 5 || c === 6 ? INK : '#fff' } }, a, h('div.in2', null, h('div.nm.cut', null, s === x.you && n > 4 ? 'You' : p.name), h('div.sub', null, g.pos[s].length < 2 ? way(g, s) : `${g.opts.team ? `${s % 2 ? 'B' : 'A'} · ` : ''}${home}/${need(g, s)}${g.opts.team ? '' : ' in'}`)), mini(last[s]));
   }
   function render(x) {
     v = x; const g = x.g, by = {};
@@ -133,11 +159,16 @@ export function mount(ctx, first) {
         sfx('hit'); buzz('heavy'); ctx.note(e.s === x.you ? 'You got captured' : `${who(e.by)} captured ${x.seats[e.s].name}`);
         el.style.zIndex = 21; put(el, c, d);
         await el.animate([{ transform: `translate(${a * U}px,${b * U}px)` }, { transform: `translate(${((a + c) / 2) * U}px,${((b + d) / 2 - 1.5) * U}px) scale(1.5) rotate(200deg)` }, { transform: `translate(${c * U}px,${d * U}px) rotate(360deg)` }], { duration: 520, easing: 'ease-in-out' }).finished;
-      } else if (e.e === 'home') { sfx('ladder'); buzz('success'); await wait(350); } else if (e.e === 'out') { ctx.note(`${who(e.s)} finished`); await wait(400); }
+      } else if (e.e === 'home') { // a little pop in the finish
+        sfx('ladder'); buzz('success');
+        toks[e.s][e.i].firstChild.animate([{ transform: 'none' }, { transform: 'translateY(-30%) scale(1.7)', offset: 0.45 }, { transform: 'none' }], { duration: 420, easing: 'ease-out' });
+        await wait(350);
+      } else if (e.e === 'out') { ctx.note(`${who(e.s)} finished`); await wait(400); }
     }
   }
   return { render, play };
 }
+const need = (g, s) => Math.min(g.opts.short ? 2 : 4, g.pos[s].length);
 // One token each: how far it has come.
 const way = (g, s) => (g.pos[s][0] === g.home ? 'Home' : `${Math.floor((Math.max(0, g.pos[s][0]) / g.home) * 100)}%`);
-export const score = (g, s) => (g.pos[s].length < 2 ? (g.pos[s][0] === g.home ? 'Home' : `${way(g, s)} of the way`) : `${g.pos[s].filter((p) => p === (g.home ?? 57)).length} of ${g.pos[s].length} home`);
+export const score = (g, s) => (g.pos[s].length < 2 ? (g.pos[s][0] === g.home ? 'Home' : `${way(g, s)} of the way`) : `${g.pos[s].filter((p) => p === (g.home ?? 57)).length} of ${need(g, s)} home`);

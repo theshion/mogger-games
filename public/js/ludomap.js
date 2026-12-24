@@ -27,7 +27,7 @@ export function build(arms, { a, b, sides }) {
     track.push(to(0, next.t + 1), to(0, next.t + 2));
     lane.push(Array.from({ length: a - 1 }, (_, i) => at(i + 1, t + 1)));
     yard.push(last ? box(0, a - 1, t + 3, t + 2 + a) : box(0, a - 2, t + 3, t + 2 + b)); // x, y, width, height
-    goal.push([at(a - 0.5, t - 0.5), at(a - 0.5, t + 2.5), at(a - 0.05, t + 1), last]); // both corners, where a token stands, last arm of this side
+    goal.push([at(a - 0.5, t - 0.5), at(a - 0.5, t + 2.5), at(a - 0.05, t + 1), last, at(a + 1, t + 1), at(0, t + 1)]); // both corners, where a token stands, last arm of this side, tip of a short goal, last square of the lap
   });
   return { arms, a, W, H, track, start, safe: [...start, ...safe].sort((x, y) => x - y), lane, yard, goal, home: track.length + a - 1 };
 }
