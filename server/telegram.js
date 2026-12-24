@@ -90,14 +90,17 @@ async function joinFirst(room, where, user, m, extra) {
   if (Date.now() - (room.chat.sent || 0) < POST_AGAIN) return hint(where, m, text);
   return sendTable(room, `\n\n<i>${esc(text)}</i>`, extra);
 }
+const tableHere = (id, game, phase) => [...rooms.values()].find((r) => r.chat?.id === id && r.game === game && r.phase === phase);
+const taken = (game) => `${TITLES[game]} is being played here right now. Wait for the end, or pick another game.`;
 async function openTable(where, game, mode, from, m) {
   if (!me.inline || !me.direct) await meet().catch(() => {}); // perhaps it was just switched on
   const user = db.login(from), extra = m ? { reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true } } : {};
   const mine = [...rooms.values()].find((r) => r.chat?.id === where.id && r.phase === 'lobby' && r.host === user.uid && r.game === game && r.chat.msg);
   if (mine) { if (mode !== 'classic' && mine.humans().length <= (GAMES[game].modes[mode].seats || 99)) mine.setMode(mode); return sendTable(mine, '', extra); }
-  // One table for each game in a group: whoever asks for a second one sits down at the first.
-  const here = [...rooms.values()].filter((r) => r.chat?.id === where.id && r.game === game), playing = here.find((r) => r.phase === 'play' && chat.inChat(r)), first = here.find((r) => r.phase === 'lobby' && r.humans().length < r.cap);
-  if (playing) return hint(where, m, `${TITLES[game]} is being played here right now. Wait for the end, or pick another game.`);
+  // A game runs only once in a group, here or in the app: whoever asks for a second table sits down at the open one.
+  const first = tableHere(where.id, game, 'lobby');
+  if (tableHere(where.id, game, 'play')) return hint(where, m, taken(game));
+  if (first && first.humans().length >= first.cap && first.seatOf(user.uid) < 0) return hint(where, m, `The ${TITLES[game]} table here is full. It has to start and end first, or pick another game.`);
   if (first) return joinFirst(first, where, user, m, extra);
   const room = new Room({ game, mode, chat: { id: where.id, sent: Date.now(), ...(where.username ? { name: where.username } : {}), ...(m?.is_topic_message ? { topic: m.message_thread_id } : {}) }, host: user.uid });
   try { if (chat.inChat(room)) await chat.sit(room, user).catch((e) => { if (!e.url) throw e; }); await sendTable(room, '', extra); } catch (e) { room.close(); throw e; }
@@ -209,9 +212,10 @@ async function onCallback(q) {
   const [, game, mode] = (q.data || '').match(/^new:(\w+):(\w+)$/) || [];
   if (!game || !Object.hasOwn(GAMES, game) || !q.message) return api('answerCallbackQuery', { callback_query_id: q.id });
   const key = q.message.chat.id;
+  if (tableHere(key, game, 'play')) return api('answerCallbackQuery', { callback_query_id: q.id, text: taken(game), show_alert: true });
   if (Date.now() - (taps.get(key) || 0) < 5000) return api('answerCallbackQuery', { callback_query_id: q.id, text: 'A table was just opened' });
   taps.set(key, Date.now()); if (taps.size > 5000) taps.clear();
-  await api('answerCallbackQuery', { callback_query_id: q.id, text: 'Table opened' });
+  await api('answerCallbackQuery', { callback_query_id: q.id, text: tableHere(key, game, 'lobby') ? 'There is an open table already' : 'Table opened' });
   await openTable(q.message.chat, game, mode, q.from);
 }
 

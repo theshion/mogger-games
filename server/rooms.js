@@ -251,6 +251,7 @@ export class Room {
   }
   again() {
     if (this.phase !== 'end') return;
+    if (this.chat && [...rooms.values()].some((r) => r !== this && r.chat?.id === this.chat.id && r.game === this.game && r.phase !== 'end')) fail('Your group already has a new table for this game');
     this.seats = this.seats.filter((s) => s.bot || (!s.left && (s.chat || s.dm || this.online(s.uid))));
     Object.assign(this, { phase: 'lobby', g: null, result: null, pub: false, active: Date.now() });
     if (this.seatOf(this.host) < 0) this.host = this.humans()[0]?.uid || null;

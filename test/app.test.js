@@ -281,6 +281,11 @@ test('one table for each game in a group, a second request sits down at the firs
   assert.equal((await press(91, `t:start:${code}`)).text, 'Here we go');
   say(95, '/deadair'); await note(/being played here right now/); assert.equal(codes().size, 1);
   say(95, '/ludo'); await until(() => codes().size === 2);
+  // Played in the app it counts just the same, also for Play again.
+  const ludo = [...codes()].find((c) => c !== code), a = await player(95, `r_${ludo}`), b = await player(96, `r_${ludo}`);
+  await until(() => b.room?.seats.length === 2); a.send({ t: 'start' }); await until(() => b.room.phase === 'play');
+  say(97, '/ludo'); await note(/Ludo is being played here right now/); assert.match((await press(98, 'new:ludo:quick')).text, /Ludo is being played here right now/); assert.equal(codes().size, 2);
+  a.ws.close(); b.ws.close();
   say(91, '/close'); await note(/closed/);
 });
 
