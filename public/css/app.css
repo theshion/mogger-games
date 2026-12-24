@@ -23,7 +23,7 @@ button,input{font:inherit;color:inherit;border:0;background:none;padding:0;borde
 button{cursor:pointer}button:disabled{cursor:default}
 img{display:block;-webkit-user-drag:none}
 :focus-visible{outline:2px solid var(--hot);outline-offset:2px}
-#app{height:var(--tg-viewport-stable-height,100dvh);max-width:520px;margin:0 auto;position:relative;padding-top:var(--top);display:flex;flex-direction:column;background:var(--bg) 50% 0/cover}
+#app{height:var(--vh,100dvh);max-width:520px;margin:0 auto;position:relative;padding-top:var(--top);display:flex;flex-direction:column;background:var(--bg) 50% 0/cover}
 .boot{margin:auto;width:70%;max-width:280px;text-align:center}.logo{font:800 34px/.92 Syne,Onest,sans-serif;letter-spacing:-1px}.boot img{width:88%;margin:0 auto 10px;-webkit-mask:radial-gradient(closest-side,#000 74%,transparent);mask:radial-gradient(closest-side,#000 74%,transparent)}.boot i{display:block;height:2px;margin-top:24px;background:linear-gradient(90deg,#efece6 40%,transparent 0) 0/200% 100%;animation:run 1s linear infinite}@keyframes run{to{background-position:-200% 0}}
 .scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:14px 14px calc(18px + var(--bot))}
 .scroll::-webkit-scrollbar{width:0}

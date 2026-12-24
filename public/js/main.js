@@ -314,13 +314,28 @@ function result(v) {
 }
 
 // ---------------------------------------------------------------- start
+// The height Telegram gives. While the app is minimized that is only the small bar at the bottom, and some
+// phones never correct it afterwards, so a value that cannot be right is left out and the window counts.
+function fit() {
+  const s = tg()?.viewportStableHeight || 0;
+  document.documentElement.style.setProperty('--vh', s > innerHeight * 0.5 ? `${s}px` : '100dvh');
+}
+let refit = [];
+function back() { // opened again
+  if (document.hidden) return;
+  refit.forEach(clearTimeout);
+  try { tg()?.expand(); } catch { /* old Telegram */ }
+  fit(); refit = [150, 500, 1200].map((ms) => setTimeout(fit, ms));
+}
 (async () => {
   for (let i = 0; i < 25 && !tg(); i++) await wait(100); // go on without telegram.org if it does not answer
   const t = tg();
   try {
     t?.ready(); t?.expand();
+    t?.onEvent?.('viewportChanged', fit); t?.onEvent?.('activated', back);
     t?.disableVerticalSwipes?.(); t?.BackButton?.onClick(goBack);
   } catch { /* old Telegram */ }
-  connect();
+  addEventListener('resize', fit); addEventListener('focus', back); document.addEventListener('visibilitychange', back);
+  fit(); connect();
 })();
 addEventListener('keydown', (e) => e.key === 'Escape' && goBack());
