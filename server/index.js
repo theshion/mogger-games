@@ -9,6 +9,8 @@ import * as db from './db.js';
 import * as R from './rooms.js';
 import * as tg from './telegram.js';
 import { GAMES, catalog } from './games/index.js';
+import * as store from './store.js';
+import { ITEMS, DAILY, PACKS } from '../public/js/store.js';
 
 const PUBLIC = path.join(ROOT, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
@@ -40,7 +42,7 @@ const conns = new Set();
 R.hooks.send = (c, m) => { if (c.ws.readyState === 1) c.ws.send(JSON.stringify(m)); };
 const send = R.hooks.send;
 const online = () => new Set([...conns].map((c) => c.user?.uid).filter(Boolean)).size;
-const profile = (u) => ({ key: u.key, name: u.name, xp: u.xp, level: db.level(u.xp), streak: u.streak, best: u.best, hidden: !!u.hidden, ...db.stats(u.uid) });
+const profile = (u) => ({ key: u.key, name: u.name, xp: u.xp, level: db.level(u.xp), streak: u.streak, best: u.best, hidden: !!u.hidden, coins: u.coins, bag: db.bag(u), daily: db.dailyReady(u), ...db.stats(u.uid) });
 
 // Open the table a link points to: r_CODE, or g_GAME_CODE from an inline message.
 function openLink(c, start) {
@@ -53,6 +55,8 @@ function openLink(c, start) {
   return true;
 }
 
+store.hooks.coins = (uid) => { for (const c of conns) if (c.user.uid === uid) handlers.me(c); };
+
 const handlers = {
   create(c, m) {
     if (!Object.hasOwn(GAMES, m.game)) throw new Error('Unknown game');
@@ -61,7 +65,7 @@ const handlers = {
     const room = new R.Room({ game: m.game, mode });
     R.enter(c, room);
     if (m.kind === 'bots') {
-      const want = room.G.modes[mode].seats || Math.min(Math.max(+m.players || 2, 2), room.cap);
+      const want = room.G.modes[mode].seats || Math.min(Math.max(+m.players || 2, room.G.min), room.cap);
       while (room.seats.length < want) room.addBot(true);
       room.start();
     }
@@ -73,11 +77,16 @@ const handlers = {
   },
   leave: (c) => R.exit(c, true),
   move(c, m) { if (c.room && m.m && typeof m.m === 'object') c.room.move(c.user.uid, m.m); },
+  chat(c, m) {
+    if (!c.room || typeof m.text !== 'string' || Date.now() - (c.wrote || 0) < 700) return;
+    c.wrote = Date.now();
+    c.room.speak(c.user.uid, m.text);
+  },
   back(c) { const s = c.room?.seats[c.room.seatOf(c.user.uid)]; if (s?.auto) { s.auto = false; s.miss = 0; c.room.plan(); c.room.changed(); } },
   again: (c) => c.room?.again(),
   say(c, m) {
     const s = c.room ? c.room.seatOf(c.user.uid) : -1;
-    if (s < 0 || !R.PHRASES[m.i] || Date.now() - (c.said || 0) < 1200) return;
+    if (s < 0 || c.room.G.phased || !R.PHRASES[m.i] || Date.now() - (c.said || 0) < 1200) return;
     c.said = Date.now();
     for (const x of c.room.watch) send(x, { t: 'say', s, i: m.i });
   },
@@ -87,6 +96,14 @@ const handlers = {
   },
   me: (c) => send(c, { t: 'me', me: profile(db.user(c.user.uid)), online: online() }),
   hide(c, m) { db.setHidden(c.user.uid, m.on === true); handlers.me(c); },
+  buy(c, m) { if (!Object.hasOwn(ITEMS, m.item)) return; db.buy(c.user.uid, m.item, ITEMS[m.item].price); handlers.me(c); },
+  use(c, m) { if (!Object.hasOwn(ITEMS, m.item)) return; db.useItem(c.user.uid, m.item); handlers.me(c); },
+  daily(c) { db.daily(c.user.uid, DAILY); handlers.me(c); },
+  pay(c, m) {
+    if (!cfg.stars || !PACKS[m.i] || Date.now() - (c.asked || 0) < 1500) return;
+    c.asked = Date.now();
+    store.payLink(m.i).then((url) => send(c, { t: 'invoice', url }), (e) => { log(e.message); send(c, { t: 'err', text: 'Telegram did not answer, try again' }); });
+  },
   ping: (c) => send(c, { t: 'pong' }),
 };
 for (const t of ['bot', 'kick', 'mix', 'opts', 'start']) handlers[t] = (c, m) => { if (c.room) R.lobby(c.room, c.user, m); };
@@ -97,7 +114,7 @@ function hello(c, m) {
   if (!u) { send(c, { t: 'login' }); return c.ws.close(4001); }
   c.user = db.login(u.user);
   conns.add(c);
-  send(c, { t: 'ready', me: profile(c.user), games: catalog, phrases: R.PHRASES, times: R.TIMES, online: online(), link: tg.me.username ? tg.link('') : `${cfg.url}/?start=` });
+  send(c, { t: 'ready', me: profile(c.user), games: catalog, phrases: R.PHRASES, times: R.TIMES, stars: cfg.stars, online: online(), link: tg.me.username ? tg.link('') : `${cfg.url}/?start=` });
   const start = m.start || u.start;
   if (m.back && R.rooms.get(m.back)?.seatOf(c.user.uid) >= 0) return R.enter(c, R.rooms.get(m.back)); // the connection dropped for a moment
   if (openLink(c, start)) return;

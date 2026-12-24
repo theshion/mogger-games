@@ -10,12 +10,12 @@ import WebSocket from 'ws';
 import { sign, verify } from '../server/auth.js';
 
 const TOKEN = '1:TEST', data = fs.mkdtempSync(path.join(os.tmpdir(), 'games-')), calls = [];
-let api, app, port, updates = [], id = 1, mid = 1, pack = 0;
+let api, app, port, updates = [], id = 1, mid = 1, pack = 0, started = false;
 const login = (n, start) => sign({ user: JSON.stringify({ id: n, first_name: `P${n} <b>` }), auth_date: `${Math.floor(Date.now() / 1000)}`, ...(start ? { start_param: start } : {}) }, TOKEN);
 const until = async (f, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 20))) { const x = f(); if (x) return x; } throw new Error(`timed out: ${f}`); };
 
 async function boot() {
-  app = spawn(process.execPath, ['--no-warnings', 'server/index.js'], { env: { ...process.env, DEV: '', PORT: '0', HOST: '127.0.0.1', BOT_TOKEN: TOKEN, APP_URL: 'https://games.test', BOT_API: `http://127.0.0.1:${api.address().port}`, DATA_DIR: data }, stdio: ['ignore', 'pipe', 'inherit'] });
+  app = spawn(process.execPath, ['--no-warnings', 'server/index.js'], { env: { ...process.env, DEV: '', PORT: '0', HOST: '127.0.0.1', BOT_TOKEN: TOKEN, STARS: 'on', OWNER_ID: '41', APP_URL: 'https://games.test', BOT_API: `http://127.0.0.1:${api.address().port}`, DATA_DIR: data }, stdio: ['ignore', 'pipe', 'inherit'] });
   let out = ''; app.stdout.on('data', (d) => { out += d; });
   port = await until(() => /on port (\d+)/.exec(out)?.[1]);
   await until(() => /is on/.test(out));
@@ -38,6 +38,7 @@ before(async () => {
     const m = q.url.split('/').pop(); let b = {}; try { b = JSON.parse(raw); } catch { b = { raw }; }
     let result = true;
     if (m === 'getUpdates') { for (let i = 0; i < 20 && !updates.length; i++) await new Promise((x) => setTimeout(x, 25)); if (r.destroyed) return; /* asked by the server that was just stopped */ result = updates.splice(0); } else calls.push([m, b]);
+    if (m === 'sendChatAction' && b.chat_id === 65 && !started) { r.setHeader('content-type', 'application/json'); return r.end('{"ok":false,"error_code":403,"description":"Forbidden: bot can\'t initiate conversation with a user"}'); }
     if (m === 'getMe') result = { id: 1, username: 'gamesbot', has_main_web_app: true, supports_inline_queries: true };
     if (m === 'sendPhoto') result = { message_id: ++mid, photo: [{ file_id: 'F' }] };
     if (m === 'getUserProfilePhotos') result = { total_count: 0, photos: [] };
@@ -202,4 +203,58 @@ test('Uno in the group chat, together with a player in the app', { timeout: 9000
   await until(() => app3.room.phase === 'lobby'); assert.equal(app3.room.seats.length, 3);
   assert.ok(await until(() => sent('sendPhoto')));
   say(51, '/close'); await until(() => app3.last('closed')); app3.ws.close();
+});
+
+test('Mafia in the group chat: private roles, votes in the group, a result', { timeout: 110000 }, async () => {
+  calls.length = 0;
+  const town = { id: -1002222, type: 'supergroup' }, five = [61, 62, 63, 64, 65];
+  const press = (n, data, chat = town) => { const qid = `m${id}`; updates.push({ update_id: id++, callback_query: { id: qid, from: who(n), data, message: { message_id: 1, chat } } }); return until(() => sent('answerCallbackQuery', (b) => b.callback_query_id === qid)); };
+  updates.push({ update_id: id++, message: { message_id: ++mid, chat: town, from: who(61), text: '/mafia' } });
+  const code = await until(() => /<code>([A-Z0-9]{5})<\/code>/.exec(JSON.stringify(calls.filter(([m]) => m === 'sendPhoto')))?.[1]);
+  for (const n of [62, 63, 64]) assert.equal((await press(n, `t:join:${code}`)).text, 'You are in');
+  assert.match((await press(61, `t:start:${code}`)).text, /at least 5/);
+  assert.equal((await press(65, `t:join:${code}`)).url, `https://t.me/gamesbot?start=m_${code}`); // has never started the bot
+  started = true;
+  updates.push({ update_id: id++, message: { message_id: 1, chat: { id: 65, type: 'private' }, from: who(65), text: `/start m_${code}` } });
+  await until(() => sent('sendMessage', (b) => b.chat_id === 65 && /You are in/.test(b.text)));
+  assert.equal((await press(61, `t:start:${code}`)).text, 'Here we go');
+  const roles = {};
+  for (const n of five) roles[n] = (await press(n, `m:${code}:0:me`)).text.split('.')[0];
+  assert.deepEqual(Object.values(roles).sort(), ['Detective', 'Doctor', 'Don', 'Townie', 'Townie']);
+  assert.match((await press(71, `m:${code}:0:me`)).text, /not playing/);
+  const step = () => Math.max(...[...JSON.stringify(calls).matchAll(new RegExp(`m:${code}:(\\d+):`, 'g'))].map((x) => +x[1])), over = () => sent('sendMessage', (b) => /t:again/.test(JSON.stringify(b))) || calls.find(([m, b]) => m === 'sendPhoto' && /t:again/.test(JSON.stringify(b)));
+  let done = -1; const dm = (n) => ({ id: n, type: 'private' }), don = five.find((n) => roles[n] === 'Don');
+  for (const end = Date.now() + 95000; Date.now() < end && !over();) {
+    const s = step();
+    if (s === done) { await new Promise((r) => setTimeout(r, 60)); continue; }
+    done = s;
+    const t = five.indexOf(don);
+    await Promise.all(five.flatMap((n, i) => [
+      press(n, `m:${code}:${s}:n:${n === don ? (t + 1) % 5 : i ? 0 : 1}:check`, dm(n)), press(n, `m:${code}:${s}:r`), press(n, `m:${code}:${s}:v:${n === don ? -1 : t}`), press(n, `m:${code}:${s}:j:yes`)]));
+  }
+  const fin = await until(over), text = JSON.stringify(fin);
+  assert.match(text, /The town won/); assert.match(text, /Don/);
+  const early = calls.slice(0, calls.findIndex(([m, b]) => /The vote|Who goes/.test(JSON.stringify(b)))).filter(([m, b]) => JSON.stringify(b).includes('-1002222'));
+  for (const n of five) assert.ok(!early.some(([, b]) => new RegExp(`P${n}[^,]{0,30}(${roles[n]})`).test(b.caption || b.text || '')), 'the group does not see roles');
+  assert.match((await press(62, `t:again:${code}:mafia`)).text, /open again/);
+});
+
+test('the store: coins, items, Stars once and back', async () => {
+  const dm = { id: 41, type: 'private' }, from = { id: 41, first_name: 'A' }, write = (more) => updates.push({ update_id: id++, message: { message_id: 1, chat: dm, from, ...more } });
+  const press = (data) => { const qid = `s${id}`; updates.push({ update_id: id++, callback_query: { id: qid, from, data, message: { message_id: 1, chat: dm } } }); return until(() => sent('answerCallbackQuery', (b) => b.callback_query_id === qid)); };
+  const p = await player(41); const coins = async () => { p.got.length = 0; p.send({ t: 'me' }); return (await until(() => p.last('me'))).me; };
+  calls.length = 0; write({ text: '/store' }); await until(() => /Night vest/.test(JSON.stringify(calls)));
+  assert.match((await press('s:buy:vest')).text, /Not enough/); assert.match((await press('s:day')).text, /25/); assert.match((await press('s:day')).text, /already/);
+  for (const bad of ['s:buy:__proto__', 's:i:constructor', 's:pay:9', 's:toString', 's:']) assert.ok((await press(bad)).show_alert, bad);
+  await press('s:pay:0'); const bill = await until(() => sent('sendInvoice')); assert.equal(bill.currency, 'XTR'); assert.equal(bill.prices.length, 1);
+  const ask = (x) => { const qid = `c${id}`; updates.push({ update_id: id++, pre_checkout_query: { id: qid, from, currency: 'XTR', total_amount: 25, invoice_payload: 'coins:0', ...x } }); return until(() => sent('answerPreCheckoutQuery', (b) => b.pre_checkout_query_id === qid)); };
+  assert.equal((await ask({})).ok, true); assert.equal((await ask({ total_amount: 1 })).ok, false); assert.equal((await ask({ invoice_payload: 'x' })).ok, false);
+  const paid = { successful_payment: { currency: 'XTR', total_amount: 25, invoice_payload: 'coins:0', telegram_payment_charge_id: 'CH_1' } };
+  write(paid); write(paid); await until(() => sent('sendMessage', (b) => /200 coins are yours/.test(b.text))); await new Promise((r) => setTimeout(r, 150));
+  assert.equal((await coins()).coins, 225);
+  p.send({ t: 'buy', item: 'vest' }); p.send({ t: 'buy', item: '__proto__' }); p.send({ t: 'use', item: 'vest' }); await new Promise((r) => setTimeout(r, 100));
+  const me = await coins(); assert.equal(me.coins, 105); assert.equal(me.bag.vest, 1); assert.deepEqual(me.bag.off, ['vest']);
+  p.send({ t: 'pay', i: 1 }); assert.ok((await until(() => p.last('invoice'))).url);
+  write({ text: '/refund CH_1' }); await until(() => sent('refundStarPayment')); await new Promise((r) => setTimeout(r, 100));
+  assert.equal((await coins()).coins, 0); p.ws.close();
 });

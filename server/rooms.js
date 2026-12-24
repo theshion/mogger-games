@@ -3,13 +3,14 @@ import crypto from 'node:crypto';
 import { GAMES, TIME, catalog } from './games/index.js';
 import * as db from './db.js';
 import { log } from './config.js';
+import { pay } from '../public/js/store.js';
 
 export const rooms = new Map();
 const rnd = (n) => crypto.randomInt(n);
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newCode = (n = 5) => { let c; do c = Array.from({ length: n }, () => ABC[rnd(ABC.length)]).join(''); while (rooms.has(c)); return c; };
 const fail = (text) => { throw new Error(text); };
-const BOTS = ['Bolt', 'Pixel', 'Nova', 'Turbo', 'Gizmo', 'Ziggy', 'Cosmo'];
+const BOTS = ['Bolt', 'Pixel', 'Nova', 'Turbo', 'Gizmo', 'Ziggy', 'Cosmo', 'Rusty', 'Echo', 'Dash', 'Orbit', 'Chip', 'Luna', 'Sparky', 'Vega'];
 export const TIMES = [8, 15, 20, 30, 60];
 export const PHRASES = ['Good game', 'Nice one', 'Well played', 'Hurry up', 'Oh no', 'Not fair', 'Lucky', 'Thank you', 'Watch this', 'Rematch', 'Sorry', 'Easy'];
 const QUICK_WAIT = 20000, LOBBY_LIFE = 30 * 60e3, EMPTY_LIFE = 3 * 60e3;
@@ -71,7 +72,7 @@ export class Room {
   countdown(ms) { clearTimeout(this.autoTimer); this.autoAt = Date.now() + ms; this.autoTimer = setTimeout(() => this.autoStart(), ms); }
   autoStart() {
     if (this.phase !== 'lobby' || !this.humans().length) return;
-    const want = this.G.modes[this.mode].seats || (this.humans().length < 2 ? Math.min(this.game === 'uno' ? 3 : 2, this.cap) : 2);
+    const want = this.G.modes[this.mode].seats || (this.G.fill || (this.humans().length < 2 ? Math.min(this.game === 'uno' ? 3 : 2, this.cap) : 2));
     while (this.seats.length < want) this.addBot(true);
     try { this.start(); } catch (e) { log('auto start failed', this.code, e.message); }
   }
@@ -96,15 +97,18 @@ export class Room {
     const n = this.seats.length, need = this.G.modes[this.mode].seats;
     if (this.phase === 'play') fail('Already playing');
     if (need && n !== need) fail(`This mode needs ${need} players`);
-    if (n < this.G.min) fail('You need at least two players');
+    if (n < this.G.min) fail(`${this.G.min > 2 ? `You need at least ${this.G.min}` : 'You need at least two'} players`);
     if (n > this.G.max) fail('Too many players');
     clearTimeout(this.autoTimer); this.autoAt = 0;
     for (const s of this.seats) { s.auto = false; s.miss = 0; s.left = false; }
     this.phase = 'play'; this.result = null; this.round++;
-    this.g = this.G.create(n, this.opts, rnd);
+    this.g = this.G.create(n, this.G.phased ? { ...this.opts, talk: this.time } : this.opts, rnd, this.G.phased && !this.opts.fair ? this.seats.map((s) => (s.uid ? db.gear(s.uid) : [])) : []);
+    this.step = null; this.settle();
     this.plan(1200);
     this.changed([{ e: 'start' }]);
   }
+  // Items from the store that were just used up.
+  settle() { for (const { s, k } of this.g.spent?.splice(0) || []) if (this.seats[s].uid) db.spend(this.seats[s].uid, k); }
   // say = call Uno by itself, for moves made in the chat
   move(uid, m, say = false) {
     const s = this.seatOf(uid);
@@ -112,6 +116,16 @@ export class Room {
     const { a, c, k, to, i, v } = m; // nothing else from a client reaches the rules
     this.apply(s, { a, c, k, to, i, v, ...(say ? { u: true } : {}) });
     this.seats[s].miss = 0; this.seats[s].auto = false;
+  }
+  // Words in a game that has them. In a group the town talks in the group itself.
+  speak(uid, text) {
+    const s = this.seatOf(uid);
+    text = String(text || '').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
+    if (!this.G.speak || !this.g || s < 0) fail('You are not playing');
+    if (!text) return;
+    if (this.chat && !this.g.over && this.g.alive[s] && this.g.phase !== 'night') fail('Talk in the group, everybody is there');
+    this.active = Date.now();
+    this.changed(this.G.speak(this.g, s, text));
   }
   apply(s, m) {
     const ev = this.G.act(this.g, s, m, rnd);
@@ -126,6 +140,7 @@ export class Room {
   plan(busy = 0, keep = false) {
     clearTimeout(this.timer); clearTimeout(this.reactTimer);
     if (this.phase !== 'play') return;
+    if (this.G.phased) return this.phases();
     const g = this.g, s = g.turn, seat = this.seats[s], now = Date.now();
     const forced = this.G.forced(g), human = seat.uid && !seat.auto;
     let wait;
@@ -154,10 +169,38 @@ export class Room {
     }
   }
 
+  // Games where everybody acts at once: one clock for the phase, computer players somewhere in it.
+  phases() {
+    const g = this.g, now = Date.now(), step = g.step;
+    if (this.step !== step) {
+      this.step = step; this.turnTime = g.len * 1000; this.turnEnds = now + this.turnTime;
+      for (const t of this.minds?.values() || []) clearTimeout(t);
+      this.minds = new Map();
+    }
+    if (this.G.ready(g, g.roles.map((_, s) => s).filter((s) => g.alive[s] && this.seats[s].uid && !this.seats[s].auto))) { this.turnEnds = Math.min(this.turnEnds, now + 3000); this.turnTime = Math.min(this.turnTime, 3000); }
+    this.seats.forEach((p, s) => {
+      if ((p.uid && !p.auto) || this.minds.has(s)) return;
+      this.minds.set(s, setTimeout(() => {
+        if (this.g !== g || g.step !== step || this.phase !== 'play' || (p.uid && !p.auto)) return;
+        const m = this.G.bot(g, s, rnd);
+        if (m) try { this.apply(s, m); } catch (e) { log('computer move failed', this.game, e.message); }
+      }, 1800 + rnd(Math.min(9000, g.len * 400))));
+    });
+    this.timer = setTimeout(() => {
+      try {
+        const ev = this.G.tick(g, rnd);
+        this.settle();
+        this.active = Date.now();
+        if (g.over) this.finish(); else this.plan();
+        this.changed(ev);
+      } catch (e) { log('phase failed', this.game, this.code, e.stack); this.close(); }
+    }, Math.max(100, this.turnEnds - now));
+  }
   others(s) { return this.seats.map((_, i) => i).filter((i) => i !== s && !this.g.out?.includes(i)); }
   // Somebody at the table is tired of waiting.
   skip(uid) {
     if (this.phase !== 'play' || this.seatOf(uid) < 0) fail('You are not playing');
+    if (this.G.phased) return this.move(uid, { a: 'ready' });
     if (!this.turnEnds) fail('Nobody to skip');
     const left = Math.ceil((this.turnEnds - this.turnTime + 20000 - Date.now()) / 1000);
     if (left > 0) fail(`Give them ${left} more ${left === 1 ? 'second' : 'seconds'}`);
@@ -169,6 +212,7 @@ export class Room {
     this.phase = 'end'; this.turnEnds = 0;
     const groups = this.G.result(this.g), humans = this.humans().length, players = this.seats.length, rows = [], xp = {};
     let place = 1;
+    const earned = {};
     this.result = groups.map((seats, i) => {
       const at = place; place += seats.length;
       for (const s of seats) {
@@ -176,25 +220,26 @@ export class Room {
         if (!seat.uid) continue;
         const win = i === 0 && !seat.left;
         const gain = seat.left ? 0 : humans > 1 ? (win ? 50 + 10 * (humans - 2) : Math.max(10, 30 - 8 * i)) : win ? 12 : 4;
-        xp[s] = gain;
-        rows.push({ uid: seat.uid, game: this.game, mode: this.mode, place: seat.left ? players : at, win: win ? 1 : 0, players, humans, xp: gain, chat: this.chat?.id });
+        xp[s] = gain; earned[s] = seat.left ? 0 : pay(this.game, win, humans);
+        rows.push({ uid: seat.uid, game: this.game, mode: this.mode, place: seat.left ? players : at, win: win ? 1 : 0, players, humans, xp: gain, coins: earned[s], chat: this.chat?.id });
       }
       return { place: at, seats };
     });
-    this.xp = xp;
+    this.xp = xp; this.coins = earned;
     try { db.record(rows); } catch (e) { log('result not saved', e.message); }
     this.seats.forEach((s) => { if (!s.uid) return; const u = db.user(s.uid); if (u) s.lvl = db.level(u.xp).n; });
   }
   again() {
     if (this.phase !== 'end') return;
-    this.seats = this.seats.filter((s) => s.bot || (!s.left && (s.chat || this.online(s.uid))));
+    this.seats = this.seats.filter((s) => s.bot || (!s.left && (s.chat || s.dm || this.online(s.uid))));
     Object.assign(this, { phase: 'lobby', g: null, result: null, pub: false, active: Date.now() });
     if (this.seatOf(this.host) < 0) this.host = this.humans()[0]?.uid || null;
-    if (this.humans().length === 1 && this.seats.length >= (this.G.modes[this.mode].seats || 2) && !this.chat) return this.start(); // alone with the computer: straight on
+    if (this.humans().length === 1 && this.seats.length >= (this.G.modes[this.mode].seats || this.G.min) && !this.chat) return this.start(); // alone with the computer: straight on
     this.changed();
   }
   close() {
     clearTimeout(this.timer); clearTimeout(this.reactTimer); clearTimeout(this.autoTimer);
+    for (const t of this.minds?.values() || []) clearTimeout(t);
     rooms.delete(this.code);
     this.closed = true;
     for (const c of this.watch) { c.room = null; hooks.send(c, { t: 'closed' }); }
@@ -206,10 +251,10 @@ export class Room {
     const you = this.seatOf(user.uid);
     return {
       t: 'room', code: this.code, game: this.game, mode: this.mode, opts: this.opts, time: this.time, pub: this.pub, phase: this.phase, cap: this.cap, seq: this.seq, round: this.round, you, host: this.host === user.uid,
-      seats: this.seats.map((s) => ({ key: s.key, name: s.name, bot: !!s.bot, auto: !!s.auto, left: !!s.left, on: !!s.bot || !!s.chat || this.online(s.uid), host: !!s.uid && s.uid === this.host })),
-      g: this.g ? this.G.view(this.g, you) : null, ev: ev.map((e) => this.G.seen(e, you)),
+      seats: this.seats.map((s) => ({ key: s.key, name: s.name, bot: !!s.bot, auto: !!s.auto, left: !!s.left, on: !!s.bot || !!s.chat || !!s.dm || this.online(s.uid), host: !!s.uid && s.uid === this.host })),
+      g: this.g ? this.G.view(this.g, you) : null, ev: ev.map((e) => this.G.seen(e, you, this.g)).filter(Boolean), group: !!this.chat,
       ends: this.turnEnds ? Math.max(0, this.turnEnds - Date.now()) : 0, total: this.turnTime, starts: this.autoAt ? Math.max(0, this.autoAt - Date.now()) : 0,
-      result: this.result, xp: this.xp?.[you] || 0, watching: Math.max(0, new Set([...this.watch].filter((c) => this.seatOf(c.user.uid) < 0).map((c) => c.user.uid)).size),
+      result: this.result, xp: this.xp?.[you] || 0, coins: this.coins?.[you] || 0, watching: Math.max(0, new Set([...this.watch].filter((c) => this.seatOf(c.user.uid) < 0).map((c) => c.user.uid)).size),
     };
   }
   changed(ev = []) {
@@ -267,7 +312,7 @@ export function lobby(room, user, m) {
       while (room.seats.length > room.cap) room.seats.splice(room.seats.findLastIndex((s) => s.bot), 1);
     }
     if (m.rule && Object.hasOwn(room.G.rules, m.rule)) { if (room.opts[m.rule]) delete room.opts[m.rule]; else room.opts[m.rule] = true; }
-    if (TIMES.includes(m.time)) room.time = m.time;
+    if ((room.G.times || TIMES).includes(m.time)) room.time = m.time;
   }
   room.changed();
 }

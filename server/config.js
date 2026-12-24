@@ -10,6 +10,7 @@ export const cfg = {
   data: env.DATA_DIR || path.join(ROOT, 'data'),
   api: (env.BOT_API || 'https://api.telegram.org').replace(/\/+$/, ''),
   owner: +(env.OWNER_ID || 0),
+  stars: env.STARS === 'on', // sell coins for Telegram Stars
   dev: env.DEV === '1', // guests without Telegram, for trying it on your own computer only
 };
 export const log = (...a) => console.log(new Date().toISOString().slice(0, 19).replace('T', ' '), ...a);

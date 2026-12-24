@@ -1,12 +1,13 @@
 import * as uno from './uno.js';
 import * as ludo from './ludo.js';
 import * as snakes from './snakes.js';
+import * as mafia from './mafia.js';
 
-export const GAMES = { uno, ludo, snakes };
-export const TITLES = { uno: 'Uno', ludo: 'Ludo', snakes: 'Snakes & Ladders' };
-export const TIME = { uno: 20, ludo: 20, snakes: 15 }; // seconds a turn
+export const GAMES = { uno, ludo, snakes, mafia };
+export const TITLES = { uno: 'Uno', ludo: 'Ludo', snakes: 'Snakes & Ladders', mafia: 'Mafia' };
+export const TIME = { uno: 20, ludo: 20, snakes: 15, mafia: 60 }; // seconds a turn
 
 // What the app needs to draw menus.
 export const catalog = Object.fromEntries(Object.entries(GAMES).map(([key, g]) => [key, {
-  title: TITLES[key], min: g.min, max: g.max, time: TIME[key], modes: g.modes, rules: g.rules, powers: g.POWERS,
+  title: TITLES[key], min: g.min, max: g.max, time: TIME[key], modes: g.modes, rules: g.rules, powers: g.POWERS, times: g.times, timeName: g.timeName, phased: g.phased,
 }]));

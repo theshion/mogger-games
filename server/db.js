@@ -14,6 +14,9 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS results_uid ON results(uid, ts); CREATE INDEX IF NOT EXISTS results_ts ON results(ts); CREATE INDEX IF NOT EXISTS results_chat ON results(chat, ts);
   CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
 `);
+const has = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name)); // columns that came later
+for (const [name, type] of [['coins', 'INTEGER DEFAULT 0'], ['daily', 'INTEGER DEFAULT 0'], ['bag', 'TEXT']]) if (!has.has(name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${type}`);
+db.exec('CREATE TABLE IF NOT EXISTS pays(charge TEXT PRIMARY KEY, uid INTEGER, coins INTEGER, stars INTEGER, ts INTEGER, back INTEGER DEFAULT 0)');
 const cache = new Map();
 const q = (sql) => { let s = cache.get(sql); if (!s) cache.set(sql, s = db.prepare(sql)); return s; };
 const now = () => Math.floor(Date.now() / 1000);
@@ -45,10 +48,37 @@ export function record(rows) {
     for (const r of rows) {
       q('INSERT INTO results(ts,game,mode,uid,place,win,players,humans,xp,chat) VALUES(?,?,?,?,?,?,?,?,?,?)').run(now(), r.game, r.mode, r.uid, r.place, r.win, r.players, r.humans, r.xp, r.chat || null);
       if (r.humans > 1) q('UPDATE users SET streak=CASE WHEN ? THEN streak+1 ELSE 0 END WHERE uid=?').run(r.win, r.uid);
-      q('UPDATE users SET xp=xp+?, best=MAX(best,streak) WHERE uid=?').run(r.xp, r.uid);
+      q('UPDATE users SET xp=xp+?, best=MAX(best,streak), coins=coins+? WHERE uid=?').run(r.xp, r.coins || 0, r.uid);
     }
     db.exec('COMMIT');
   } catch (e) { db.exec('ROLLBACK'); throw e; }
+}
+
+// ------------------------------------------------------------ coins and items
+// The bag is { item: how many, off: [items not to use] }.
+export const bag = (u) => JSON.parse(u?.bag || '{}');
+const setBag = (uid, b) => q('UPDATE users SET bag=? WHERE uid=?').run(JSON.stringify(b), uid);
+const today = () => Math.floor(Date.now() / 86400e3);
+export const dailyReady = (u) => (u.daily || 0) < today();
+export function daily(uid, coins) {
+  if (!q('UPDATE users SET coins=coins+?, daily=? WHERE uid=? AND COALESCE(daily,0)<?').run(coins, today(), uid, today()).changes) throw new Error('You already took your coins today');
+}
+export function buy(uid, item, price) {
+  if (!q('UPDATE users SET coins=coins-? WHERE uid=? AND coins>=?').run(price, uid, price).changes) throw new Error('Not enough coins');
+  const b = bag(user(uid)); b[item] = (b[item] || 0) + 1; setBag(uid, b);
+}
+export function useItem(uid, item) { const b = bag(user(uid)), off = new Set(b.off); if (!off.delete(item)) off.add(item); setBag(uid, { ...b, off: [...off] }); }
+export const gear = (uid) => { const b = bag(user(uid)); return Object.keys(b).filter((k) => k !== 'off' && b[k] > 0 && !b.off?.includes(k)); };
+export function spend(uid, item) { const b = bag(user(uid)); if (b[item] > 0) { b[item]--; setBag(uid, b); } }
+export function pay({ charge, uid, coins, stars }) { // false if this payment is known already
+  if (!q('INSERT OR IGNORE INTO pays(charge,uid,coins,stars,ts) VALUES(?,?,?,?,?)').run(charge, uid, coins, stars, now()).changes) return false;
+  q('UPDATE users SET coins=coins+? WHERE uid=?').run(coins, uid);
+  return true;
+}
+export const pays = (uid) => q('SELECT * FROM pays WHERE uid=? ORDER BY ts DESC LIMIT 5').all(uid);
+export const payOf = (charge) => q('SELECT * FROM pays WHERE charge=?').get(charge);
+export function payBack(charge) {
+  if (q('UPDATE pays SET back=1 WHERE charge=? AND back=0').run(charge).changes) { const p = payOf(charge); q('UPDATE users SET coins=MAX(0,coins-?) WHERE uid=?').run(p.coins, p.uid); }
 }
 
 const BACK = { week: 7 * 86400, all: 1e10 };

@@ -21,6 +21,7 @@ function check(key, g, n) {
 }
 
 for (const [key, G] of Object.entries(GAMES)) {
+  if (G.phased) continue; // Mafia has tests of its own
   for (const [mode, { opts, seats }] of Object.entries(G.modes)) {
     test(`${key} ${mode}: computer players always finish`, () => {
       const lengths = [];

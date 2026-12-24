@@ -8,7 +8,8 @@ import { rooms, lobby } from './rooms.js';
 import { GAMES, TITLES } from './games/index.js';
 import { canPlay, forced } from './games/uno.js';
 import { CARDS, COLOR_NAMES } from '../public/js/cards.js';
-import { api, me, link, esc, sendTable, tableText } from './telegram.js';
+import { api, me, link, esc, sendTable, tableText, patient } from './telegram.js';
+import * as town from './town.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fail = (text) => { throw Object.assign(new Error(text), { shown: true }); };
@@ -19,7 +20,8 @@ const FACES = [...new Set(CARDS.map((_, id) => faceOf(id)))];
 const FILES = [...FACES, ...FACES.map((f) => `${f}-dim`), 'draw', 'pass', 'info'];
 const WORDS = new Map([...FACES.map((f) => [label(f), f]), ['Draw', 'draw'], ['Keep', 'pass']]);
 
-export const inChat = (room) => !!room.chat && room.game === 'uno' && me.inline;
+const cardTable = (room) => !!room.chat && room.game === 'uno' && me.inline;
+export const inChat = (room) => cardTable(room) || town.isTown(room);
 
 // ------------------------------------------------------------ the sticker pack
 // Telegram wants a person as the owner of a pack, somebody who has started the bot. Until the
@@ -29,9 +31,6 @@ const tried = new Set();
 const setName = () => `mogger_cards1_by_${me.username}`;
 const sticker = (f) => ({ sticker: `attach://s${FILES.indexOf(f)}`, format: 'static', emoji_list: ['\u{1F0CF}'] });
 const file = (f) => ({ field: `s${FILES.indexOf(f)}`, path: path.join(ROOT, 'server', 'stickers', `${f}.webp`) });
-async function patient(...a) {
-  for (let i = 0; ; i++) try { return await api(...a); } catch (e) { if (i > 5 || (e.code && e.code !== 429)) throw e; await sleep(((e.wait || 2) + 1) * 1000); }
-}
 const findSet = () => patient('getStickerSet', { name: setName() }).catch((e) => { if (e.code === 400) return null; throw e; });
 const keep = (set) => { pack = { id: Object.fromEntries(set.stickers.map((s, i) => [FILES[i], s.file_id])), face: new Map(set.stickers.map((s, i) => [s.file_unique_id, FILES[i]])) }; };
 
@@ -139,7 +138,7 @@ async function tell(room, f) {
 }
 
 // ------------------------------------------------------------ cards in the message box
-const handOf = (uid) => [...rooms.values()].filter((r) => inChat(r) && r.phase === 'play' && r.seatOf(uid) >= 0 && !r.g.out.includes(r.seatOf(uid)))
+const handOf = (uid) => [...rooms.values()].filter((r) => cardTable(r) && r.phase === 'play' && r.seatOf(uid) >= 0 && !r.g.out.includes(r.seatOf(uid)))
   .sort((a, b) => (b.g.turn === b.seatOf(uid)) - (a.g.turn === a.seatOf(uid)) || b.active - a.active)[0];
 const twin = (g, id) => { const a = CARDS[id], b = CARDS[g.pile.at(-1)]; return g.opts.jump && !g.pending && a.c !== 'w' && a.c === b.c && a.v === b.v; };
 // Somebody who looks at the cards in the chat plays from the chat, and is back if the computer had taken over.
@@ -171,7 +170,7 @@ export function cards(q) {
 export async function played(m) {
   const f = m.sticker ? pack?.face.get(m.sticker.file_unique_id) : WORDS.get(m.text);
   if (!f) return;
-  const uid = m.from.id, room = [...rooms.values()].find((r) => inChat(r) && r.chat.id === m.chat.id && r.phase === 'play' && r.seatOf(uid) >= 0);
+  const uid = m.from.id, room = [...rooms.values()].find((r) => cardTable(r) && r.chat.id === m.chat.id && r.phase === 'play' && r.seatOf(uid) >= 0);
   if (!room) return note(m, 'You are not playing here');
   const g = room.g, s = room.seatOf(uid);
   here(room, uid);
@@ -199,7 +198,7 @@ export const lobbyKeys = (room) => {
 export const inviteKey = (room) => ({ text: 'Invite', url: `https://t.me/share/url?url=${encodeURIComponent(link(`r_${room.code}`))}&text=${encodeURIComponent(`Come and play ${TITLES[room.game]}. Table code: ${room.code}`)}` });
 
 const acts = {
-  join(room, user) { const was = room.seatOf(user.uid) >= 0; room.joinChat(user); return was ? 'You are at the table' : 'You are in'; },
+  async join(room, user) { const was = room.seatOf(user.uid) >= 0; await sit(room, user); return was ? 'You are at the table' : 'You are in'; },
   start(room, user) { seated(room, user); lobby(room, user, { t: 'start' }); return 'Here we go'; },
   bot(room, user) { lobby(room, user, { t: 'bot' }); return 'A computer player sits down'; },
   mode(room, user) {
@@ -207,15 +206,21 @@ const acts = {
     lobby(room, user, { t: 'opts', mode: next });
     return `${room.G.modes[next].name}: ${room.G.modes[next].about}`;
   },
-  again(room, user) {
-    if (room.phase === 'end') { if (room.seatOf(user.uid) < 0) fail('Send /uno for a table of your own'); room.chat.done = true; room.again(); }
-    if (room.phase === 'lobby') room.joinChat(user);
+  async again(room, user) {
+    if (room.phase === 'end') { if (room.seatOf(user.uid) < 0) fail(`Send /${room.game} for a table of your own`); room.chat.done = true; room.again(); }
+    if (room.phase === 'lobby') await sit(room, user);
     return 'The table is open again';
   },
   col(room, user, k) { finishPick(room, user, { k }); return COLOR_NAMES[k]; },
   to(room, user, x) { finishPick(room, user, { to: +x }); return 'Swapped'; },
   catch(room, user) { room.move(user.uid, { a: 'catch' }); return 'Caught'; },
 };
+// Mafia sends roles by private message, so those players have to start the bot once.
+export async function sit(room, user) {
+  if (!town.isTown(room)) return room.joinChat(user);
+  if (!(await town.canWrite(user.uid))) throw Object.assign(new Error('Start the bot first, it tells you your role'), { url: town.botLink(`m_${room.code}`) });
+  town.join(room, user);
+}
 const seated = (room, user) => { if (room.seatOf(user.uid) < 0) fail('Join the table first'); };
 function finishPick(room, user, more) {
   const p = room.pick;
@@ -226,12 +231,12 @@ function finishPick(room, user, more) {
 }
 export async function tap(q) {
   const [, act, code, arg] = /^t:([a-z]+):([A-Z0-9]+)(?::(\w+))?$/.exec(q.data) || [], room = rooms.get(code);
-  let text, bad = false;
+  let text, url, bad = false;
   try {
-    if (!room || !Object.hasOwn(acts, act) || room.chat?.id !== q.message?.chat.id) fail('This table is closed, send /uno for a new one');
-    text = acts[act](room, db.login(q.from), arg);
-  } catch (e) { if (e.constructor !== Error) log(e.stack); bad = true; text = e.constructor === Error ? e.message : 'Something went wrong'; }
-  return api('answerCallbackQuery', { callback_query_id: q.id, text, show_alert: bad });
+    if (!room || !Object.hasOwn(acts, act) || room.chat?.id !== q.message?.chat.id) fail('This table is closed, send /play for a new one');
+    text = await acts[act](room, db.login(q.from), arg);
+  } catch (e) { if (e.constructor !== Error) log(e.stack); bad = true; url = e.url; text = e.constructor === Error ? e.message : 'Something went wrong'; }
+  return api('answerCallbackQuery', { callback_query_id: q.id, ...(url ? { url } : { text, show_alert: bad }) });
 }
 
 // ------------------------------------------------------------ commands in a group
@@ -245,7 +250,7 @@ const commands = {
     const code = arg.toUpperCase().replace(/[^A-Z0-9]/g, ''), room = code ? rooms.get(code) : openHere(m.chat.id).find((r) => r.phase === 'lobby');
     if (!room) fail(code ? 'No table with that code' : 'No open table here, send /play');
     if (!inChat(room) || room.chat.id !== m.chat.id) return reply(m, `<b>${esc(TITLES[room.game])}</b> · table ${room.code}`, [[{ text: 'Join the table', url: link(`r_${room.code}`), style: 'primary' }]]);
-    room.joinChat(user);
+    try { await sit(room, user); } catch (e) { if (!e.url) throw e; return reply(m, 'Your role comes by private message, so start the bot once', [[{ text: 'Start and join', url: e.url, style: 'primary' }]]); }
     return reply(m, `<b>${esc(user.name)}</b> is in · ${room.seats.length} of ${room.cap}`);
   },
   start(m, user) {
