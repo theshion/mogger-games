@@ -37,7 +37,7 @@ def covers():
     J=dict(quality=88,optimize=True,progressive=True)
     o=lambda n:Image.open(f'out/P-{n}.png').convert('RGB')
     for n in ['home','uno','ludo','snakes','mafia','store']: o(n).save(f'img/{n}.jpg',**J)
-    o('day').save('img/mafia-day.jpg',**J);o('night').save('img/mafia-night.jpg',**J);o('bot').save('img/bot.jpg',**J)
+    o('day').save('img/mafia-day.jpg',**J);o('night').save('img/mafia-night.jpg',**J)
     for n,x in [('uno',500),('ludo',480),('snakes',600),('mafia',560)]:
         o(n).crop((x,30,x+660,690)).resize((320,320),Image.LANCZOS).save(f'img/{n}-t.jpg',**J);o('tile-'+n).save(f'img/tile-{n}.jpg',**J)
     o('tile-store').save('img/tile-store.jpg',**J)

@@ -14,4 +14,6 @@ node covers.cjs && python3 export.py covers
 node stickers.cjs                # the Uno cards for group chats
 ```
 
+`public/img/bot.jpg`, the dice head, is a finished picture and is not drawn again by these commands.
+
 Needs Playwright with Chromium, numpy and Pillow. `out/grain.png` is any grey noise picture of 512 x 512.

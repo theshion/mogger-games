@@ -45,7 +45,7 @@ function on(m) {
     if (S.room) setTimeout(() => { if (S.room?.waiting) { S.room = null; game = null; home(); toast('That table is gone'); } }, 1500);
   } else if (m.t === 'login') {
     dead = true;
-    fill(app, h('div.boot', null, h('img', { src: '/img/home-art.webp', alt: '' }), h('div.logo', null, 'Mogger', h('br'), 'Games'), h('p.empty', null, 'Open the game from the bot in Telegram, so your friends can see who is playing.')));
+    fill(app, h('div.boot', null, h('img', { src: '/img/bot.jpg', alt: '' }), h('div.logo', null, 'Mogger', h('br'), 'Games'), h('p.empty', null, 'Open the game from the bot in Telegram, so your friends can see who is playing.')));
   } else if (m.t === 'room') { S.resume = null; room(m); }
   else if (m.t === 'closed') { S.room = null; game = null; closeSheet(); home(); send({ t: 'me' }); if (m.text) toast(m.text); }
   else if (m.t === 'resume') { S.resume = m; if (!S.room) home(); }
