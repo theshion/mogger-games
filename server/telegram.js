@@ -36,8 +36,8 @@ export async function patient(...a) { // waits when Telegram says there were too
 // goes through the bot's private chat, which shows the button there.
 export const link = (start) => (me.direct ? `https://t.me/${me.username}?startapp=${start}` : `https://t.me/${me.username}?start=${start}`);
 
-const COMMANDS = [['play', 'Pick a game'], ['deadair', 'Open a Dead Air table, for voice chats'], ['uno', 'Open an Uno table'], ['ludo', 'Open a Ludo table'], ['snakes', 'Open a Snakes & Ladders table'], ['mafia', 'Open a Mafia table'], ['join', 'Join a table, add its code for a certain one'], ['modes', 'All games and modes'], ['roles', 'Who is who in Mafia'], ['top', 'This week\'s best players'], ['profile', 'Your level, coins and items'], ['store', 'Spend your coins'], ['help', 'How it works']];
-const IN_GROUP = [...COMMANDS.slice(0, 7), ['begin', 'Start the game, for the host'], ['invite', 'Call people to the table'], ['skipturn', 'Skip a player who takes too long'], ['leave', 'Leave the table'], ['close', 'Close the table'], ...COMMANDS.slice(7)];
+const COMMANDS = [['play', 'Pick a game'], ['paw', 'Open a Paw Heist table'], ['deadair', 'Open a Dead Air table, for voice chats'], ['uno', 'Open an Uno table'], ['ludo', 'Open a Ludo table'], ['snakes', 'Open a Snakes & Ladders table'], ['mafia', 'Open a Mafia table'], ['join', 'Join a table, add its code for a certain one'], ['modes', 'All games and modes'], ['roles', 'Who is who in Mafia'], ['top', 'This week\'s best players'], ['profile', 'Your level, coins and items'], ['store', 'Spend your coins'], ['help', 'How it works']];
+const IN_GROUP = [...COMMANDS.slice(0, 8), ['begin', 'Start the game, for the host'], ['invite', 'Call people to the table'], ['skipturn', 'Skip a player who takes too long'], ['leave', 'Leave the table'], ['close', 'Close the table'], ...COMMANDS.slice(8)];
 const commandList = (list, scope) => ({ commands: list.map(([command, description]) => ({ command, description })), ...(scope ? { scope } : {}) });
 const open = (text, start = '') => ({ text, web_app: { url: `${cfg.url}/${start ? `?start=${start}` : ''}` }, style: 'primary' });
 const cover = (name) => path.join(ROOT, 'public', 'img', `${name}.jpg`);
@@ -104,9 +104,9 @@ hooks.changed = (room, ev) => {
   }, 3000));
 };
 
-const HOME_TEXT = '<b>Mogger Games</b>\n\nDead Air, Uno, Ludo, Snakes & Ladders and Mafia with your friends, live, right here in Telegram.\n\n<blockquote><b>In a group:</b> Send /play and pick a game\n<b>With friends:</b> Share your table link\n<b>Alone:</b> Quick match or the computer</blockquote>'.replace('Snakes & ', 'Snakes &amp; ');
-const GROUP_TEXT = '<b>Mogger Games</b>\n\n<blockquote>/play Pick a game\n/join Join the table\n/begin Start the game\n/invite Call people to the table\n/modes All games and modes\n/top Best in this group</blockquote>\n\nDead Air, Uno and Mafia run right here in the chat and in the app. Ludo and Snakes &amp; Ladders open in the app. In a voice chat? Play Dead Air: /deadair';
-const pickKeys = [['air'], ['uno', 'ludo'], ['snakes', 'mafia']].map((row) => row.map((g) => ({ text: g === 'snakes' ? 'Snakes' : TITLES[g], callback_data: `new:${g}:classic`, style: 'primary' })));
+const HOME_TEXT = '<b>Mogger Games</b>\n\nPaw Heist, Dead Air, Uno, Ludo, Snakes & Ladders and Mafia with your friends, live, right here in Telegram.\n\n<blockquote><b>In a group:</b> Send /play and pick a game\n<b>With friends:</b> Share your table link\n<b>Alone:</b> Quick match or the computer</blockquote>'.replace('Snakes & ', 'Snakes &amp; ');
+const GROUP_TEXT = '<b>Mogger Games</b>\n\n<blockquote>/play Pick a game\n/join Join the table\n/begin Start the game\n/invite Call people to the table\n/modes All games and modes\n/top Best in this group</blockquote>\n\nDead Air, Uno and Mafia run right here in the chat and in the app. Paw Heist (/paw), Ludo and Snakes &amp; Ladders open in the app. In a voice chat? Play Dead Air: /deadair';
+const pickKeys = [['paw', 'air'], ['uno', 'ludo'], ['snakes', 'mafia']].map((row) => row.map((g) => ({ text: g === 'snakes' ? 'Snakes' : TITLES[g], callback_data: `new:${g}:classic`, style: 'primary' })));
 
 // A voice chat has just started. In a group that plays already, once a night at most; the message leaves after a minute.
 async function nightcall(m) {
@@ -167,8 +167,8 @@ async function onMessage(m) {
 }
 
 // The first time only, and only what the owner has left empty: bio, description and picture.
-const BIO = 'Dead Air, Uno, Ludo, Snakes & Ladders and Mafia with friends. Live in Telegram.';
-const ABOUT = 'Dead Air, Uno, Ludo, Snakes & Ladders and Mafia, live with your friends.\n\n• 23 modes, 2 to 16 players\n• Quick match, private tables or the computer\n• XP, levels and weekly ranks\n• Works in groups: /deadair, /uno, /ludo, /snakes, /mafia\n\nPress Start to play';
+const BIO = 'Paw Heist, Dead Air, Uno, Ludo, Snakes & Ladders and Mafia with friends. Live in Telegram.';
+const ABOUT = 'Paw Heist, Dead Air, Uno, Ludo, Snakes & Ladders and Mafia, live with your friends.\n\n• 26 modes, 2 to 16 players\n• Quick match, private tables or the computer\n• XP, levels and weekly ranks\n• Works in groups: /paw, /deadair, /uno, /ludo, /snakes, /mafia\n\nPress Start to play';
 async function dressUp(id) {
   if (db.kvGet('dressed')) return;
   const empty = async (get, field) => !(await api(get))[field];

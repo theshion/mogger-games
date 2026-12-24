@@ -1,5 +1,6 @@
-// The app: connection, home, tables, results. The boards live in air.js, uno.js, ludo.js, snakes.js and mafia.js.
+// The app: connection, home, tables, results. The boards live in paw.js, air.js, uno.js, ludo.js, snakes.js and mafia.js.
 import { $, h, fill, icon, ava, tg, initData, buzz, sheet, closeSheet, toast, ask, sfx, soundOn, setSound, tile, wait } from './ui.js';
+import * as paw from './paw.js';
 import * as uno from './uno.js';
 import * as ludo from './ludo.js';
 import * as snakes from './snakes.js';
@@ -7,7 +8,7 @@ import * as mafia from './mafia.js';
 import * as air from './air.js';
 import { ITEMS, DAILY, PACKS } from './store.js';
 
-const BOARDS = { air, uno, ludo, snakes, mafia };
+const BOARDS = { paw, air, uno, ludo, snakes, mafia };
 const app = $('#app'), query = new URLSearchParams(location.search);
 const S = { me: null, games: null, phrases: [], times: [], online: 0, link: '', tab: 'play', room: null, resume: null, top: { game: '', span: 'week', list: null }, mode: {} };
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -58,7 +59,7 @@ function on(m) {
 }
 
 // ---------------------------------------------------------------- telegram around the app
-const BARS = { air: '#04100d', home: '#0b0b0c', uno: '#0a0228', ludo: '#1b2a99', snakes: '#0b0c0f', mafia: '#0d0d0e', day: '#e6e2d6' };
+const BARS = { paw: '#10132b', air: '#04100d', home: '#0b0b0c', uno: '#0a0228', ludo: '#1b2a99', snakes: '#0b0c0f', mafia: '#0d0d0e', day: '#e6e2d6' };
 const paintBars = (c) => { const t = tg(); try { t?.setHeaderColor?.(c); t?.setBackgroundColor?.(c); t?.setBottomBarColor?.(c); } catch { /* old Telegram */ } };
 function light(day) { if ((document.body.dataset.at === 'day') === day) return; day ? document.body.dataset.at = 'day' : delete document.body.dataset.at; paintBars(BARS[day ? 'day' : 'mafia']); }
 function chrome() {
@@ -159,6 +160,7 @@ function storeTab() {
 }
 
 const HOW = {
+  paw: ['Steal the most gems across all raids. Everyone plays at once.', ['Scout', 'Tap a planet to lock your secret route. Its number is the loot for EACH cat. The limit is how many can land safely.'], ['Stay or jump', 'The scan shows how many cats picked each planet, including you. Tap your planet again for a stay bonus or jump to another one. Nobody sees the switches until landing.'], ['Landing', 'Over the limit? Everyone there gets zero. Empty and busted vaults gain 3 extra gems for the next raid, or 6 in Gold rush. Base loot and limits rotate.'], ['Timeout', 'Your autopilot picks a route if you miss the scan, then stays if you miss the jump. Tied leaders share the win.']],
   air: ['You run a secret radio station at night. Join the voice chat of your group, because you win by talking.', ['Your goal', 'Keep the signal above zero until the last round. Good work brings it up, mistakes bring it down, and it also fades a little every round.'], ['Every round', 'A small game that you solve together. Every phone shows something different, so tell each other what you see. The steps are shown before each round.'], ['The ghost', 'One of you is secretly a ghost. The ghost acts normal, makes small mistakes and can block the buttons of somebody.'], ['Clues', 'When somebody was blocked, you see a few names. The ghost is always one of them. Compare the clues.'], ['The vote', 'From round 2 on you vote. If more than half tap the same name, that person is out. A wrong vote costs 15 signal.'], ['No microphone', 'Use the text box, or the arrow next to your order.'], ['In a group', 'Tap Join under the table message and play right there with buttons, without the app.']],
   mafia: ['The mafia hides among you. At night it picks somebody, by day the town talks and votes somebody out.', ['Night', 'Tap the person you want to visit, if your role has work to do.'], ['Day', 'Talk. Who is too quiet, who is too sure?'], ['Vote', 'Most votes and you are up, then the town says out or keep. A tie saves you.'], ['The town wins', 'when the mafia and the Maniac are gone.'], ['The mafia wins', 'when it is half of the town.'], ['Asleep', 'Miss two votes in a row and you leave the game.']],
   uno: ['Match the card on the pile by colour, number or sign. No match? Draw one.', ['Skip', 'The next player sits out.'], ['Reverse', 'The direction turns around.'], ['+2 and +4', 'The next player draws and loses the turn. In Stack mode they can pass it on.'], ['Wild', 'Fits on anything, you pick the colour.'], ['Uno', 'Press Uno when you go down to one card. If you forget and someone catches you, you draw two.'], 'First with an empty hand wins.'],

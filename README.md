@@ -1,11 +1,12 @@
 # Mogger Games
 
-Dead Air, Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini App and right in the group chat. Live tables for everyone, with each player's name and profile picture.
+Paw Heist, Dead Air, Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini App and right in the group chat. Live tables for everyone, with each player's name and profile picture.
 
 ![Mogger Games](public/img/home.jpg)
 
 | Game | Players | Modes |
 | --- | --- | --- |
+| Paw Heist | 2 to 12 | Moon job, Quick grab, Gold rush |
 | Dead Air | 2 to 12 | Full night, Short night, Long night, Haunted, No ghost |
 | Uno | 2 to 8 | Classic, Stack, Chaos, Speed, Team 2v2 |
 | Ludo | 2 to 4 | Classic, Quick, Hunter, Team 2v2 |
@@ -14,11 +15,17 @@ Dead Air, Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini App and right
 
 - Quick match, private tables with a code and an invite link, or games against the computer
 - House rules and seconds a turn, chosen by the host
-- In groups: `/deadair`, `/uno`, `/ludo`, `/snakes`, `/mafia` post a table that stays up to date, `/top` shows the best players of the group
+- In groups: `/paw`, `/deadair`, `/uno`, `/ludo`, `/snakes`, `/mafia` post a table that stays up to date, `/top` shows the best players of the group
 - Coins for finished games and a small store with things to take along to a Mafia table
 - XP, levels, streaks, weekly and all-time ranks, last games
 - Lost connection? Your seat waits, and after two missed turns the computer plays for you until you are back
 - The server rolls the dice and deals the cards, so nobody can cheat from their phone. Games survive a restart
+
+## Paw Heist
+
+Send `/paw` in a group or pick Paw Heist → With friends in the Mini App. Share the table and start with 2–12 players. No microphone or typing is needed.
+
+Pick a vault privately, see anonymous headcounts, then tap again to stay for a bonus or switch planets. Each cat gets the listed gems unless too many land there, in which case everyone there gets zero. Unclaimed vaults build up extra loot. Highest total wins.
 
 ## Put it on a server
 
@@ -41,7 +48,7 @@ It can be played in the app, or right in the group chat with the buttons under t
 
 ### In a group
 
-`/play` opens a table with a code. People tap Join, send `/join`, or use the code in the app or in any other chat. `/invite` calls the people who played there before. Uno can be played with card stickers right in the chat, in the app, or both at the same table. Mafia can be played in the group too: roles and night moves come in private, the talking and the vote happen in the group, so everybody has to start the bot once first. Ludo and Snakes & Ladders open in the app. If several bots are in the group, pick commands from the `/` list or make this bot an admin, otherwise Telegram may not pass a bare `/play` on to it.
+`/play` opens a table with a code. People tap Join, send `/join`, or use the code in the app or in any other chat. `/invite` calls the people who played there before. Uno can be played with card stickers right in the chat, in the app, or both at the same table. Mafia can be played in the group too: roles and night moves come in private, the talking and the vote happen in the group, so everybody has to start the bot once first. Paw Heist, Ludo and Snakes & Ladders open in the app. If several bots are in the group, pick commands from the `/` list or make this bot an admin, otherwise Telegram may not pass a bare `/play` on to it.
 
 | Command | What it does |
 | --- | --- |
