@@ -52,6 +52,10 @@ It can be played in the app, or right in the group chat with the buttons under t
 
 Already have a web server on ports 80 and 443? Put `LOCAL_PORT=8080` and `DOMAIN=your.domain` in `.env` before the setup. Then only the app starts, on `127.0.0.1:8080`, and your web server has to pass your domain, WebSockets included, to it.
 
+## The owner
+
+`./games.sh owner YOUR_ID` makes you the owner (send `/id` to the bot for the number). The owner can close any table: `/tables` in the private chat lists them all with buttons, `/close` works in every group, also with a game or a code, like `/close ludo`. Group admins can close and start the tables of their own group.
+
 ### Selling coins for Telegram Stars
 
 Off unless you turn it on. Send `/id` to your bot, then add `OWNER_ID=your id` and `STARS=on` to `.env` and run `./games.sh restart`. The owner can give a payment back with `/refund`.

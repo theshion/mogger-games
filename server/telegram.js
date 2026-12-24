@@ -60,7 +60,7 @@ export function tableText(room) {
     const lines = room.result.map((r) => `<b>${r.place}</b>  ${r.seats.map((s) => names[s]).join(' + ')}`);
     return `${head}\n\n<b>${room.result[0].seats.map((s) => names[s]).join(' + ')} won</b>\n<blockquote>${lines.join('\n')}</blockquote>`;
   }
-  const who = names.length ? `<blockquote>${names.map((n, i) => `<b>${i + 1}</b>  ${n}`).join('\n')}</blockquote>` : '<blockquote>Nobody yet, be the first</blockquote>';
+  const who = names.length ? `<blockquote>${names.map((n, i) => `<b>${i + 1}</b>  ${n}${room.phase === 'lobby' && room.host && room.seats[i].uid === room.host ? ' · host' : ''}`).join('\n')}</blockquote>` : '<blockquote>Nobody yet, be the first</blockquote>';
   return room.phase === 'play' ? `${head}\n\n<b>Playing now</b>\n${who}` : `${head}\n\n<b>${names.length < room.cap ? 'Table is open' : 'Table is full'}</b> · ${names.length} of ${room.cap}\n${who}\n${room.game === 'mafia' && names.length < room.G.min ? `<i>${room.G.min - names.length} more to start, or add computer players</i>` : chat.inChat(room) ? `<i>${room.game === 'mafia' ? 'Your role comes by private message, the vote is here' : room.game === 'air' ? 'Go to the voice chat and tap Join. You play right here, or in the app for more kinds of rounds' : 'Play right here with cards, or in the app'}</i>` : `<i>${names.length < room.cap ? 'Tap join, the host starts the game' : 'The host can start the game now'}</i>`}\n\nTable code: <code>${room.code}</code>`;
 }
 const tableKeys = (room) => (room.phase === 'lobby' && chat.inChat(room) ? chat.lobbyKeys(room) : room.phase === 'end' ? [[{ text: 'Play again', callback_data: `new:${room.game}:${room.mode}`, style: 'success' }]]
@@ -75,18 +75,18 @@ export async function sendTable(room, more = '', extra = {}) {
   if (old) api('deleteMessage', { chat_id: room.chat.id, message_id: old }).catch(() => {});
   hooks.changed(room); // somebody may have joined meanwhile
 }
-const POST_AGAIN = 30e3, HOST_GONE = 5 * 60e3;
+const POST_AGAIN = 30e3;
 // A short note that leaves after a minute.
 async function hint(where, m, text) {
   const x = await api('sendMessage', { chat_id: where.id, text, ...(m ? { reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true } } : {}), ...(m?.is_topic_message ? { message_thread_id: m.message_thread_id } : {}) });
   setTimeout(() => api('deleteMessage', { chat_id: where.id, message_id: x.message_id }).catch(() => {}), 60e3).unref();
 }
 async function joinFirst(room, where, user, m, extra) {
-  const quiet = Date.now() - room.active > HOST_GONE;
   let sits = room.seatOf(user.uid) >= 0;
   if (!sits && chat.inChat(room)) try { await chat.sit(room, user); sits = room.seatOf(user.uid) >= 0; } catch (e) { if (e.constructor !== Error) throw e; } // has to start the bot first, or plays elsewhere
-  if (sits && quiet && room.host !== user.uid) { room.host = user.uid; room.changed(); } // nobody has touched it for a while, so somebody else may start it
-  const text = `${TITLES[room.game]} already has an open table here. ${sits ? 'You are in' : 'Tap Join'}.`;
+  const over = sits && room.away && room.host !== user.uid;
+  if (over) { room.host = user.uid; room.changed(); }
+  const text = `${TITLES[room.game]} already has an open table here. ${over ? 'The host is away, so you are the host now' : sits ? 'You are in' : 'Tap Join'}.`;
   if (Date.now() - (room.chat.sent || 0) < POST_AGAIN) return hint(where, m, text);
   return sendTable(room, `\n\n<i>${esc(text)}</i>`, extra);
 }
@@ -96,13 +96,14 @@ async function openTable(where, game, mode, from, m) {
   if (!me.inline || !me.direct) await meet().catch(() => {}); // perhaps it was just switched on
   const user = db.login(from), extra = m ? { reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true } } : {};
   const mine = [...rooms.values()].find((r) => r.chat?.id === where.id && r.phase === 'lobby' && r.host === user.uid && r.game === game && r.chat.msg);
-  if (mine) { if (mode !== 'classic' && mine.humans().length <= (GAMES[game].modes[mode].seats || 99)) mine.setMode(mode); return sendTable(mine, '', extra); }
+  if (mine) { mine.seen(user.uid); if (mode !== 'classic' && mine.humans().length <= (GAMES[game].modes[mode].seats || 99)) mine.setMode(mode); return sendTable(mine, '', extra); }
   // A game runs only once in a group, here or in the app: whoever asks for a second table sits down at the open one.
-  const first = tableHere(where.id, game, 'lobby');
+  let first = tableHere(where.id, game, 'lobby');
+  if (first?.stale) { first.close(); first = null; } // everybody has gone, start afresh
   if (tableHere(where.id, game, 'play')) return hint(where, m, taken(game));
   if (first && first.humans().length >= first.cap && first.seatOf(user.uid) < 0) return hint(where, m, `The ${TITLES[game]} table here is full. It has to start and end first, or pick another game.`);
   if (first) return joinFirst(first, where, user, m, extra);
-  const room = new Room({ game, mode, chat: { id: where.id, sent: Date.now(), ...(where.username ? { name: where.username } : {}), ...(m?.is_topic_message ? { topic: m.message_thread_id } : {}) }, host: user.uid });
+  const room = new Room({ game, mode, chat: { id: where.id, sent: Date.now(), ...(where.title ? { title: where.title } : {}), ...(where.username ? { name: where.username } : {}), ...(m?.is_topic_message ? { topic: m.message_thread_id } : {}) }, host: user.uid });
   try { if (chat.inChat(room)) await chat.sit(room, user).catch((e) => { if (!e.url) throw e; }); await sendTable(room, '', extra); } catch (e) { room.close(); throw e; }
   if (game === 'uno') chat.makePack(user.uid);
 }
@@ -162,6 +163,7 @@ async function onMessage(m) {
     if (dm) return store.show(m.chat.id, name === 'store' ? 'home' : 'me', db.login(m.from));
     return api('sendMessage', { chat_id: m.chat.id, text: name === 'store' ? 'The store is in our private chat' : 'Your profile is in our private chat', reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true }, reply_markup: { inline_keyboard: [[{ text: name === 'store' ? 'Open the store' : 'Open my profile', url: town.botLink(name), style: 'primary' }]] } });
   }
+  if (chat.isOwner(m.from.id) && await chat.ownerCommand(name, arg, m)) return;
   if (dm) {
     chat.makePack(m.from.id);
     if (await store.command(name, text.replace(/^\S+\s*/, '').trim(), m) !== false) return;
@@ -204,6 +206,7 @@ const taps = new Map();
 async function onCallback(q) {
   const old = /^t:again:(\w+?)(?::(\w+))?$/.exec(q.data || '');
   if (q.data?.startsWith('m:')) return town.tap(q);
+  if (q.data?.startsWith('x:')) return chat.closeTap(q);
   if (q.data?.startsWith('a:')) return airchat.tap(q);
   if (q.data?.startsWith('s:open:')) { api('answerCallbackQuery', { callback_query_id: q.id }).catch(() => {}); return store.show(q.message.chat.id, q.data === 's:open:me' ? 'me' : 'home', db.login(q.from)); }
   if (q.data?.startsWith('s:')) return store.tap(q);

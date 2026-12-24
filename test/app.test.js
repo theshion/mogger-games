@@ -39,6 +39,7 @@ before(async () => {
     let result = true;
     if (m === 'getUpdates') { for (let i = 0; i < 20 && !updates.length; i++) await new Promise((x) => setTimeout(x, 25)); if (r.destroyed) return; /* asked by the server that was just stopped */ result = updates.splice(0); } else calls.push([m, b]);
     if (m === 'sendChatAction' && b.chat_id === 65 && !started) { r.setHeader('content-type', 'application/json'); return r.end('{"ok":false,"error_code":403,"description":"Forbidden: bot can\'t initiate conversation with a user"}'); }
+    if (m === 'getChatMember') result = { status: b.user_id === 109 ? 'administrator' : 'member' };
     if (m === 'getMe') result = { id: 1, username: 'gamesbot', has_main_web_app: true, supports_inline_queries: true };
     if (m === 'sendPhoto') result = { message_id: ++mid, photo: [{ file_id: 'F' }] };
     if (m === 'getUserProfilePhotos') result = { total_count: 0, photos: [] };
@@ -287,6 +288,56 @@ test('one table for each game in a group, a second request sits down at the firs
   say(97, '/ludo'); await note(/Ludo is being played here right now/); assert.match((await press(98, 'new:ludo:quick')).text, /Ludo is being played here right now/); assert.equal(codes().size, 2);
   a.ws.close(); b.ws.close();
   say(91, '/close'); await note(/closed/);
+});
+
+test('a host who went away: somebody else takes over, an old table makes room for a new one', { timeout: 40000 }, async () => {
+  process.env.HOST_AWAY = '900'; await halt(); await boot();
+  try {
+    calls.length = 0;
+    const gc = { id: -1005555, type: 'supergroup' }, say = (n, text) => updates.push({ update_id: id++, message: { message_id: ++mid, chat: gc, from: who(n), text } }), rest = (ms) => new Promise((r) => setTimeout(r, ms));
+    const press = (n, data) => { const qid = `h${id}`; updates.push({ update_id: id++, callback_query: { id: qid, from: who(n), data, message: { message_id: 1, chat: gc } } }); return until(() => sent('answerCallbackQuery', (b) => b.callback_query_id === qid)); };
+    const codes = () => [...new Set([...JSON.stringify(calls).matchAll(/<code>([A-Z0-9]{5})<\/code>/g)].map((x) => x[1]))];
+    say(101, '/deadair'); const code = await until(() => codes()[0]);
+    assert.equal((await press(102, `t:join:${code}`)).text, 'You are in');
+    assert.match((await press(102, `t:bot:${code}`)).text, /Only the host/);
+    // A group admin at the table need not wait.
+    await press(109, `t:join:${code}`); await press(109, `t:bot:${code}`);
+    assert.match((await press(101, `t:bot:${code}`)).text, /Only the host/);
+    await rest(1000);
+    assert.match((await press(103, `t:bot:${code}`)).text, /Join the table first/);
+    say(104, '/deadair'); await until(() => sent('sendMessage', (b) => /The host is away, so you are the host now/.test(b.text)));
+    assert.match((await press(101, `t:start:${code}`)).text, /Only the host/, 'the first host has to wait now');
+    await press(104, `t:bot:${code}`); assert.equal(codes().length, 1);
+    await rest(1000);
+    assert.equal((await press(102, `t:start:${code}`)).text, 'Here we go', 'anybody at the table, after two minutes');
+    // Nobody touched this one for a long time.
+    say(105, '/ludo'); await until(() => codes().length === 2);
+    await rest(4800); say(106, '/ludo'); await until(() => codes().length === 3);
+  } finally { delete process.env.HOST_AWAY; await halt(); await boot(); }
+});
+
+test('the owner closes any table, in groups and from the private chat, nobody else does', { timeout: 30000 }, async () => {
+  calls.length = 0;
+  const gc = { id: -1006666, type: 'supergroup', title: 'Night <b>' }, dm = (n) => ({ id: n, type: 'private' }), say = (n, text, chat = gc) => updates.push({ update_id: id++, message: { message_id: ++mid, chat, from: who(n), text } });
+  const press = (n, data, chat = gc) => { const qid = `w${id}`; updates.push({ update_id: id++, callback_query: { id: qid, from: who(n), data, message: { message_id: 1, chat } } }); return until(() => sent('answerCallbackQuery', (b) => b.callback_query_id === qid)); };
+  const codes = () => [...new Set([...JSON.stringify(calls).matchAll(/<code>([A-Z0-9]{5})<\/code>/g)].map((x) => x[1]))], open = async (n, c) => { const k = codes().length; say(n, c); await until(() => codes().length === k + 1); return codes()[k]; };
+  const air = await open(111, '/deadair'), ludo = await open(112, '/ludo'), a = await player(112, `r_${ludo}`), b = await player(113, `r_${ludo}`);
+  await until(() => b.room?.seats.length === 2); a.send({ t: 'start' }); await until(() => b.room.phase === 'play');
+  // not the owner
+  assert.match((await press(114, `x:${ludo}`)).text, /Only the host or a group admin/);
+  say(114, `/close ${ludo}`); await until(() => sent('sendMessage', (x) => /Only the host or a group admin can close/.test(x.text)));
+  say(114, '/tables', dm(114)); say(114, `/close ${ludo}`, dm(114));
+  // the owner: a list with buttons, a running game by its button, another one by its code
+  say(41, '/tables', dm(41)); const list = await until(() => sent('sendMessage', (x) => x.chat_id === 41 && /Open tables/.test(x.text)));
+  assert.ok(!sent('sendMessage', (x) => x.chat_id === 114 && /Open tables|is closed/.test(x.text)));
+  assert.match(list.text, /Night &lt;b&gt;/); assert.ok(JSON.stringify(list.reply_markup).includes(`x:${ludo}`)); assert.equal(b.room.phase, 'play');
+  assert.equal((await press(41, `x:${ludo}`, dm(41))).text, 'Table closed'); await until(() => b.last('closed')); assert.equal(b.last('closed').text, 'This table was closed');
+  const again = await open(112, '/ludo');
+  say(41, '/close'); const pick = await until(() => sent('sendMessage', (x) => /Which table should I close/.test(x.text))); assert.equal(pick.reply_markup.inline_keyboard.length, 2);
+  say(41, '/close ludo'); await until(() => sent('sendMessage', (x) => x.chat_id === gc.id && x.text === 'The table is closed'));
+  assert.match((await press(41, `x:${again}`)).text, /closed already/);
+  say(41, `/close ${air}`, dm(41)); await until(() => sent('sendMessage', (x) => x.chat_id === 41 && /Dead Air<\/b> \w+ is closed/.test(x.text)));
+  a.ws.close(); b.ws.close();
 });
 
 test('the store: coins, items, Stars once and back', async () => {
