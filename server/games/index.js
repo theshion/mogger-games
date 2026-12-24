@@ -8,7 +8,13 @@ export const GAMES = { air, uno, ludo, snakes, mafia };
 export const TITLES = { air: 'Dead Air', uno: 'Uno', ludo: 'Ludo', snakes: 'Snakes & Ladders', mafia: 'Mafia' };
 export const TIME = { air: 60, uno: 20, ludo: 20, snakes: 15, mafia: 60 }; // seconds a turn
 
+// Hollow runs in real time.
+Object.assign(GAMES, { hollow });
+Object.assign(TITLES, { hollow: 'Hollow' });
+Object.assign(TIME, { hollow: 45 });
+
 // What the app needs to draw menus.
 export const catalog = Object.fromEntries(Object.entries(GAMES).map(([key, g]) => [key, {
-  title: TITLES[key], min: g.min, max: g.max, time: TIME[key], modes: g.modes, rules: g.rules, powers: g.POWERS, times: g.times, timeName: g.timeName, phased: g.phased,
+  title: TITLES[key], min: g.min, max: g.max, time: TIME[key], modes: g.modes, rules: g.rules, powers: g.POWERS, times: g.times, timeName: g.timeName, phased: g.phased, live: g.live,
 }]));
+import * as hollow from './hollow.js';

@@ -10,6 +10,7 @@ import * as town from './town.js';
 import * as store from './store.js';
 import { headline, score } from './airtext.js';
 import * as airchat from './airchat.js';
+import * as night from '../public/js/hollowtext.js';
 
 export const me = { id: 0, username: '', direct: false, inline: false };
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -39,6 +40,7 @@ export const link = (start) => (me.direct ? `https://t.me/${me.username}?startap
 const COMMANDS = [['play', 'Pick a game'], ['deadair', 'Open a Dead Air table, for voice chats'], ['uno', 'Open an Uno table'], ['ludo', 'Open a Ludo table'], ['snakes', 'Open a Snakes & Ladders table'], ['mafia', 'Open a Mafia table'], ['join', 'Join a table, add its code for a certain one'], ['modes', 'All games and modes'], ['roles', 'Who is who in Mafia'], ['top', 'This week\'s best players'], ['profile', 'Your level, coins and items'], ['store', 'Spend your coins'], ['help', 'How it works']];
 const IN_GROUP = [...COMMANDS.slice(0, 7), ['begin', 'Start the game, for the host'], ['invite', 'Call people to the table'], ['skipturn', 'Skip a player who takes too long'], ['leave', 'Leave the table'], ['close', 'Close the table'], ...COMMANDS.slice(7)];
 const commandList = (list, scope) => ({ commands: list.map(([command, description]) => ({ command, description })), ...(scope ? { scope } : {}) });
+for (const list of [COMMANDS, IN_GROUP]) list.splice(1, 0, ['hollow', 'Open a Hollow table, a night in a haunted hotel']);
 const open = (text, start = '') => ({ text, web_app: { url: `${cfg.url}/${start ? `?start=${start}` : ''}` }, style: 'primary' });
 const cover = (name) => path.join(ROOT, 'public', 'img', `${name}.jpg`);
 
@@ -56,6 +58,7 @@ export function tableText(room) {
   const head = `<b>${esc(TITLES[room.game])}</b> · ${room.G.modes[room.mode].name}`;
   if (room.phase === 'end' && room.game === 'mafia' && room.chat) return `${head}\n\n${town.endText(room)}`;
   if (room.phase === 'end' && room.game === 'air') return `${head}\n\n<b>${headline(room.g)}</b>\n<blockquote>${names.map((n, s) => `<b>${n}</b>  ${score(room.g, s)}`).join('\n')}</blockquote>`;
+  if (room.phase === 'end' && room.game === 'hollow') return `${head}\n\n<b>${night.headline(room.g)}</b>\n${night.why(room.g)}\n<blockquote>${names.map((n, s) => `<b>${n}</b>  ${night.score(room.g, s)}`).join('\n')}</blockquote>`;
   if (room.phase === 'end') {
     const lines = room.result.map((r) => `<b>${r.place}</b>  ${r.seats.map((s) => names[s]).join(' + ')}`);
     return `${head}\n\n<b>${room.result[0].seats.map((s) => names[s]).join(' + ')} won</b>\n<blockquote>${lines.join('\n')}</blockquote>`;
@@ -131,6 +134,9 @@ const HOME_TEXT = '<b>Mogger Games</b>\n\nDead Air, Uno, Ludo, Snakes & Ladders 
 const GROUP_TEXT = '<b>Mogger Games</b>\n\n<blockquote>/play Pick a game\n/join Join the table\n/begin Start the game\n/invite Call people to the table\n/modes All games and modes\n/top Best in this group</blockquote>\n\nDead Air, Uno and Mafia run right here in the chat and in the app. Ludo and Snakes &amp; Ladders open in the app. In a voice chat? Play Dead Air: /deadair';
 const pickKeys = [['air'], ['uno', 'ludo'], ['snakes', 'mafia']].map((row) => row.map((g) => ({ text: g === 'snakes' ? 'Snakes' : TITLES[g], callback_data: `new:${g}:classic`, style: 'primary' })));
 
+pickKeys.unshift([{ text: 'Hollow', callback_data: 'new:hollow:classic', style: 'primary' }]);
+const withHollow = (text) => text.replace('Dead Air, Uno, Ludo', 'Hollow, Dead Air, Uno, Ludo').replace(/ open in the app\./, ' and Hollow open in the app.').replace(/Ludo and Snakes &amp; Ladders and Hollow/, 'Hollow, Ludo and Snakes &amp; Ladders');
+
 // A voice chat has just started. In a group that plays already, once a night at most; the message leaves after a minute.
 async function nightcall(m) {
   const key = `call:${m.chat.id}`;
@@ -179,7 +185,7 @@ async function onMessage(m) {
     const known = /^(r|g_[a-z]+)_[A-Z0-9]{4,12}$/.test(arg);
     if (name === 'start' && known) return api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', text: '<b>Your table is ready</b>\nTap to sit down', reply_markup: { inline_keyboard: [[open('Join the table', arg)]] } });
     if (GAMES[name]) return photo(m.chat.id, name, `<b>${esc(TITLES[name])}</b>\nPick a mode and play`, [[open('Play', `o_${name}`)]]);
-    if (['start', 'help', 'play'].includes(name)) return photo(m.chat.id, 'home', HOME_TEXT, [[open('Play')], [{ text: 'Profile', callback_data: 's:open:me' }, { text: 'Store', callback_data: 's:open:home' }], [{ text: 'Add to a group', url: `https://t.me/${me.username}?startgroup=true` }]]);
+    if (['start', 'help', 'play'].includes(name)) return photo(m.chat.id, 'home', withHollow(HOME_TEXT), [[open('Play')], [{ text: 'Profile', callback_data: 's:open:me' }, { text: 'Store', callback_data: 's:open:home' }], [{ text: 'Add to a group', url: `https://t.me/${me.username}?startgroup=true` }]]);
     return;
   }
   if (Object.hasOwn(GAMES, name)) return openTable(m.chat, name, Object.hasOwn(GAMES[name].modes, arg.toLowerCase()) ? arg.toLowerCase() : 'classic', m.from, m);
@@ -187,7 +193,7 @@ async function onMessage(m) {
   if (await chat.command(name, arg, m)) return;
   const topic = m.is_topic_message ? { message_thread_id: m.message_thread_id } : {};
   if (name === 'play') return photo(m.chat.id, 'home', '<b>What are we playing?</b>\nPick a game and I open a table', pickKeys, topic);
-  if (['help', 'start'].includes(name)) return photo(m.chat.id, 'home', GROUP_TEXT, pickKeys, topic);
+  if (['help', 'start'].includes(name)) return photo(m.chat.id, 'home', withHollow(GROUP_TEXT), pickKeys, topic);
 }
 
 // The first time only, and only what the owner has left empty: bio, description and picture.
@@ -227,7 +233,7 @@ async function onMember(u) {
   const now = u.new_chat_member?.status, was = u.old_chat_member?.status;
   if (!/group$/.test(u.chat.type) || !['member', 'administrator'].includes(now)) return;
   await api('setMyCommands', commandList(IN_GROUP, { type: 'chat', chat_id: u.chat.id })).catch((e) => log(e.message));
-  if (['left', 'kicked', undefined].includes(was)) await photo(u.chat.id, 'home', GROUP_TEXT, pickKeys);
+  if (['left', 'kicked', undefined].includes(was)) await photo(u.chat.id, 'home', withHollow(GROUP_TEXT), pickKeys);
 }
 
 const onInline = (q) => api('answerInlineQuery', {

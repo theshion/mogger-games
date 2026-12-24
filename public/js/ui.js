@@ -24,6 +24,7 @@ const PATHS = {
   send: 'M4 12l16-7-6 16-3-7z', eye: 'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 9a3 3 0 100 6 3 3 0 000-6z', look: 'M10.500 4a6.500 6.500 0 100 13 6.500 6.500 0 000-13zM15.500 15.500L20.500 20.500', aim: 'M12 5a7 7 0 100 14 7 7 0 000-14zM12 2v5M12 17v5M2 12h5M17 12h5', store: 'M5 8h14l1 12.500H4zM8.500 10.500V7a3.500 3.500 0 017 0v3.500',
   bolt: 'M13.500 3L5 13.500h6L9.500 21 19 10.500h-6z', duo: 'M9 11a3.500 3.500 0 100-7 3.500 3.500 0 000 7zM2.500 20c.7-4 3.300-6 6.500-6s5.800 2 6.500 6M15.500 4.300a3.500 3.500 0 010 6.400M18 14.500c1.900 1 3 2.800 3.500 5.500', chip: 'M7 7h10v10H7zM10 10h4v4h-4zM9.500 3v4M14.500 3v4M9.500 17v4M14.500 17v4M3 9.500h4M3 14.500h4M17 9.500h4M17 14.500h4', star: 'M12 1l2.200 8.800L23 12l-8.800 2.200L12 23l-2.200-8.800L1 12l8.800-2.200z',
   skip: 'M12 3a9 9 0 100 18 9 9 0 000-18zM6 6l12 12', rev: 'M4 9h13l-4-4.500M20 15H7l4 4.500',
+  hand: 'M8 11V5.500a1.500 1.500 0 013 0V10M11 10V4a1.500 1.500 0 013 0v6M14 10.500V6a1.500 1.500 0 013 0v7.500c0 4-2.300 7-6 7-2.800 0-4.300-1.200-5.600-3.600L3.600 13c-.6-1.700 1.400-2.700 2.500-1.300L8 14', bell: 'M12 4a5.500 5.500 0 015.500 5.500c0 5 2 6 2 7.500h-15c0-1.500 2-2.500 2-7.500A5.500 5.500 0 0112 4zM12 4V2.500M10 20.500h4', claw: 'M5 20C4 14 5 8 8.500 3.500M10.500 20.500c-1-6 0-12 3-17M16 20c-.7-5 .2-10 3.500-14.500', map: 'M3.500 6l5.500-2.500 6 2.500 5.500-2.500V18L15 20.500 9 18l-5.500 2.500zM9 3.500V18M15 6v14.500', call: 'M12 3l9.500 17h-19zM12 9.500v5M12 17.200h.01', lock: 'M6 11h12v9.500H6zM8.500 11V7.500a3.500 3.500 0 017 0V11', cold: 'M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M12 6l-2-2M12 6l2-2M12 18l-2 2M12 18l2 2', off: 'M9 18h6M10 21h4M8.500 14.500C6.500 13 5.500 11 5.500 9A6.500 6.500 0 0112 2.500 6.500 6.500 0 0118.500 9c0 2-1 4-3 5.500V16h-7zM3 3l18 18', mirror: 'M12 2.500c4 0 6 3.500 6 7.500s-2 8-6 8-6-4-6-8 2-7.500 6-7.500zM12 18v3.500M8.500 21.500h7M9.500 9.500l3-3.500', ghost: 'M5 20.500V10a7 7 0 0114 0v10.500l-2.300-2-2.400 2-2.300-2-2.300 2-2.400-2zM9.500 10v1.500M14.500 10v1.500', knock: 'M5 4h9v17H5zM11 12.500h.01M17.500 9l2.500-1.500M18 12.500h3M17.500 16l2.500 1.500',
   shield: 'M12 3l7.500 3v6c0 4.500-3 7.500-7.500 9-4.500-1.500-7.500-4.500-7.500-9V6z', pick: 'M5 5h14v14H5zM9 9h.01M15 15h.01M12 12h.01', double: 'M4 7l6 5-6 5zM12 7l6 5-6 5z', swap: 'M4 8h14l-3.500-3.500M20 16H6l3.500 3.500', freeze: 'M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9',
 };
 export function icon(name, extra = '') {
@@ -84,7 +85,8 @@ try { on = localStorage.getItem('sound') !== 'off'; } catch { /* storage is bloc
 export const soundOn = () => on;
 export function setSound(v) { on = v; try { localStorage.setItem('sound', v ? 'on' : 'off'); } catch { /* fine */ } }
 addEventListener('pointerdown', () => { try { ctx ||= new AudioContext(); if (ctx.state === 'suspended') ctx.resume(); } catch { /* no audio */ } }, { capture: true });
-function tone(f, t, len, vol = 0.12, type = 'triangle', to = f) {
+export function tone(f, t, len, vol = 0.12, type = 'triangle', to = f) {
+  if (!on || ctx?.state !== 'running') return;
   const o = ctx.createOscillator(), g = ctx.createGain(), at = ctx.currentTime + t;
   o.type = type; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(to, at + len);
   g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
@@ -98,6 +100,12 @@ function noise(t, len, vol, freq, q = 1) {
   s.connect(f).connect(g).connect(ctx.destination); s.start(ctx.currentTime + t);
 }
 const FX = {
+  // Hollow
+  match: () => noise(0, 0.22, 0.4, 4200, 0.7), salt: () => noise(0, 0.05, 0.16, 6200, 1), pour: () => { for (let i = 0; i < 8; i++) tone(300 + Math.random() * 260, i * 0.07, 0.09, 0.03, 'sine', 620); }, tick: () => tone(1500, 0, 0.025, 0.04, 'square'), key: () => [1800, 2350, 2900].forEach((f, i) => tone(f, i * 0.035, 0.12, 0.05, 'sine')),
+  valve: () => { tone(140, 0, 0.12, 0.09, 'sawtooth', 190); noise(0, 0.08, 0.2, 1300, 2); }, rub: () => noise(0, 0.1, 0.12, 2600, 1.6), foot: () => noise(0, 0.05, 0.14, 240 + Math.random() * 130, 1.4), door: () => { tone(90, 0, 0.25, 0.22, 'square', 45); noise(0, 0.16, 0.7, 320); },
+  take: () => { noise(0, 0.5, 0.7, 700, 0.6); tone(740, 0, 0.7, 0.16, 'sawtooth', 60); tone(46, 0, 0.9, 0.3, 'sine', 32); }, bell: () => [0, 0.42, 0.84].forEach((t) => { tone(1046, t, 0.9, 0.12, 'sine'); tone(2637, t, 0.5, 0.05, 'sine'); tone(1568, t, 0.7, 0.05, 'sine'); }),
+  curse: () => { tone(110, 0, 1.3, 0.16, 'sawtooth', 38); tone(116, 0.05, 1.2, 0.12, 'sawtooth', 41); }, glass: () => { tone(2200, 0, 0.5, 0.05, 'sine', 700); tone(1300, 0.05, 0.6, 0.05, 'sine', 300); }, knock: () => [0, 0.17, 0.5].forEach((t) => { tone(120, t, 0.09, 0.26, 'sine', 70); noise(t, 0.05, 0.6, 260); }),
+  heart: () => { tone(58, 0, 0.14, 0.32, 'sine', 40); tone(52, 0.2, 0.18, 0.26, 'sine', 36); }, body: () => [220, 233, 311].forEach((f) => tone(f, 0, 1, 0.09, 'sawtooth', f * 0.94)), creak: () => tone(170 + Math.random() * 60, 0, 0.8, 0.025, 'sawtooth', 90), roam: () => { tone(98, 0, 1.6, 0.1, 'sine', 65); tone(147, 0.2, 1.5, 0.06, 'triangle', 98); tone(1175, 0.5, 1.4, 0.025, 'sine'); },
   card: () => noise(0, 0.09, 0.5, 1900, 0.8), draw: () => noise(0, 0.07, 0.35, 3000, 0.9),
   dice: () => { for (let i = 0; i < 6; i++) noise(i * 0.085 + Math.random() * 0.02, 0.045, 0.7 - i * 0.07, 900 + Math.random() * 700, 3); },
   step: () => tone(420, 0, 0.06, 0.08, 'triangle', 520), out: () => tone(300, 0, 0.18, 0.12, 'triangle', 760),

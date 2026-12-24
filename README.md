@@ -11,6 +11,7 @@ Dead Air, Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini App and right
 | Ludo | 2 to 12 | Classic, Quick, Hunter, Team 2v2 |
 | Snakes & Ladders | 2 to 12 | Classic, Power-ups, Storm, Knockout |
 | Mafia | 5 to 16 | Classic, Simple, Chaos, Speed, Secret |
+| Hollow | 4 to 12 | Night shift, Short night, No power, Infected |
 
 - Quick match, private tables with a code and an invite link, or games against the computer
 - House rules and seconds a turn, chosen by the host
@@ -38,6 +39,10 @@ Then in @BotFather: `/mybots` > your bot > Bot Settings > Configure Mini App > E
 A game for people who sit in a voice chat together. You run a secret radio station at night, and every phone shows something different, so you win by talking. Each round is a small game: shout orders to each other, find your twin, line up secret numbers, guess who the others think of, press in the same second. One of you is secretly a ghost who wants the signal to die. Find out who, and vote.
 
 It can be played in the app, or right in the group chat with the buttons under the messages: roles, words and numbers open in a small window that only the person who tapped can see, so nobody has to start the bot first. If somebody at the table plays in the chat, everybody gets the rounds that work there. When a voice chat starts in a group that has played before, the bot suggests a game, at most once in 20 hours, and removes the message after a minute.
+
+## Hollow
+
+A night in an old hotel, in real time and only in the app: `/hollow` opens a table. Everybody walks around at once and does small jobs, but one guest (two from nine players on) is Hollow, with a ghost inside. It takes the others when nobody is looking, walks through mirrors, puts out the lights, locks doors and freezes the hotel. Whoever finds somebody on the floor reports it, then all talk and vote one person out. Whoever is taken goes on as a ghost: it flies through walls, finishes its work and knocks to warn the living. In Infected there are no votes, whoever is caught hunts too. Computer players fill empty seats. The server knows where everybody stands and sends each phone only what its player can see, so a changed app does not help anybody.
 
 ### In a group
 
@@ -71,4 +76,4 @@ npm test
 
 `server/games/` holds the rules, one file a game. `server/rooms.js` runs the tables, `server/telegram.js` is the bot, `server/chat.js` is Uno in the group chat, `server/town.js` is Mafia there, `server/airchat.js` is Dead Air there, `server/store.js` is the store, `public/` is the app. The pictures are drawn by the files in `tools/art/`. `DEV=1` lets anyone in without Telegram: never use it on a server.
 
-Fonts: Onest, Syne, Anybody, Gasoek One, Pirata One, Big Shoulders, Space Mono, Doto and DSEG7, all under the SIL Open Font License. Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.
+Fonts: Onest, Syne, Anybody, Gasoek One, Pirata One, Big Shoulders, Space Mono, Doto, Limelight and DSEG7, all under the SIL Open Font License. Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.

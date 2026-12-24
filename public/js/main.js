@@ -6,15 +6,17 @@ import * as snakes from './snakes.js';
 import * as mafia from './mafia.js';
 import * as air from './air.js';
 import { ITEMS, DAILY, PACKS } from './store.js';
+import * as hollow from './hollow.js';
 
 const BOARDS = { air, uno, ludo, snakes, mafia };
 const app = $('#app'), query = new URLSearchParams(location.search);
+BOARDS.hollow = hollow;
 const S = { me: null, games: null, phrases: [], times: [], online: 0, link: '', tab: 'play', room: null, resume: null, top: { game: '', span: 'week', list: null }, mode: {} };
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 // ---------------------------------------------------------------- connection
 let ws, tries = 0, dead = false, first = true, lastPong = 0;
-export function send(m) { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); else toast('Connecting again, one moment'); }
+export function send(m, quiet) { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); else if (!quiet) toast('Connecting again, one moment'); }
 function connect() {
   if (dead) return;
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
@@ -35,6 +37,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ws
 function banner(show) { $('#lost')?.remove(); if (show) app.prepend(h('div.warn', { id: 'lost' }, 'Connection lost, trying again')); }
 
 function on(m) {
+  if (m.t === 'w') return game?.board.snap?.(m); // where everybody is, many times a second
   if (m.t === 'ready') {
     tries = 0; banner(false);
     Object.assign(S, { me: m.me, games: m.games, phrases: m.phrases, times: m.times, stars: m.stars, online: m.online, link: m.link });
@@ -60,6 +63,7 @@ function on(m) {
 // ---------------------------------------------------------------- telegram around the app
 const BARS = { air: '#04100d', home: '#0b0b0c', uno: '#0a0228', ludo: '#1b2a99', snakes: '#0b0c0f', mafia: '#0d0d0e', day: '#e6e2d6' };
 const paintBars = (c) => { const t = tg(); try { t?.setHeaderColor?.(c); t?.setBackgroundColor?.(c); t?.setBottomBarColor?.(c); } catch { /* old Telegram */ } };
+BARS.hollow = '#050b0d';
 function light(day) { if ((document.body.dataset.at === 'day') === day) return; day ? document.body.dataset.at = 'day' : delete document.body.dataset.at; paintBars(BARS[day ? 'day' : 'mafia']); }
 function chrome() {
   const t = tg(), w = S.room?.game || 'home';
@@ -153,7 +157,7 @@ function storeTab() {
     })),
     S.stars && [h('h2.sec', null, 'Get coins'), h('div.packs', null, PACKS.map((p, i) => h('button.pack', { onclick: () => send({ t: 'pay', i }) }, h('img', { src: '/img/item-coin.webp', alt: '' }), h('b', null, p.coins), h('span', null, `${p.stars} Stars`)))), h('p.small.dim', { style: { 'margin-top': '10px' } }, 'Coins are only for this game and cannot be turned back into money. A question about a payment? Send /paysupport to the bot.')],
     h('h2.sec', null, 'How to get coins'),
-    h('div.list', null, [['Win Dead Air or Mafia', '+50'], ['Win any other game', '+25'], ['Play a game to the end', '+6'], ['Come by every day', `+${DAILY}`]].map(([a, b]) => h('div.li', null, h('div.grow', null, a), h('b', null, b)))),
+    h('div.list', null, [['Win Hollow, Dead Air or Mafia', '+50'], ['Win any other game', '+25'], ['Play a game to the end', '+6'], ['Come by every day', `+${DAILY}`]].map(([a, b]) => h('div.li', null, h('div.grow', null, a), h('b', null, b)))),
     h('p.small.dim', { style: { margin: '10px 0' } }, 'Full coins need at least two people at the table.'),
   ];
 }
@@ -165,6 +169,12 @@ const HOW = {
   ludo: ['Roll a six to bring a token out, then take it all the way around to the centre.', ['Another roll', 'You get one for a six, a capture and a token that reaches home. Three sixes in a row lose the turn.'], ['Capture', 'Land on a token of another colour and it goes back to its yard.'], ['Safe squares', 'Nobody can be captured on a star or a start square.'], ['Home', 'You need the exact number to finish.'], ['5 to 12 players', 'The board gets bigger, with a yard for each of you. Everybody has four tokens, and only a six brings one out. The game ends when three players are home, or after an hour. Then the player who got furthest wins. The house rule Short game and the mode Quick are faster.']],
   snakes: ['Roll, walk, and be the first on square 150. The map has five floors, from the pit up to the sky.', ['Ladders', 'Take you up.'], ['Snakes', 'Take you down.'], ['A six', 'You roll again. Three in a row lose the turn.'], ['The last square', 'Rolled too much? You bounce back.'], ['Whole map', 'The map follows whoever moves. Drag it to look around, or tap Whole map.'], ['Small board', 'A house rule for the old board with 100 squares, a shorter game.'], ['Power-ups', 'Walk onto one to keep it, up to three. Use one before you roll.']],
 };
+HOW.hollow = ['A night in an old hotel. Everybody walks around at the same time, but one of you is Hollow: a ghost is inside.',
+  ['Walk', 'Put your thumb anywhere on the screen and drag.'], ['Guests', 'The yellow signs are your work. Stand there and press Work. When all the work is done, you win.'],
+  ['The Hollow', 'Looks like everybody else. Alone with somebody it can take them. It can also walk through mirrors and curse the hotel.'],
+  ['Report', 'You found somebody on the floor? Press Report. Everybody comes together, talks and votes one person out.'], ['Bell', 'No body, but you saw something? Ring the bell in the lobby, once a night.'],
+  ['Taken?', 'You are a ghost now. Fly through walls, finish your work, and knock to warn the others.'], ['Lights out', 'Go to the Power room and turn all switches up.'], ['Freezing', 'Two valves, in the Kitchen and the Boiler room, have to be opened within 45 seconds, both at nearly the same time.'],
+  ['Guests win', 'when all work is done, every Hollow is out, or dawn comes.'], ['The Hollow wins', 'when it is as many as the guests, or the hotel freezes.'], ['Infected', 'No votes: whoever is caught hunts too. Slam doors and last until dawn.']];
 const howTo = (k) => sheet([h('h2', null, `How to play ${S.games[k].title}`), HOW[k].map((p) => h('p', null, Array.isArray(p) ? [h('b', null, `${p[0]}: `), p[1]] : p)), k === 'mafia' && mafia.allRoles(), h('button.btn', { onclick: closeSheet }, 'Got it')], { w: k });
 
 function loadTop() { S.top.list = null; send({ t: 'top', game: S.top.game, span: S.top.span }); }
@@ -274,6 +284,10 @@ function openGame(v) {
     me.busy = false;
     if (game === me) me.board.idle?.(me.view);
   };
+  if (me.board.live) me.push = async (x) => { // a game in real time: everything at once, nothing waits
+    const before = me.view; me.view = x; paint(x);
+    if (x.phase === 'end' && before.phase !== 'end') { await wait(1100); if (game === me) result(x); }
+  };
   game = me;
   paint(v);
   me.board.idle?.(v);
@@ -306,6 +320,7 @@ function result(v) {
     h('div.scroll', null,
       h('div.champ', { style: { zoom: best.length > 6 ? 0.34 : best.length > 2 ? 0.46 : best.length > 1 ? 0.72 : 1 } }, best.map((s) => h('div.ringed', null, ava(v.seats[s]), h('img', { src: '/img/home-art.webp', alt: '' })))),
       h('h1', null, B.headline ? B.headline(v.g) : won ? 'You won' : `${names.join(' + ')} won`),
+      B.why && h('p', { style: { margin: '-2px 0 10px', color: 'var(--dim)' } }, B.why(v.g)),
       v.xp > 0 && h('div.pls', null, `+${v.xp} XP${v.coins ? ` · +${v.coins} coins` : ''}`),
       h('div.list', null, r.flatMap((x) => x.seats.map((s) => h('div.li', { cls: s === v.you ? 'me' : '' }, B.headline ? '' : h('div.num', null, x.place), ava(v.seats[s], 38), h('div.grow', null, h('div.cut', null, h('b', null, v.seats[s].name)), h('div.small.dim', null, B.headline ? B.score(v.g, s) : v.seats[s].left ? 'Left' : v.seats[s].bot ? 'Computer' : B.score?.(v.g, s) || '')))))),
     ),

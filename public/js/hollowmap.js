@@ -1,0 +1,93 @@
+// The hotel in Hollow: rooms, halls, furniture and places to work. One unit is one floor tile.
+// The server, the app and the picture of the map are all made from this file.
+export const W = 57, H = 54;
+export const ROOMS = [ // id, name, x, y, width, height
+  ['library', 'Library', 2, 3, 13, 10], ['suite', 'Room 13', 4, 16, 11, 9], ['bar', 'Bar', 2, 28, 13, 11], ['kitchen', 'Kitchen', 2, 42, 13, 10],
+  ['ballroom', 'Ballroom', 22, 3, 14, 13], ['lobby', 'Lobby', 22, 23, 14, 12], ['boiler', 'Boiler room', 22, 42, 14, 10],
+  ['pool', 'Pool', 43, 3, 12, 12], ['green', 'Greenhouse', 43, 18, 12, 10], ['power', 'Power room', 43, 31, 11, 8], ['laundry', 'Laundry', 43, 42, 12, 10],
+].map(([id, name, x, y, w, h]) => ({ id, name, x, y, w, h }));
+export const HALLS = [[17, 5, 3, 45], [38, 5, 3, 45], [17, 18, 24, 3], [17, 37, 24, 3]];
+// Openings between a room and a hall, or between two rooms: x, y, width, height, rooms that can be locked by it.
+export const DOORS = [
+  [15, 8, 2, 2, 'library'], [20, 8, 2, 2, 'ballroom'], [36, 8, 2, 2, 'ballroom'], [27, 16, 3, 2, 'ballroom'], [27, 21, 3, 2, 'lobby'], [27, 35, 3, 2, 'lobby'], [20, 28, 2, 2, 'lobby'], [36, 28, 2, 2, 'lobby'],
+  [15, 20, 2, 2, 'suite'], [7, 25, 2, 3, 'suite', 'bar'], [15, 33, 2, 2, 'bar'], [10, 39, 2, 3, 'bar', 'kitchen'], [15, 46, 2, 2, 'kitchen'], [20, 45, 2, 2, 'boiler'], [36, 45, 2, 2, 'boiler'], [26, 40, 2, 2, 'boiler'],
+  [41, 8, 2, 2, 'pool'], [48, 15, 2, 3, 'pool', 'green'], [41, 22, 2, 2, 'green'], [41, 34, 2, 2, 'power'], [49, 39, 2, 3, 'power', 'laundry'], [41, 46, 2, 2, 'laundry'],
+].map(([x, y, w, h, ...rooms]) => ({ x, y, w, h, rooms }));
+// Furniture nobody can walk through: kind, x, y, width, height.
+export const THINGS = [
+  ['shelf', 2, 3, 5, 1], ['shelf', 10, 3, 5, 1], ['shelf', 4, 6, 5, 1], ['shelf', 4, 9, 5, 1], ['desk', 10.5, 8, 3, 1.4], ['globe', 2, 11.5, 1, 1], ['plant', 13.8, 11.8, 1, 1],
+  ['bed', 4, 16, 3, 4], ['night', 7, 16, 1, 1], ['wardrobe', 10, 16, 2, 1], ['musicbox', 12.6, 16, 1.6, 1], ['chair', 4.3, 22.4, 1.2, 1.2],
+  ['bottles', 2, 28, 4.6, 1], ['counter', 3.5, 30.4, 6, 1], ['radio', 10, 28, 1.6, 1], ['table', 4, 34, 1.6, 1.6], ['table', 9, 35, 1.6, 1.6], ['table', 12, 30.6, 1.6, 1.6],
+  ['stove', 2, 42, 3, 1], ['sink', 5, 42, 2, 1], ['oven', 7, 42, 2, 1], ['fridge', 13, 50.6, 2, 1], ['island', 5, 46, 5, 2], ['crate', 2, 50, 2, 2],
+  ['pillar', 24, 6, 1, 1], ['pillar', 33, 6, 1, 1], ['pillar', 24, 12, 1, 1], ['pillar', 33, 12, 1, 1], ['piano', 30, 3, 3, 1.8], ['candlering', 28, 7.4, 2, 1.2],
+  ['bell', 27.5, 27.6, 3, 1.8], ['keyboard', 23, 23, 3, 0.6], ['bigclock', 33, 23, 1.4, 1], ['sofa', 22.4, 31.6, 1.2, 2.6], ['sofa', 34.4, 31.6, 1.2, 2.6], ['plant', 22.2, 26, 1, 1], ['plant', 34.8, 26, 1, 1],
+  ['furnace', 28.4, 42, 3.6, 2], ['gauge', 23, 42, 2, 0.8], ['tank', 34, 48, 2, 3], ['coal', 22, 49, 2.6, 2.6], ['valve', 34, 42, 1.4, 0.8],
+  ['water', 46, 6, 6, 6], ['lounger', 43.3, 11, 1.2, 2.4], ['pump', 53, 10, 1.6, 1.4], ['window', 48, 3, 3, 0.4],
+  ['planter', 45, 20.6, 4, 1.2], ['planter', 45, 24, 3.4, 1.2], ['tree', 43.2, 18, 1.4, 1.4], ['palm', 53.4, 26.4, 1.4, 1.4],
+  ['panel', 44.6, 31, 2.6, 0.7], ['switches', 48, 31, 1.8, 0.7], ['mast', 51, 31, 1.8, 0.8], ['generator', 45, 35, 3, 2],
+  ['washer', 43, 42, 2, 1], ['basin', 45.2, 42, 2, 1], ['dryer', 53, 42, 2, 1], ['linen', 44, 48, 2.4, 1.8], ['keycart', 51.4, 47.6, 1.8, 1.2], ['valve', 13.8, 42, 1.2, 0.8],
+].map(([kind, x, y, w, h]) => ({ kind, x, y, w, h }));
+// Work for the guests: which small game, what it is called, and where to stand.
+export const JOBS = [
+  ['candles', 'Light the candles', 'library', 12, 10.1], ['salt', 'Draw the salt circle', 'library', 3, 8],
+  ['music', 'Repeat the music box', 'suite', 13.4, 17.7], ['salt', 'Draw the salt circle', 'suite', 10, 22.4],
+  ['radio', 'Tune the radio', 'bar', 10.8, 29.7], ['pour', 'Pour the drink', 'bar', 5, 29.7],
+  ['pour', 'Fill the kettle', 'kitchen', 6, 43.7], ['clock', 'Set the oven clock', 'kitchen', 8, 43.7],
+  ['candles', 'Light the chandelier', 'ballroom', 29, 9.3], ['music', 'Play the piano', 'ballroom', 31.5, 5.5],
+  ['keys', 'Hang up the keys', 'lobby', 24.5, 24.4], ['clock', 'Wind the big clock', 'lobby', 33.7, 24.7],
+  ['gauge', 'Check the pressure', 'boiler', 24, 43.6], ['wires', 'Fix the furnace wires', 'boiler', 30.2, 44.7],
+  ['wipe', 'Wipe the window', 'pool', 49.5, 4.2], ['gauge', 'Check the pump', 'pool', 52.5, 12.2],
+  ['pour', 'Water the plants', 'green', 47, 22.6], ['salt', 'Draw the salt circle', 'green', 51, 24.6],
+  ['wires', 'Fix the fuse box', 'power', 45.9, 32.5], ['radio', 'Find the signal', 'power', 51.9, 32.6],
+  ['wipe', 'Clean the laundry window', 'laundry', 46.2, 43.7], ['keys', 'Sort the room keys', 'laundry', 52.3, 49.6],
+].map(([kind, name, room, x, y]) => ({ kind, name, room, x, y }));
+// Mirrors: only a Hollow can walk through, to the other mirrors of the same set.
+export const MIRRORS = [
+  ['library', 8.5, 3.8, 0], ['suite', 9, 16.8, 0], ['bar', 13, 28.8, 0],
+  ['ballroom', 27, 3.8, 1], ['pool', 45, 3.8, 1], ['green', 52, 18.8, 1],
+  ['kitchen', 12.9, 42.8, 2], ['boiler', 32.9, 42.8, 2], ['laundry', 48.1, 42.8, 2],
+].map(([room, x, y, set]) => ({ room, x, y, set }));
+export const BELL = { x: 29, y: 30 }, FUSES = { x: 48.9, y: 32.5 }, VALVES = [{ x: 34.7, y: 43.6, room: 'boiler' }, { x: 14.4, y: 43.6, room: 'kitchen' }];
+export const SEATS = Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2 + Math.PI / 12; return [29 + Math.sin(a) * 4.3, 28.6 - Math.cos(a) * 3.4]; }); // around the bell
+
+// 0 = free, 1 = wall, 2 = furniture. A quarter tile each, so that small things fit too.
+export const Q = 4, GW = W * Q, GH = H * Q;
+export const grid = new Uint8Array(GW * GH).fill(1);
+const fill = (x, y, w, h, v) => { for (let j = Math.round(y * Q); j < Math.round((y + h) * Q); j++) for (let i = Math.round(x * Q); i < Math.round((x + w) * Q); i++) grid[j * GW + i] = v; };
+for (const r of ROOMS) fill(r.x, r.y, r.w, r.h, 0);
+for (const r of HALLS) fill(...r, 0);
+for (const d of DOORS) fill(d.x, d.y, d.w, d.h, 0);
+for (const t of THINGS) fill(t.x, t.y, t.w, t.h, 2);
+export const cellAt = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 1 : grid[Math.floor(y * Q) * GW + Math.floor(x * Q)]);
+export const roomAt = (x, y) => ROOMS.find((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) || null;
+export const roomName = (x, y) => roomAt(x, y)?.name || (y < 17 || (y > 21 && y < 36) || y > 40 ? (x < 29 ? 'West hall' : 'East hall') : y < 29 ? 'Upper hall' : 'Lower hall');
+
+export const BODY = 0.34; // how wide a guest is
+const shutAt = (shut, x, y) => shut.some((i) => { const d = DOORS[i]; return x > d.x - 0.02 && x < d.x + d.w + 0.02 && y > d.y - 0.02 && y < d.y + d.h + 0.02; });
+// Can somebody stand here? shut = numbers of the doors that are locked now.
+export function open(x, y, shut = []) {
+  for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]]) if (cellAt(x + a * BODY, y + b * BODY)) return false;
+  return !shut.length || !shutAt(shut, x, y);
+}
+// Walk from p by (dx, dy), sliding along walls.
+export function step(p, dx, dy, shut = []) {
+  let [x, y] = p;
+  const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 0.12)), was = shut.length && shutAt(shut, x, y) ? [] : shut; // whoever stands in a door when it shuts may get out
+  dx /= n; dy /= n;
+  for (let i = 0; i < n; i++) {
+    if (open(x + dx, y + dy, was)) { x += dx; y += dy; }
+    else if (dx && open(x + dx, y, was)) x += dx;
+    else if (dy && open(x, y + dy, was)) y += dy;
+    else { // round a corner
+      const l = Math.hypot(dx, dy), sx = (-dy / l) * 0.06, sy = (dx / l) * 0.06;
+      if (open(x + dx + sx * 3, y + dy + sy * 3, was) && open(x + sx, y + sy, was)) { x += sx; y += sy; } else if (open(x + dx - sx * 3, y + dy - sy * 3, was) && open(x - sx, y - sy, was)) { x -= sx; y -= sy; } else break;
+    }
+  }
+  return [x, y];
+}
+// Is there a wall or a locked door between two points?
+export function clear(x1, y1, x2, y2, shut = []) {
+  const d = Math.hypot(x2 - x1, y2 - y1), n = Math.ceil(d / 0.2);
+  for (let i = 1; i < n; i++) { const x = x1 + ((x2 - x1) * i) / n, y = y1 + ((y2 - y1) * i) / n; if (cellAt(x, y) === 1 || (shut.length && shutAt(shut, x, y))) return false; }
+  return true;
+}

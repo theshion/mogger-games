@@ -1,0 +1,148 @@
+// Hollow: the hotel, the rules, what must stay secret, and a night on a real server.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import WebSocket from 'ws';
+import * as H from '../server/games/hollow.js';
+import { JOBS, MIRRORS, BELL, FUSES, VALVES, SEATS, DOORS, ROOMS, W, H as TALL, open, step, clear, cellAt } from '../public/js/hollowmap.js';
+import { headline, why, score } from '../public/js/hollowtext.js';
+
+const rng = (a) => (n) => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) % n; };
+const night = (n = 6, opts = {}, seed = 1) => { const rnd = rng(seed), g = H.create(n, { talk: 30, ...opts }, rnd); for (let i = 0; i < 200 && !['roam', 'hide'].includes(g.phase); i++) H.tick(g, 100, rnd); return { g, rnd, foe: g.roles.indexOf('hollow'), one: g.roles.findIndex((r) => r !== 'hollow') }; };
+const at = (g, s, x, y) => { g.pos[s] = [x, y]; g.room[s] = 1; };
+const act = (x, s, m) => H.act(x.g, s, m, x.rnd);
+
+test('every place in the hotel can be reached', () => {
+  const key = (x, y) => `${x},${y}`, seen = new Set([key(58, 60)]), q = [[58, 60]];
+  for (const [x, y] of q) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = key(x + a, y + b); if (!seen.has(k) && open((x + a) / 2, (y + b) / 2)) { seen.add(k); q.push([x + a, y + b]); } }
+  const near = (p, d = 1.7) => q.some(([x, y]) => Math.hypot(x / 2 - p.x, y / 2 - p.y) < d && clear(x / 2, y / 2, p.x, p.y));
+  for (const p of [...JOBS, ...MIRRORS, BELL, FUSES, ...VALVES]) assert.ok(near(p, 1.2), `${p.name || p.room || 'place'} at ${p.x} ${p.y}`);
+  for (const r of ROOMS) assert.ok(near({ x: r.x + r.w / 2, y: r.y + r.h / 2 }, 5), r.name);
+  for (const [x, y] of SEATS) assert.ok(open(x, y));
+  for (const r of ROOMS) assert.ok(DOORS.some((d) => d.rooms.includes(r.id)), r.name);
+});
+
+test('nobody walks through walls, whatever the phone says', () => {
+  const x = night(), { g, one: s } = x, from = [...g.pos[s]];
+  assert.equal(H.walk(g, s, from[0] + 8, from[1], 0, true), false, 'too far in one step');
+  assert.deepEqual(g.pos[s], from);
+  assert.equal(H.walk(g, s, NaN, 3, 0, true), false);
+  at(g, s, 22.5, 25); assert.equal(H.walk(g, s, 21.6, 25, 0, true), false, 'into the wall');
+  at(g, s, 29, 31); assert.equal(H.walk(g, s, 29.4, 31, 0, true), true);
+  let far = 0; for (let i = 0; i < 100; i++) { const p = step(g.pos[s], 0.3, 0); if (H.walk(g, s, ...p, 0, true)) far += 1; } // without time passing there is only a little room
+  assert.ok(far < 6, `${far} steps in no time`);
+  const p = [29, 31], rnd = rng(4); for (let i = 0; i < 4000; i++) { const q = step(p, (rnd(100) - 50) / 90, (rnd(100) - 50) / 90); [p[0], p[1]] = q; assert.ok(open(...p) && cellAt(...p) === 0); }
+});
+
+test('the phone gets only what its player can see', () => {
+  const x = night(8), { g, foe, one } = x, two = g.roles.findIndex((r, s) => r !== 'hollow' && s !== one);
+  at(g, one, 5, 8); at(g, foe, 50, 45); at(g, two, 5.5, 8);
+  const mine = H.snap(g, one), text = JSON.stringify(H.view(g, one));
+  assert.deepEqual(mine.p.map((p) => p[0]).filter((s) => s === foe || s === two), [two]);
+  assert.ok(!text.includes('hollow'), 'the role of the Hollow is in the view');
+  assert.deepEqual(H.view(g, one).roles.map((r, s) => (r ? s : -1)).filter((s) => s >= 0), [one]);
+  assert.ok(!('sus' in H.view(g, one)) && !('pos' in H.view(g, one)));
+  at(g, foe, 5, 14.6); assert.ok(!H.snap(g, one).p.some((p) => p[0] === foe), 'through a wall');
+  g.cool[foe] = 0; at(g, two, 48, 45); at(g, foe, 48.5, 45); // taken far away: nobody hears of it
+  const ev = act(x, foe, { a: 'take', to: two });
+  assert.equal(H.seen(ev[0], one), null); assert.ok(H.seen(ev[0], two)); assert.ok(H.view(g, one).alive[two], 'nobody knows yet');
+  assert.equal(H.snap(g, one).b.length, 0); assert.equal(H.view(g, two).dead, true);
+  assert.equal(H.view(g, two).roles[foe], 'hollow', 'ghosts know everything');
+  assert.ok(!H.snap(g, one).p.some((p) => p[0] === two), 'living guests do not see ghosts');
+  assert.ok(!JSON.stringify(H.view(g, -1)).includes('"hollow"'), 'people who watch know nothing');
+});
+
+test('taking, finding, talking, voting', () => {
+  const x = night(6, {}, 3), { g, foe, rnd } = x, [a, b, c, d, e] = g.roles.map((r, s) => (r === 'hollow' ? -1 : s)).filter((s) => s >= 0);
+  assert.throws(() => act(x, a, { a: 'take', to: b })); at(g, foe, 6, 8); at(g, a, 12, 12);
+  g.cool[foe] = 0; assert.throws(() => act(x, foe, { a: 'take', to: a }), /far/);
+  at(g, a, 6.8, 8); act(x, foe, { a: 'take', to: a }); assert.equal(g.alive[a], false); assert.equal(g.bodies.length, 1);
+  assert.throws(() => act(x, foe, { a: 'take', to: b }), /Not yet/);
+  assert.throws(() => act(x, a, { a: 'report' })); at(g, b, 40, 30); assert.throws(() => act(x, b, { a: 'report' }), /Nobody/);
+  at(g, b, 8, 8); act(x, b, { a: 'report' }); assert.equal(g.phase, 'meet'); assert.equal(H.view(g, b).meet.room, 'Library');
+  assert.throws(() => act(x, b, { a: 'vote', to: foe }), /time/); H.speak(g, b, 'It was in the library'); H.speak(g, a, 'boo');
+  assert.deepEqual(H.view(g, c).talk.map((t) => t.text), ['It was in the library'], 'the living do not hear ghosts'); assert.equal(H.view(g, a).talk.length, 2);
+  while (g.phase === 'meet') H.tick(g, 200, rnd);
+  assert.throws(() => act(x, a, { a: 'vote', to: foe }), /Ghosts/); assert.throws(() => act(x, b, { a: 'vote', to: a }), /alive/);
+  for (const s of [b, c, d]) act(x, s, { a: 'vote', to: foe }); assert.throws(() => act(x, b, { a: 'vote', to: -1 }), /voted/);
+  assert.equal(H.view(g, c).votes, null, 'who voted for whom comes later');
+  act(x, e, { a: 'vote', to: -1 }); act(x, foe, { a: 'vote', to: b });
+  for (let i = 0; i < 200 && !g.over; i++) H.tick(g, 100, rnd);
+  assert.equal(g.why, 'found'); assert.deepEqual(H.result(g)[1], [foe]);
+  assert.match(headline(H.view(g, b)), /guests won/); assert.ok(why(g)); for (let s = 0; s < 6; s++) assert.ok(score(H.view(g, s), s));
+});
+
+test('a tie sends nobody away, and nobody is told in a secret game', () => {
+  const x = night(6, { silent: true }, 8), { g, foe, rnd } = x, crew = g.roles.map((r, s) => s).filter((s) => s !== foe);
+  g.now += 13000; at(g, crew[0], 29, 30.5); act(x, crew[0], { a: 'bell' }); assert.equal(g.bells[crew[0]], 0);
+  while (g.phase === 'meet') H.tick(g, 200, rnd);
+  for (let s = 0; s < 6; s++) act(x, s, { a: 'vote', to: s % 2 ? crew[0] : crew[1] });
+  while (g.phase === 'vote') H.tick(g, 200, rnd);
+  assert.equal(g.out.s, -1); assert.ok(g.out.tie); assert.equal(H.view(g, crew[2]).out.left, null);
+});
+
+test('work, curses and mirrors', () => {
+  const x = night(6, { short: true }, 5), { g, foe, one, rnd } = x, job = JOBS[g.jobs[one][0].j];
+  at(g, one, 29, 31); assert.throws(() => act(x, one, { a: 'job', i: 0 }), /closer/);
+  at(g, one, job.x, job.y); act(x, one, { a: 'open' }); assert.throws(() => act(x, one, { a: 'job', i: 0 }), /fast/);
+  H.tick(g, 250, rnd); for (let i = 0; i < 6; i++) H.tick(g, 250, rnd); act(x, one, { a: 'job', i: 0 }); assert.ok(g.jobs[one][0].ok); assert.ok(H.view(g, one).done > 0);
+  assert.throws(() => act(x, foe, { a: 'job', i: 0 })); assert.throws(() => act(x, one, { a: 'curse', k: 'dark' }));
+  g.curse = 0; act(x, foe, { a: 'curse', k: 'dark' }); const plain = g.roles.indexOf('guest'); assert.ok(H.light(g, plain) < 2 && H.light(g, foe) > 6 && H.light(g, g.roles.indexOf('lamp')) > 6);
+  at(g, one, FUSES.x, FUSES.y); act(x, one, { a: 'open' }); for (let i = 0; i < 4; i++) H.tick(g, 250, rnd); act(x, one, { a: 'fix', k: 'dark' }); assert.equal(g.dark, false);
+  g.curse = 0; act(x, foe, { a: 'curse', k: 'cold' }); at(g, one, VALVES[0].x, VALVES[0].y); act(x, one, { a: 'fix', k: 'cold', i: 0 }); assert.ok(g.cold); at(g, plain, VALVES[1].x, VALVES[1].y); act(x, plain, { a: 'fix', k: 'cold', i: 1 }); assert.equal(g.cold, null);
+  g.curse = 0; act(x, foe, { a: 'curse', k: 'doors', to: 0 }); const d = DOORS[0]; at(g, one, d.x - 0.6, d.y + 1); H.tick(g, 100, rnd); assert.equal(H.walk(g, one, d.x + 0.6, d.y + 1, 0, true), false, 'the door is locked');
+  at(g, foe, MIRRORS[0].x, MIRRORS[0].y); at(g, one, MIRRORS[0].x, MIRRORS[0].y + 1); act(x, foe, { a: 'mirror' }); assert.ok(!H.snap(g, one).p.some((p) => p[0] === foe), 'nobody sees who is in a mirror');
+  assert.throws(() => act(x, foe, { a: 'mirror', to: 4 })); act(x, foe, { a: 'mirror', to: 2 }); act(x, foe, { a: 'mirror', to: -1 }); assert.ok(Math.hypot(g.pos[foe][0] - MIRRORS[2].x, g.pos[foe][1] - MIRRORS[2].y) < 1);
+  assert.throws(() => act(x, one, { a: 'mirror' }));
+  g.curse = 0; act(x, foe, { a: 'curse', k: 'cold' }); for (let i = 0; i < 300 && !g.over; i++) H.tick(g, 250, rnd); assert.equal(g.why, 'cold');
+});
+
+test('all the work done wins the night, ghosts help too', () => {
+  const x = night(5, { short: true }, 9), { g, foe, rnd } = x; let ghost = -1;
+  for (let s = 0; s < 5; s++) if (s !== foe) { if (ghost < 0) { ghost = s; g.alive[s] = false; } g.jobs[s].forEach((j, i) => { if (g.over) return; at(g, s, JOBS[j.j].x, JOBS[j.j].y); act(x, s, { a: 'open' }); for (let k = 0; k < 6; k++) H.tick(g, 250, rnd); act(x, s, { a: 'job', i }); }); }
+  assert.equal(g.why, 'jobs'); assert.ok(H.result(g)[0].includes(ghost));
+});
+
+test('Infected: whoever is caught hunts too, and dawn saves the rest', () => {
+  const x = night(6, { hunt: true }, 2), { g, foe, one, rnd } = x; assert.equal(g.phase, 'hide');
+  at(g, one, ...g.pos[foe]); assert.deepEqual(H.snap(g, foe).p, [], 'the hunter does not look while the others hide'); assert.equal(H.walk(g, foe, ...g.pos[foe], 0, true), false);
+  while (g.phase === 'hide') H.tick(g, 250, rnd);
+  at(g, foe, 29, 32); at(g, one, 29.8, 32); g.cool[foe] = 0; act(x, foe, { a: 'take', to: one }); assert.equal(g.roles[one], 'hollow'); assert.ok(g.alive[one]);
+  const free = g.roles.indexOf('guest'); assert.equal(H.view(g, free).roles[one], 'hollow', 'everybody sees who hunts');
+  at(g, free, DOORS[5].x + 1, DOORS[5].y - 0.6); act(x, free, { a: 'slam' }); assert.ok(g.shut[5]); assert.throws(() => act(x, free, { a: 'slam' }), /Not yet/);
+  for (let i = 0; i < 1000 && !g.over; i++) H.tick(g, 250, rnd); assert.equal(g.why, 'dawn'); assert.ok(!H.result(g)[0].includes(one) && H.result(g)[0].includes(free));
+});
+
+test('computer players finish every kind of night, also after it was saved', () => {
+  const ends = new Set();
+  for (const [mode, m] of Object.entries(H.modes)) for (const n of [4, 7, 12]) {
+    const rnd = rng(n * 31 + mode.length); let g = H.create(n, { talk: 20, ...m.opts }, rnd); g.names = g.roles.map((_, i) => `Bot${i}`); const auto = g.roles.map((_, s) => s);
+    for (let i = 0; i < 16000 && !g.over; i++) { H.tick(g, 66, rnd, auto); if (i % 900 === 450) g = JSON.parse(JSON.stringify(g)); if (i % 40 === 0) for (const s of auto) if (g.alive[s]) assert.ok(cellAt(...g.pos[s]) === 0, `${mode} ${n}: computer in a wall at ${g.pos[s]}`); }
+    assert.ok(g.over, `${mode} with ${n}`); assert.deepEqual(H.result(g).flat().sort((a, b) => a - b), auto); ends.add(g.why); assert.ok(headline(g) && why(g));
+  }
+  assert.ok(ends.size >= 3, [...ends].join());
+});
+
+test('a night on the server: walking, being put back, talking, coming back after a restart', async (t) => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'hollow-')), until = async (f, ms = 12000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 20))) { const x = f(); if (x) return x; } throw new Error(`timed out: ${f}`); };
+  let app, port;
+  const boot = async () => { app = spawn(process.execPath, ['--no-warnings', 'server/index.js'], { env: { ...process.env, DEV: '1', PORT: '0', HOST: '127.0.0.1', BOT_TOKEN: '', DATA_DIR: data }, stdio: ['ignore', 'pipe', 'inherit'] }); let out = ''; app.stdout.on('data', (d) => { out += d; }); port = await until(() => /on port (\d+)/.exec(out)?.[1]); };
+  const halt = () => new Promise((r) => { app.on('exit', r); app.kill('SIGTERM'); });
+  const join = async (name, start) => { const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`), p = { got: [], room: null, w: null, send: (m) => ws.send(JSON.stringify(m)) }; ws.on('message', (d) => { const m = JSON.parse(d); if (m.t === 'w') { p.w = m; p.n = (p.n || 0) + 1; } else p.got.push(m); if (m.t === 'room') p.room = m; }); await new Promise((r) => ws.on('open', r)); p.send({ t: 'hello', guest: name, start }); await until(() => p.got.some((m) => m.t === 'ready')); return p; };
+  t.after(async () => { await halt(); fs.rmSync(data, { recursive: true, force: true }); });
+  await boot();
+  let a = await join('Meher'); a.send({ t: 'create', game: 'hollow', mode: 'classic', kind: 'friends' }); await until(() => a.room); const code = a.room.code;
+  const b = await join('Zoya', `r_${code}`); await until(() => b.room?.seats.length === 2);
+  a.send({ t: 'start' }); await until(() => a.got.some((m) => m.t === 'err' && /4/.test(m.text))); a.send({ t: 'bot' }); a.send({ t: 'bot' }); await until(() => a.room.seats.length === 4); a.send({ t: 'start' });
+  await until(() => a.room.phase === 'play' && a.w && b.w); assert.ok(!JSON.stringify(a.room.g.roles).includes('hollow') || a.room.g.role === 'hollow');
+  await until(() => a.room.g.phase === 'roam', 15000); const [x, y, warp] = a.w.me.map((v, i) => (i < 2 ? v / 100 : v)), to = [[0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].map(([i, j]) => [x + i, y + j]).find((p) => open(...p));
+  a.send({ t: 'p', x: to[0], y: to[1], d: 0, go: true }); await until(() => Math.abs(a.w.me[0] - to[0] * 100) < 2 && Math.abs(a.w.me[1] - to[1] * 100) < 2); assert.equal(a.w.me[2], warp);
+  a.send({ t: 'p', x: 5, y: 8, d: 0, go: true }); await until(() => a.w.me[2] > warp); assert.ok(Math.abs(a.w.me[0] - to[0] * 100) < 2, 'the server did not let the phone jump');
+  const n = a.n; await new Promise((r) => setTimeout(r, 1000)); assert.ok(a.n - n >= 10, `${a.n - n} pictures a second`);
+  a.send({ t: 'chat', text: 'hello' }); await until(() => a.got.some((m) => m.t === 'err' && /together/.test(m.text)));
+  const role = a.room.g.role, jobs = JSON.stringify(a.room.g.jobs.map((j) => j.j)); await halt(); await boot(); a = await join('Meher', `r_${code}`); await until(() => a.room?.phase === 'play' && a.w);
+  assert.equal(a.room.g.role, role); assert.equal(JSON.stringify(a.room.g.jobs.map((j) => j.j)), jobs);
+});

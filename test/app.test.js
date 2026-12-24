@@ -56,6 +56,14 @@ before(async () => {
 });
 after(async () => { await halt(); api.closeAllConnections(); api.close(); fs.rmSync(data, { recursive: true, force: true }); });
 
+test('Hollow in a group: a table that opens in the app, and in every menu', async () => {
+  const say = (text, chat = { id: -300, type: 'supergroup' }) => updates.push({ update_id: id++, message: { message_id: 6, chat, from: { id: 77, first_name: 'Meher' }, text } });
+  say('/hollow hunt'); const [, t] = await until(() => calls.find(([m, b]) => m === 'sendPhoto' && JSON.stringify(b).includes('-300')));
+  const all = JSON.stringify(t); assert.match(all, /Hollow/); assert.match(all, /Infected/); assert.match(all, /0 of 12/); assert.match(all, /startapp=r_/);
+  say('/help'); const text = await until(() => calls.map((c) => JSON.stringify(c)).find((c) => c.includes('-300') && c.includes('Pick a game'))); assert.match(text, /new:hollow:classic/); assert.match(text, /Hollow/);
+  for (const [, b] of calls.filter(([m]) => m === 'setMyCommands')) assert.ok(JSON.stringify(b).includes('hollow'));
+});
+
 test('only logins signed by Telegram are accepted', async () => {
   const good = login(5);
   assert.equal(verify(good, TOKEN).user.id, 5);

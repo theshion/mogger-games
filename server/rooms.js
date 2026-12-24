@@ -111,6 +111,7 @@ export class Room {
     for (const s of this.seats) { s.auto = false; s.miss = 0; s.left = false; }
     this.phase = 'play'; this.result = null; this.round++;
     this.g = this.G.create(n, this.G.phased ? { ...this.opts, talk: this.time, ...(this.G.wire && this.seats.some((s) => s.chat) ? { chat: true } : {}) } : this.opts, rnd, this.G.phased && !this.opts.fair ? this.seats.map((s) => (s.uid ? db.gear(s.uid) : [])) : []);
+    if (this.G.live) this.g.names = this.seats.map((s) => s.name);
     this.step = null; this.settle();
     this.plan(1200);
     this.changed([{ e: 'start' }]);
@@ -131,7 +132,7 @@ export class Room {
     text = String(text || '').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
     if (!this.G.speak || !this.g || s < 0) fail('You are not playing');
     if (!text) return;
-    if (this.chat && !this.g.over && this.g.alive[s] && this.g.phase !== 'night' && !this.G.wire) fail('Talk in the group, everybody is there');
+    if (this.chat && !this.g.over && this.g.alive[s] && this.g.phase !== 'night' && !this.G.wire && !this.G.live) fail('Talk in the group, everybody is there');
     this.active = Date.now();
     this.changed(this.G.speak(this.g, s, text));
   }
@@ -148,6 +149,7 @@ export class Room {
   plan(busy = 0, keep = false) {
     clearTimeout(this.timer); clearTimeout(this.reactTimer);
     if (this.phase !== 'play') return;
+    if (this.G.live) return this.run();
     if (this.G.phased) return this.phases();
     const g = this.g, s = g.turn, seat = this.seats[s], now = Date.now();
     const forced = this.G.forced(g), human = seat.uid && !seat.auto;
@@ -177,6 +179,29 @@ export class Room {
     }
   }
 
+  // Games in real time: fifteen steps a second, and after each one every phone gets what its player can see.
+  run() {
+    if (this.beat) return;
+    let last = Date.now(), lost = 0;
+    this.beat = setInterval(() => {
+      const g = this.g, now = Date.now(), dt = Math.min(250, now - last);
+      last = now;
+      if (this.phase !== 'play' || !g) return this.still();
+      if (!this.humans().some((p) => this.online(p.uid))) return; // nobody is looking: the night waits
+      try {
+        const ev = this.G.tick(g, dt, rnd, this.seats.map((p, s) => (!p.uid || p.auto || p.left || !this.online(p.uid) ? s : -1)).filter((s) => s >= 0));
+        if (now - lost > 5000) { lost = now; this.active = now; }
+        if (ev.length) { if (g.over) this.finish(); this.changed(ev); }
+        if (this.phase === 'play') for (const c of this.watch) hooks.send(c, this.G.snap(g, this.seatOf(c.user.uid)));
+      } catch (e) { log('step failed', this.game, this.code, e.stack); this.close(); }
+    }, 66);
+  }
+  walk(uid, { x, y, d, go }) {
+    const s = this.seatOf(uid);
+    if (this.phase !== 'play' || !this.G.live || s < 0) return;
+    this.seats[s].miss = 0;
+    if (!this.G.walk(this.g, s, x, y, d, go)) this.g.warp[s]++; // the phone goes back to where the server has its player
+  }
   // Games where everybody acts at once: one clock for the phase, computer players somewhere in it.
   phases() {
     const g = this.g, now = Date.now(), step = g.step;

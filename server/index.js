@@ -77,6 +77,7 @@ const handlers = {
   },
   leave: (c) => R.exit(c, true),
   move(c, m) { if (c.room && m.m && typeof m.m === 'object') c.room.move(c.user.uid, m.m); },
+  p(c, m) { c.room?.walk(c.user.uid, m); }, // where a player walks, in games in real time
   chat(c, m) {
     if (!c.room || typeof m.text !== 'string' || Date.now() - (c.wrote || 0) < 700) return;
     c.wrote = Date.now();
@@ -132,10 +133,11 @@ wss.on('connection', (ws) => {
   ws.on('message', (raw) => {
     const now = Date.now();
     c.budget = Math.min(40, c.budget + (now - c.at) / 80); c.at = now; // about 12 messages a second
-    if (--c.budget < 0) return ws.close(4008);
     let m;
     try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== 'object') return;
+    c.budget -= m.t === 'p' ? 0.5 : 1; // steps are small and there are many of them
+    if (c.budget < 0) return ws.close(4008);
     try {
       if (!c.user) { if (m.t === 'hello') hello(c, m); return; }
       if (Object.hasOwn(handlers, m.t)) handlers[m.t](c, m);
