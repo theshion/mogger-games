@@ -168,7 +168,7 @@ async function onMessage(m) {
 
 // The first time only, and only what the owner has left empty: bio, description and picture.
 const BIO = 'Paw Heist, Dead Air, Uno, Ludo, Snakes & Ladders and Mafia with friends. Live in Telegram.';
-const ABOUT = 'Paw Heist, Dead Air, Uno, Ludo, Snakes & Ladders and Mafia, live with your friends.\n\n• 26 modes, 2 to 16 players\n• Quick match, private tables or the computer\n• XP, levels and weekly ranks\n• Works in groups: /paw, /deadair, /uno, /ludo, /snakes, /mafia\n\nPress Start to play';
+const ABOUT = 'Paw Heist, Dead Air, Uno, Ludo, Snakes & Ladders and Mafia, live with your friends.\n\n• 27 modes, 2 to 16 players\n• Quick match, private tables or the computer\n• XP, levels and weekly ranks\n• Works in groups: /paw, /deadair, /uno, /ludo, /snakes, /mafia\n\nPress Start to play';
 async function dressUp(id) {
   if (db.kvGet('dressed')) return;
   const empty = async (get, field) => !(await api(get))[field];

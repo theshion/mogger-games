@@ -6,7 +6,7 @@ Paw Heist, Dead Air, Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini Ap
 
 | Game | Players | Modes |
 | --- | --- | --- |
-| Paw Heist | 2 to 12 | Moon job, Quick grab, Gold rush |
+| Paw Heist | 2 to 12 | Moon job, Ghost Ping, Quick grab, Gold rush |
 | Dead Air | 2 to 12 | Full night, Short night, Long night, Haunted, No ghost |
 | Uno | 2 to 8 | Classic, Stack, Chaos, Speed, Team 2v2 |
 | Ludo | 2 to 4 | Classic, Quick, Hunter, Team 2v2 |
@@ -23,9 +23,13 @@ Paw Heist, Dead Air, Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini Ap
 
 ## Paw Heist
 
+![Ghost Ping gameplay from scouting to landing](docs/Paw-Heist-Gameplay.jpg)
+
 Send `/paw` in a group or pick Paw Heist → With friends in the Mini App. Share the table and start with 2–12 players. No microphone or typing is needed.
 
 Pick a vault privately, see anonymous headcounts, then tap again to stay for a bonus or switch planets. Each cat gets the listed gems unless too many land there, in which case everyone there gets zero. Unclaimed vaults build up extra loot. Highest total wins.
+
+In `/paw ghost`, arm Ghost Ping before choosing a vault to add a single fake contact to its scan. Each player can do this once per match. Only real landings count for scoring.
 
 ## Put it on a server
 

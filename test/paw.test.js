@@ -56,3 +56,27 @@ test('timeouts, recovery and double finale work at every table size and mode', (
     assert.ok(g.scores.every(Number.isFinite));
   }
 });
+
+test('a Ghost Ping affects the scan only and can be spent just once', () => {
+  const ping = g => paw.act(g, 0, { a: 'raid', i: 0, v: g.step, k: 'ping' });
+  assert.throws(() => ping(paw.create(2, {}, rnd)));
+  const g = paw.create(2, { ghost: true }, rnd);
+  ping(g);
+  assert.ok(paw.view(g, 0).pinged);
+  assert.equal(paw.view(g, 1).pinged, false);
+  pick(g, 1, 1);
+  paw.tick(g, rnd);
+  assert.deepEqual(paw.view(g, 1).scan, [2, 1, 0]);
+  assert.equal(paw.view(g, -1).fakes, null);
+  assert.throws(() => paw.act(g, 1, { a: 'raid', i: 1, v: g.step, k: 'ping' }));
+  pick(g, 0, 0);
+  pick(g, 1, 1);
+  paw.tick(g, rnd);
+  assert.deepEqual(g.gains, [12, 9]);
+  assert.deepEqual(paw.view(g, -1).scan, [1, 1, 0]);
+  assert.deepEqual(paw.view(g, -1).fakes, [1, 0, 0]);
+  paw.tick(g, rnd);
+  assert.throws(() => ping(g));
+  assert.deepEqual(g.pings, []);
+  assert.ok(paw.view(g, 1).available);
+});

@@ -3,6 +3,7 @@ export const min = 2, max = 12, phased = true, fill = 4;
 export const times = [8, 12, 15, 20, 30], timeName = 'Seconds per choice';
 export const modes = {
   classic: { name: 'Moon job', about: 'Five raids. Scout a vault, read the crowd, then stay or jump.', opts: {} },
+  ghost: { name: 'Ghost Ping', about: 'Once per game, fake an extra landing on your scan to scare others away.', opts: { ghost: true } },
   sprint: { name: 'Quick grab', about: 'Three raids with eight seconds per choice.', opts: { short: true, time: 8 } },
   rush: { name: 'Gold rush', about: 'Five raids. Unclaimed vaults grow twice as fast.', opts: { rich: true } },
 };
@@ -17,6 +18,7 @@ function raid(g, rnd) {
   g.step++;
   g.picks = blank(g.roles.length);
   g.routes = null;
+  if (g.opts.ghost) g.pings = [];
   g.gains = null;
   const n = g.roles.length;
   const slots = [Math.max(1, Math.floor(n / 4)), Math.ceil(n / 3), Math.ceil(n / 2)];
@@ -32,6 +34,7 @@ function raid(g, rnd) {
 export function create(n, opts, rnd) {
   const g = { opts, roles: Array(n).fill('cat'), alive: Array(n).fill(true),
     scores: Array(n).fill(0), carry: [0, 0, 0], round: 0, rounds: opts.short ? 3 : 5, step: 0, over: false };
+  if (opts.ghost) g.used = [];
   raid(g, rnd);
   return g;
 }
@@ -39,6 +42,11 @@ export function create(n, opts, rnd) {
 export function act(g, s, m) {
   if (g.over || !g.alive[s] || g.phase === 'reveal' || m.a !== 'raid' || m.v !== g.step ||
       !Number.isInteger(m.i) || m.i < 0 || m.i > 2 || g.picks[s] !== null) throw Error('That choice is closed');
+  if (m.k === 'ping') {
+    if (!g.opts.ghost || g.phase !== 'scout' || g.used.includes(s)) throw Error('Ghost ping unavailable');
+    g.used.push(s);
+    g.pings.push(s);
+  }
   g.picks[s] = m.i;
   return [];
 }
@@ -46,16 +54,25 @@ export const ready = (g, people) => g.phase !== 'reveal' && people.every(s => g.
 export const seen = e => e;
 export const span = () => 0;
 
+// An extra contact is visible for the scan only. It never occupies a slot.
+function radar(g) {
+  if (!g.routes) return null;
+  const scan = counts(g.routes);
+  for (const s of g.pings || []) scan[g.routes[s]]++;
+  return scan;
+}
+
 export function bot(g, s, rnd) {
   if (g.over || g.phase === 'reveal' || g.picks[s] !== null) return null;
   // Bots only see the previous scan and their own route.
-  const scan = g.routes && counts(g.routes);
+  const scan = radar(g);
   const values = g.vaults.map(({ cap, loot }, i) => {
     const stay = g.routes?.[s] === i;
     const risk = scan ? Math.max(0, scan[i] + (stay ? 0 : 1) - cap) * 6 : 0;
     return loot + (stay ? g.bonus : 0) - risk + rnd(10);
   });
-  return { a: 'raid', v: g.step, i: values.indexOf(Math.max(...values)) };
+  const ping = g.opts.ghost && !scan && !g.used.includes(s) && rnd(g.rounds - g.round + 1) === 0;
+  return { a: 'raid', v: g.step, i: values.indexOf(Math.max(...values)), k: ping ? 'ping' : undefined };
 }
 
 export function tick(g, rnd) {
@@ -93,9 +110,11 @@ export function view(g, s) {
   const { phase, step, round, rounds, vaults, scores, gains, bonus } = g;
   const reveal = phase === 'reveal';
   return { phase, step, round, rounds, vaults, scores, gains, bonus,
+    ...(g.opts.ghost ? { available: s >= 0 && !g.used.includes(s), pinged: g.pings.includes(s),
+      fakes: reveal ? counts(g.pings.map(p => g.routes[p])) : null } : {}),
     mine: g.picks[s] ?? null, origin: g.routes?.[s] ?? null,
     locked: g.picks.filter(i => i !== null).length,
-    scan: reveal ? counts(g.picks) : g.routes && counts(g.routes),
+    scan: reveal ? counts(g.picks) : radar(g),
     landings: reveal ? g.picks : null, routes: reveal ? g.routes : null };
 }
 
