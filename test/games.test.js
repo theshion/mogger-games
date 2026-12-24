@@ -16,7 +16,7 @@ function check(key, g, n) {
     assert.equal(new Set(all).size, 108, 'every card is somewhere exactly once');
   }
   if (key === 'ludo') for (const p of g.pos.flat()) assert.ok(p >= -1 && p <= GAMES.ludo.board(n).home);
-  if (key === 'snakes') for (const p of g.pos) assert.ok(p >= 0 && p <= 100);
+  if (key === 'snakes') for (const p of g.pos) assert.ok(p >= 0 && p <= g.size);
   assert.ok(g.turn >= 0 && g.turn < n);
 }
 
@@ -108,7 +108,7 @@ test('ludo: starting, capturing, safe squares and the home lane', () => {
 });
 
 test('snakes: snakes, ladders, bouncing and boards', () => {
-  const S = GAMES.snakes, g = S.create(2, {}, () => 0);
+  const S = GAMES.snakes, g = S.create(2, { small: true }, () => 0);
   g.turn = 0; S.act(g, 0, { a: 'roll' }, () => 3); assert.equal(g.pos[0], 14);
   g.turn = 0; g.pos[0] = 98 - 3; S.act(g, 0, { a: 'roll' }, () => 2); assert.equal(g.pos[0], 78);
   g.turn = 0; g.pos[0] = 97; S.act(g, 0, { a: 'roll' }, () => 4); assert.equal(g.pos[0], 78, '97 + 5 bounces to 98, a snake');
@@ -119,6 +119,27 @@ test('snakes: snakes, ladders, bouncing and boards', () => {
     for (const [a, z] of Object.entries(b.snakes)) assert.ok(+a > z);
     for (const [a, z] of Object.entries(b.ladders)) assert.ok(+a < z);
   }
+});
+
+test('snakes: the big map with 150 squares', () => {
+  const S = GAMES.snakes, g = S.create(12, {}, () => 0);
+  assert.equal(S.max, 12); assert.equal(g.size, 150);
+  g.turn = 0; g.pos[0] = 99; S.act(g, 0, { a: 'roll' }, () => 0); assert.equal(g.pos[0], 141, 'square 100 is a ladder here, not the end');
+  g.turn = 0; g.pos[0] = 146; S.act(g, 0, { a: 'roll' }, () => 4); assert.equal(g.pos[0], 149, '146 + 5 bounces back');
+  g.turn = 0; S.act(g, 0, { a: 'roll' }, () => 0); assert.ok(g.over); assert.equal(S.result(g)[0][0], 0); assert.equal(S.result(g).length, 12);
+  const fine = (b, n) => {
+    const ends = [...Object.entries(b.snakes), ...Object.entries(b.ladders)].flat().map(Number);
+    assert.equal(new Set([1, 150, ...ends]).size, ends.length + 2, `board ${n}`); assert.equal(ends.length, 42); assert.ok(ends.every((x) => x > 1 && x < 150));
+    for (const [a, z] of Object.entries(b.snakes)) assert.ok(+a > z);
+    for (const [a, z] of Object.entries(b.ladders)) assert.ok(+a < z);
+  };
+  fine(g.board, 'classic'); for (let i = 1; i < 60; i++) fine(S.board(seeded(i * 31), [], 150), i);
+  // Every place: with many players until three are home.
+  const p = S.create(6, { places: true }, () => 0);
+  for (const s of [2, 4, 5]) { assert.ok(!p.over); p.turn = s; p.pos[s] = 149; S.act(p, s, { a: 'roll' }, () => 0); }
+  assert.ok(p.over); assert.deepEqual(S.result(p).slice(0, 3), [[2], [4], [5]]);
+  // A game that was saved before the big map goes on with its 100 squares.
+  const old = S.create(2, { small: true }, () => 0); delete old.size; old.turn = 0; old.pos[0] = 99; S.act(old, 0, { a: 'roll' }, () => 0); assert.ok(old.over); assert.equal(S.view(old).size, 100);
 });
 
 test('ludo boards: one closed way around, every square once, in bounds', () => {
