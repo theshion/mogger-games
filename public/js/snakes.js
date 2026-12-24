@@ -2,7 +2,7 @@
 import { h, fill, icon, ava, svg, sheet, closeSheet, sfx, buzz, wait, timer } from './ui.js';
 import { dice } from './dice.js';
 
-const PC = ['#ff3b55', '#2480ff', '#ff8a1e', '#9a4dff', '#0fb5b5', '#ff5fa8'];
+const PC = ['#ff4a3d', '#5b8cff', '#ffc02e', '#b07bff', '#2fd6b5', '#ff86c0'];
 const spot = (n) => { const r = Math.floor((n - 1) / 10), c = (n - 1) % 10; return [r % 2 ? 9 - c : c, 9 - r]; };
 const mid = (n) => { const [x, y] = spot(n); return [x + 0.5, y + 0.5]; };
 
@@ -11,25 +11,34 @@ function wavy(head, tail) { // the middle line of a snake, head first
   for (let i = 0; i <= N; i++) { const t = i / N, a = Math.sin(t * waves * Math.PI * 2 * 0.5 * 2) * Math.min(0.34, L * 0.09) * Math.min(1, t * 5) * Math.min(1, (1 - t) * 3) * side; out.push([x1 + dx * t + nx * a, y1 + dy * t + ny * a]); }
   return out;
 }
-const SKIN = [['#ff4d63', '#ffd0d6', '#b80f2c'], ['#8f4dff', '#e2ceff', '#5a1fc0'], ['#ff8a1e', '#ffe08a', '#b94e00'], ['#1f9bff', '#c5e6ff', '#0a5cb0'], ['#ff5fa8', '#ffd6e8', '#b81f68']];
+// Black snakes with an oil film: every snake has its own pair of colours.
+const OIL = [['#1f8f6a', '#7a3fae'], ['#a0405e', '#c98a3a'], ['#2f6fc4', '#1fa28c'], ['#7d46c9', '#c04a7e'], ['#b8702c', '#3f9c5b']];
 function snake(head, tail, n) {
-  const p = wavy(head, tail), N = p.length - 1, [skin, spot2, dark] = SKIN[n % SKIN.length], L = [], R = [];
-  const width = (t) => (t < 0.08 ? 0.15 : 0.17 * (1 - t) ** 0.55 + 0.022);
-  p.forEach(([x, y], i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(N, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, w = width(i / N), ox = (-(b[1] - a[1]) / l) * w, oy = ((b[0] - a[0]) / l) * w; L.push(`${(x + ox).toFixed(3)} ${(y + oy).toFixed(3)}`); R.unshift(`${(x - ox).toFixed(3)} ${(y - oy).toFixed(3)}`); });
-  const line = p.map((q) => q.map((c) => c.toFixed(3)).join(' ')).join('L'), ang = (Math.atan2(p[0][1] - p[4][1], p[0][0] - p[4][0]) * 180) / Math.PI;
-  const body = `M${L.join('L')}L${R.join('L')}z`;
-  return `<g><path d="${body}" transform="translate(.05 .11)" fill="#06331f" fill-opacity=".35"/><path d="${body}" fill="${skin}" stroke="${dark}" stroke-width=".05" stroke-linejoin="round"/>
-<path d="M${line}" fill="none" stroke="${spot2}" stroke-width=".12" stroke-dasharray=".001 .3" stroke-dashoffset="-.25" stroke-linecap="round"/>
-<g transform="translate(${p[0].join(' ')}) rotate(${ang})"><path d="M.36 0h.16l.09-.06M.52 0l.09.06" stroke="#ff2f4e" stroke-width=".045" fill="none" stroke-linecap="round"/><path d="M-.22-.17C0-.34.42-.24.42 0S0 .34-.22.17z" fill="${skin}" stroke="${dark}" stroke-width=".05"/><circle cx=".08" cy="-.15" r=".095" fill="#fff"/><circle cx=".08" cy=".15" r=".095" fill="#fff"/><circle cx=".115" cy="-.15" r=".052" fill="#15121c"/><circle cx=".115" cy=".15" r=".052" fill="#15121c"/></g></g>`;
+  const p = wavy(head, tail), N = p.length - 1, [c1, c2] = OIL[n % OIL.length], L = [], R = [], S = [];
+  const width = (t) => (t < 0.08 ? 0.12 + t * 0.7 : 0.19 * (1 - t) ** 0.6 + 0.012), nor = [];
+  p.forEach(([x, y], i) => {
+    const a = p[Math.max(0, i - 1)], b = p[Math.min(N, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, w = width(i / N), ox = -(b[1] - a[1]) / l, oy = (b[0] - a[0]) / l, f = (v) => v.toFixed(3);
+    nor.push([ox, oy, w]);
+    L.push(`${f(x + ox * w)} ${f(y + oy * w)}`); R.unshift(`${f(x - ox * w)} ${f(y - oy * w)}`);
+    // scales: two crossing threads, tighter where the body is thin
+    if (i % 2 === 0 && i < N - 5) { const q = p[Math.min(N, i + 3)]; for (const m of [-1, 1]) S.push(`M${f(x + ox * w * m)} ${f(y + oy * w * m)}Q${f((x + q[0]) / 2)} ${f((y + q[1]) / 2)} ${f(q[0] - ox * w * m * 0.96)} ${f(q[1] - oy * w * m * 0.96)}`); }
+  });
+  const shine = nor.map(([ox, oy, w], i) => `${(p[i][0] - ox * w * 0.42 * Math.sign(oy + 0.01 || 1)).toFixed(3)} ${(p[i][1] - Math.abs(oy) * w * 0.42).toFixed(3)}`).slice(3, Math.round(N * 0.8)).join('L');
+  const ang = (Math.atan2(p[0][1] - p[4][1], p[0][0] - p[4][0]) * 180) / Math.PI, body = `M${L.join('L')}L${R.join('L')}z`, [hx, hy] = p[0], [tx, ty] = p[N];
+  return `<g><linearGradient id="o${n}" gradientUnits="userSpaceOnUse" x1="${hx}" y1="${hy}" x2="${tx}" y2="${ty}">${[0, 0.14, 0.3, 0.46, 0.62, 0.8, 1].map((t, i) => `<stop offset="${t}" stop-color="${['#17181c', c1, '#17181c', c2][i % 4]}"/>`).join('')}</linearGradient>
+<path d="${body}" transform="translate(.06 .12)" fill="#1a1c22" fill-opacity=".34"/><path d="${body}" fill="url(#o${n})" stroke="#08080a" stroke-width=".05" stroke-linejoin="round"/>
+<path d="${S.join('')}" fill="none" stroke="#050506" stroke-opacity=".62" stroke-width=".026"/><path d="M${shine}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width=".034" stroke-linecap="round"/>
+<g transform="translate(${hx} ${hy}) rotate(${ang})"><path d="M.36 0h.18l.1-.07M.54 0l.1.07" stroke="#ff2d3f" stroke-width=".032" fill="none" stroke-linecap="round"/><path d="M-.24-.13C-.14-.27.06-.25.2-.15.33-.09.42-.07.42 0S.33.09.2.15C.06.25-.14.27-.24.13z" fill="#121316" stroke="#050506" stroke-width=".04"/><path d="M-.1-.1C0-.15.16-.1.28-.03" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".03" stroke-linecap="round"/>
+<path d="M.02-.17L.17-.115.05-.09zM.02.17L.17.115.05.09z" fill="#ff5a1f"/></g></g>`;
 }
 function ladder(foot, top) {
   const [x1, y1] = mid(foot), [x2, y2] = mid(top), L = Math.hypot(x2 - x1, y2 - y1), a = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI, n = Math.max(3, Math.round(L / 0.42));
-  const d = `M0-.2H${L}M0 .2H${L}${Array.from({ length: n - 1 }, (_, i) => `M${((i + 1) * L) / n}-.2v.4`).join('')}`;
-  return `<g transform="translate(${x1} ${y1}) rotate(${a})" fill="none" stroke-linecap="round"><path d="${d}" transform="translate(.03 .07)" stroke="#06331f" stroke-opacity=".35" stroke-width=".14"/><path d="${d}" stroke="#b45c00" stroke-width=".16"/><path d="${d}" stroke="#ffc531" stroke-width=".095"/></g>`;
+  const rails = `M0-.19H${L}M0 .19H${L}`, d = `${rails}${Array.from({ length: n - 1 }, (_, i) => `M${((i + 1) * L) / n}-.19v.38`).join('')}`;
+  return `<g transform="translate(${x1} ${y1}) rotate(${a})" fill="none" stroke-linecap="round"><path d="${d}" transform="translate(.04 .09)" stroke="#1a1c22" stroke-opacity=".34" stroke-width=".12"/><path d="${d}" stroke="#0b0b0c" stroke-width=".135"/><path d="${d}" stroke="#ff5a1f" stroke-width=".085"/><path d="${rails}" transform="translate(0 -.014)" stroke="#ffd2b8" stroke-width=".022"/></g>`;
 }
 function draw(b) {
-  let o = '<rect width="10" height="10" fill="#fff4d2"/>';
-  for (let n = 1; n <= 100; n++) { const [x, y] = spot(n); o += `${n === 100 ? `<rect x="${x}" y="${y}" width="1" height="1" fill="#ff8a1e"/>` : (x + y) % 2 ? `<rect x="${x}" y="${y}" width="1" height="1" fill="#bfe59b"/>` : ''}<text x="${x + 0.08}" y="${y + 0.27}" font-family="Onest" font-weight="800" font-size=".22" fill="${n === 100 ? '#fff' : '#2f6b45'}">${n}</text>`; }
+  let o = '<linearGradient id="st" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f5f7"/><stop offset=".38" stop-color="#c9cdd5"/><stop offset=".52" stop-color="#eef0f3"/><stop offset="1" stop-color="#b3b8c3"/></linearGradient><rect width="10" height="10" fill="url(#st)"/>';
+  for (let n = 1; n <= 100; n++) { const [x, y] = spot(n); o += `${n === 100 ? `<rect x="${x}" y="${y}" width="1" height="1" fill="#0b0b0c"/>` : (x + y) % 2 ? `<rect x="${x}" y="${y}" width="1" height="1" fill="#2b2f3a" fill-opacity=".15"/>` : ''}<text x="${x + 0.07}" y="${y + 0.25}" font-family="Mono" font-weight="700" font-size=".2" fill="${n === 100 ? '#ff5a1f' : '#3a3f4b'}">${n}</text>`; }
   return o + Object.entries(b.ladders).map(([a, z]) => ladder(+a, +z)).join('') + Object.entries(b.snakes).map(([a, z], i) => snake(+a, +z, i)).join('');
 }
 

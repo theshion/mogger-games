@@ -1,6 +1,6 @@
 # Mogger Games
 
-Uno, Ludo and Snakes & Ladders as a Telegram Mini App. Live tables for everyone, with each player's name and profile picture.
+Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini App and right in the group chat. Live tables for everyone, with each player's name and profile picture.
 
 ![Mogger Games](public/img/home.jpg)
 
@@ -9,10 +9,12 @@ Uno, Ludo and Snakes & Ladders as a Telegram Mini App. Live tables for everyone,
 | Uno | 2 to 8 | Classic, Stack, Chaos, Speed, Team 2v2 |
 | Ludo | 2 to 4 | Classic, Quick, Hunter, Team 2v2 |
 | Snakes & Ladders | 2 to 6 | Classic, Power-ups, Storm, Knockout |
+| Mafia | 5 to 16 | Classic, Simple, Chaos, Speed, Secret |
 
 - Quick match, private tables with a code and an invite link, or games against the computer
 - House rules and seconds a turn, chosen by the host
-- In groups: `/uno`, `/ludo`, `/snakes` post a table that stays up to date, `/top` shows the best players of the group
+- In groups: `/uno`, `/ludo`, `/snakes`, `/mafia` post a table that stays up to date, `/top` shows the best players of the group
+- Coins for finished games and a small store with things to take along to a Mafia table
 - XP, levels, streaks, weekly and all-time ranks, last games
 - Lost connection? Your seat waits, and after two missed turns the computer plays for you until you are back
 - The server rolls the dice and deals the cards, so nobody can cheat from their phone. Games survive a restart
@@ -32,7 +34,7 @@ Then in @BotFather: `/mybots` > your bot > Bot Settings > Configure Mini App > E
 
 ### In a group
 
-`/play` opens a table with a code. People tap Join, send `/join`, or use the code in the app or in any other chat. `/invite` calls the people who played there before. Uno can be played with card stickers right in the chat, in the app, or both at the same table. Ludo and Snakes & Ladders open in the app. If several bots are in the group, pick commands from the `/` list or make this bot an admin, otherwise Telegram may not pass a bare `/play` on to it.
+`/play` opens a table with a code. People tap Join, send `/join`, or use the code in the app or in any other chat. `/invite` calls the people who played there before. Uno can be played with card stickers right in the chat, in the app, or both at the same table. Mafia can be played in the group too: roles and night moves come in private, the talking and the vote happen in the group, so everybody has to start the bot once first. Ludo and Snakes & Ladders open in the app. If several bots are in the group, pick commands from the `/` list or make this bot an admin, otherwise Telegram may not pass a bare `/play` on to it.
 
 | Command | What it does |
 | --- | --- |
@@ -43,6 +45,10 @@ Then in @BotFather: `/mybots` > your bot > Bot Settings > Configure Mini App > E
 
 Already have a web server on ports 80 and 443? Put `LOCAL_PORT=8080` and `DOMAIN=your.domain` in `.env` before the setup. Then only the app starts, on `127.0.0.1:8080`, and your web server has to pass your domain, WebSockets included, to it.
 
+### Selling coins for Telegram Stars
+
+Off unless you turn it on. Send `/id` to your bot, then add `OWNER_ID=your id` and `STARS=on` to `.env` and run `./games.sh restart`. The owner can give a payment back with `/refund`.
+
 ## Work on it
 
 Needs Node 22.13 or newer. There is no build step.
@@ -52,6 +58,6 @@ npm install && DEV=1 npm start   # http://localhost:8080/?guest=Ana  (another na
 npm test
 ```
 
-`server/games/` holds the rules, one file a game. `server/rooms.js` runs the tables, `server/telegram.js` is the bot, `server/chat.js` is Uno in the group chat, `public/` is the app. The pictures are drawn by the pages in `tools/art/`. `DEV=1` lets anyone in without Telegram: never use it on a server.
+`server/games/` holds the rules, one file a game. `server/rooms.js` runs the tables, `server/telegram.js` is the bot, `server/chat.js` is Uno in the group chat, `server/town.js` is Mafia there, `server/store.js` is the store, `public/` is the app. The pictures are drawn by the files in `tools/art/`. `DEV=1` lets anyone in without Telegram: never use it on a server.
 
-Fonts: Onest, Unbounded, Bowlby One, Lilita One and Chango, all under the SIL Open Font License. Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.
+Fonts: Onest, Syne, Anybody, Gasoek One, Pirata One, Big Shoulders and Space Mono, all under the SIL Open Font License. Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.

@@ -5,11 +5,11 @@ import { CARDS, COLORS, COLOR_NAMES } from './cards.js';
 const face = (v) => (v === 's' ? icon('skip') : v === 'r' ? icon('rev') : v === 'd' ? '+2' : v === 'f' ? '+4' : v === 'w' ? 'W' : v);
 export function card(id, attrs = {}) {
   const { c, v } = CARDS[id], name = `${c === 'w' ? '' : COLOR_NAMES[c]} ${{ s: 'skip', r: 'reverse', d: 'draw two', w: 'Wild', f: 'Wild draw four' }[v] || v}`.trim();
-  return h(attrs.onclick ? 'button' : 'div', { ...attrs, cls: `card c-${c} ${attrs.cls || ''}`, 'aria-label': name, 'data-id': id }, h('u', null, face(v)), h('div.in', null, face(v)), h('u', null, face(v)));
+  return h(attrs.onclick ? 'button' : 'div', { ...attrs, cls: `card c-${c} ${attrs.cls || ''}`, 'aria-label': name, 'data-id': id }, h('u', null, face(v)), h('div.in', { cls: 'dfw'.includes(v) ? 'w2' : '' }, face(v)));
 }
-const back = () => h('div.card.back', null, h('div.in', null, 'M'));
+const back = () => h('div.card.back', null, h('div.in', null, icon('star')));
 const tilt = (id) => ((id * 37) % 23) - 11;
-const NS = '<g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M50 5A45 45 0 0195 50"/><path d="M50 95A45 45 0 015 50"/><path d="M89 43l6 8 6-8" transform="translate(0 1)"/><path d="M-1 57l6-8 6 8" transform="translate(0 -1)"/></g>';
+const NS = '<g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="square"><path d="M50 5A45 45 0 0195 50"/><path d="M50 95A45 45 0 015 50"/><path d="M89 43l6 8 6-8" transform="translate(0 1)"/><path d="M-1 57l6-8 6 8" transform="translate(0 -1)"/></g>';
 const HC = { r: 'var(--r)', y: 'var(--y)', g: 'var(--g)', b: 'var(--b)' };
 
 export function mount(ctx) {
@@ -88,7 +88,7 @@ export function mount(ctx) {
     if (v.phase !== 'play' || !ctx.free()) return;
     if (!v.g.can.includes(id) && !jump) { if (v.g.turn === v.you) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); sfx('bad'); buzz('error'); } return; }
     const m = { a: 'play', c: id }, c = CARDS[id];
-    if (c.c === 'w') return sheet([h('h2', null, 'Pick a colour'), h('div.hues', null, COLORS.map((k) => h('button', { style: { background: HC[k], color: k === 'y' ? '#17120a' : '#fff' }, onclick: () => { closeSheet(); ctx.act({ ...m, k }); } }, COLOR_NAMES[k])))]);
+    if (c.c === 'w') return sheet([h('h2', null, 'Pick a colour'), h('div.hues', null, COLORS.map((k) => h('button', { cls: `c-${k}`, onclick: () => { closeSheet(); ctx.act({ ...m, k }); } }, COLOR_NAMES[k])))]);
     if (v.g.opts.seven && c.v === '7' && v.g.hand.length > 1) {
       const list = others(v).filter((s) => !v.g.out.includes(s)), go = (to) => { closeSheet(); ctx.act({ ...m, to }); };
       if (list.length === 1) return go(list[0]);

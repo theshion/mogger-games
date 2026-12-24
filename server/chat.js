@@ -28,7 +28,7 @@ export const inChat = (room) => cardTable(room) || town.isTown(room);
 // pack is there (or if it cannot be made) the cards are shown as a list with their names.
 let pack = null, building = false;
 const tried = new Set();
-const setName = () => `mogger_cards1_by_${me.username}`;
+const setName = () => `mogger_cards2_by_${me.username}`;
 const sticker = (f) => ({ sticker: `attach://s${FILES.indexOf(f)}`, format: 'static', emoji_list: ['\u{1F0CF}'] });
 const file = (f) => ({ field: `s${FILES.indexOf(f)}`, path: path.join(ROOT, 'server', 'stickers', `${f}.webp`) });
 const findSet = () => patient('getStickerSet', { name: setName() }).catch((e) => { if (e.code === 400) return null; throw e; });

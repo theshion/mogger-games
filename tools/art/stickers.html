@@ -1,12 +1,12 @@
 <!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/css/app.css">
 <style>html,body{background:none!important}#s{position:relative;width:342px;height:512px;--w:341px;display:grid;place-items:center}
-#s .card{box-shadow:none}#s.dim .card{filter:saturate(.55) brightness(.42)}
-#s .tool{--c1:#3a2748;--c2:#120a1a}#s .tool .in{width:62%;top:40%;background:linear-gradient(135deg,var(--a1),var(--a2));text-shadow:none}
-#s .tool .in svg{width:54%;height:54%;stroke-width:2.6}#s .tool b{position:absolute;left:0;right:0;bottom:13%;text-align:center;font:400 62px/1 Bowlby}</style>
+#s .card{box-shadow:inset 0 0 0 7px #ffffff59}#s.dim .card{filter:saturate(.7) brightness(.4)}
+#s .tool{color:#fff;background:url(/img/grain.webp) 0 0/300px,radial-gradient(60% 42% at 50% 42%,var(--a1),var(--a2) 48%,#0c0330)}#s .tool .in{inset:0 0 22%}
+#s .tool .in svg{width:40%;stroke-width:2.6}#s .tool b{position:absolute;left:0;right:0;bottom:12%;text-align:center;font:900 60px/1 Anybody;font-stretch:112%}</style>
 <div id="s"></div>
 <script type="module">
 import { card } from '/js/uno.js'; import { CARDS } from '/js/cards.js'; import { h, icon } from '/js/ui.js';
-const tools = { draw: ['Draw', 'plus', '#ff4f8b', '#ffb700'], pass: ['Keep', 'check', '#13b26b', '#0c7d8f'], info: ['Table', 'rules', '#4d7dff', '#8b4dff'] };
+const tools = { draw: ['Draw', 'plus', '#ff8a1f', '#b3127f'], pass: ['Keep', 'check', '#19cf84', '#0a5a70'], info: ['Table', 'rules', '#4a86ff', '#3a0a8c'] };
 const seen = new Set(), faces = CARDS.map((c, id) => [c.c + c.v, id]).filter(([k]) => !seen.has(k) && seen.add(k));
 window.list = [...faces.map(([k]) => k), ...faces.map(([k]) => `${k}-dim`), ...Object.keys(tools)];
 window.show = async (name) => {

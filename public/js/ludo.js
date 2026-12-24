@@ -2,7 +2,8 @@
 import { h, fill, ava, svg, sfx, buzz, wait, timer } from './ui.js';
 import { dice, mini } from './dice.js';
 
-const HUE = ['#ff3b55', '#14b76c', '#ffb700', '#2480ff'], DEEP = ['#d3142f', '#07894a', '#ef8f00', '#0c55cf'];
+// Riso inks on paper: red, green, yellow, blue, and one dark for the lines.
+const HUE = ['#ff3d2e', '#00a77f', '#ffb400', '#2447e8'], DEEP = ['#c21a12', '#006b55', '#dd8300', '#1428a8'], INK = '#14122a', PAPER = '#f1e9d6';
 export const NAMES = ['Red', 'Green', 'Yellow', 'Blue'];
 // The 52 squares from red's start, clockwise.
 const TRACK = [[1, 6], [2, 6], [3, 6], [4, 6], [5, 6], [6, 5], [6, 4], [6, 3], [6, 2], [6, 1], [6, 0], [7, 0], [8, 0]];
@@ -20,27 +21,29 @@ function place(c, p, i) {
 }
 
 function draw(k) { // k = quarter turns
-  const at = (p) => turn(p, k), box = ([x, y], w, hh, s, r = 0.2) => `<rect x="${x + 0.035}" y="${y + 0.035}" width="${w - 0.07}" height="${hh - 0.07}" rx="${r}" ${s}/>`;
-  const cell = ([x, y], fill, low) => box([x, y], 1, 1, `fill="${low}"`) + `<rect x="${x + 0.035}" y="${y + 0.035}" width=".93" height=".85" rx=".19" fill="${fill}"/>`;
-  let o = '<rect width="15" height="15" fill="#e3eef5"/>';
+  const at = (p) => turn(p, k), line = `stroke="${INK}" stroke-width=".045"`;
+  const cell = ([x, y], fill) => `<rect x="${x}" y="${y}" width="1" height="1" fill="${fill}" ${line}/>`;
+  // The dots get bigger towards one corner, like a print seen up close.
+  const dots = (X, Y, c) => { let d = ''; for (let i = 0; i < 20; i++) for (let j = 0; j < 20; j++) { const r = 0.205 * ((i + j) / 38) ** 1.3; if (r > 0.035) d += `<circle cx="${(X + 0.15 + i * 0.3).toFixed(2)}" cy="${(Y + 0.15 + j * 0.3).toFixed(2)}" r="${r.toFixed(3)}"/>`; } return `<g fill="${DEEP[c]}">${d}</g>`; };
+  let o = `<rect width="15" height="15" fill="${PAPER}"/>`;
   for (let c = 0; c < 4; c++) {
     const [x, y] = turn([2.5, 2.5], (c + k) % 4), X = x - 2.5, Y = y - 2.5;
-    o += box([X, Y], 6, 6, `fill="${DEEP[c]}"`, 0.7) + `<rect x="${X + 0.035}" y="${Y + 0.035}" width="5.93" height="5.78" rx=".7" fill="${HUE[c]}"/><rect x="${X + 0.85}" y="${Y + 0.85}" width="4.3" height="4.3" rx=".9" fill="${DEEP[c]}"/><rect x="${X + 0.85}" y="${Y + 0.97}" width="4.3" height="4.18" rx=".9" fill="#fff"/>`;
-    for (const yard of YARD) { const [a, b] = turn(yard, (c + k) % 4); o += `<circle cx="${a + 0.5}" cy="${b + 0.5}" r=".62" fill="${HUE[c]}" fill-opacity=".28"/><circle cx="${a + 0.5}" cy="${b + 0.55}" r=".48" fill="${HUE[c]}" fill-opacity=".35"/>`; }
+    o += `<rect x="${X}" y="${Y}" width="6" height="6" fill="${HUE[c]}"/>${dots(X, Y, c)}<rect x="${X}" y="${Y}" width="6" height="6" fill="none" ${line}/><circle cx="${X + 3.13}" cy="${Y + 3.13}" r="2.32" fill="${INK}"/><circle cx="${X + 3}" cy="${Y + 3}" r="2.32" fill="${PAPER}" ${line}/>`;
+    for (const yard of YARD) { const [a, b] = turn(yard, (c + k) % 4); o += `<circle cx="${a + 0.5}" cy="${b + 0.56}" r=".52" fill="${HUE[c]}" fill-opacity=".22" stroke="${HUE[c]}" stroke-width=".07"/>`; }
   }
   TRACK.forEach((p, i) => {
     const [x, y] = at(p), start = i % 13 === 0;
-    o += start ? cell([x, y], HUE[i / 13], DEEP[i / 13]) : cell([x, y], '#fff', '#c5d6e2');
-    if (SAFE.includes(i)) o += star(x + 0.5, y + 0.47, 0.34, start ? '#fff' : '#9db4c4');
+    o += cell([x, y], start ? HUE[i / 13] : PAPER);
+    if (SAFE.includes(i)) o += star(x + 0.5, y + 0.5, 0.4, start ? PAPER : INK);
   });
   for (let c = 0; c < 4; c++) {
-    for (let p = 52; p < 57; p++) o += cell(turn([p - 51, 7], (c + k) % 4), HUE[c], DEEP[c]);
-    const [a, b, d] = [[-1.44, -1.3], [-1.44, 1.3], [-0.14, 0]].map(([x, y]) => { const [u, v] = turn([7 + x, 7 + y], (c + k) % 4); return `${u + 0.5} ${v + 0.5}`; });
-    o += `<path d="M${a}L${b}L${d}z" fill="${HUE[c]}" stroke="${HUE[c]}" stroke-width=".12" stroke-linejoin="round"/>`;
+    for (let p = 52; p < 57; p++) o += cell(turn([p - 51, 7], (c + k) % 4), HUE[c]);
+    const [a, b, d] = [[-1.5, -1.5], [-1.5, 1.5], [0, 0]].map(([x, y]) => { const [u, v] = turn([7 + x, 7 + y], (c + k) % 4); return `${u + 0.5} ${v + 0.5}`; });
+    o += `<path d="M${a}L${b}L${d}z" fill="${HUE[c]}" ${line} stroke-linejoin="round"/>`;
   }
   return o;
 }
-const star = (x, y, r, fill) => `<path fill="${fill}" stroke="${fill}" stroke-width=".07" stroke-linejoin="round" d="${Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? r * 0.5 : r; return `${i ? 'L' : 'M'}${(x + Math.cos(a) * q).toFixed(3)} ${(y + Math.sin(a) * q).toFixed(3)}`; }).join('')}z"/>`;
+const star = (x, y, r, fill) => `<path fill="${fill}" d="${Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4 - Math.PI / 2, q = i % 2 ? r * 0.3 : r; return `${i ? 'L' : 'M'}${(x + Math.cos(a) * q).toFixed(3)} ${(y + Math.sin(a) * q).toFixed(3)}`; }).join('')}z"/>`;
 const pawn = (c) => h('img', { src: `/img/pawn${c}.webp`, alt: '', draggable: 'false' });
 
 export function mount(ctx, first) {
@@ -78,9 +81,9 @@ export function mount(ctx, first) {
   function panel(x, s, right) {
     if (s == null) return h('div.pl');
     const p = x.seats[s], g = x.g, c = colorOf(g, s), on = x.phase === 'play' && g.turn === s, a = ava(p, 42, 'ring'), home = g.pos[s].filter((q) => q === 57).length;
-    a.style.setProperty('--ring', '#fff'); a.dataset.seat = s;
+    a.style.setProperty('--ring', PAPER); a.dataset.seat = s;
     if (on && x.total) timer(a, x.ends - (performance.now() - x.at), x.total);
-    return h('div.pl', { cls: `${right ? 'r' : ''} ${on ? 'on' : ''}`, style: { '--pc': HUE[c] } }, a, h('div.in2', null, h('div.nm.cut', null, p.name), h('div.sub', null, `${g.opts.team ? `${s % 2 ? 'B' : 'A'} · ` : ''}${home}/${g.pos[s].length}${g.opts.team ? '' : ' in'}`)), mini(last[s]));
+    return h('div.pl', { cls: `${right ? 'r' : ''} ${on ? 'on' : ''}`, style: { '--pc': HUE[c], '--pt': c === 2 ? INK : '#fff' } }, a, h('div.in2', null, h('div.nm.cut', null, p.name), h('div.sub', null, `${g.opts.team ? `${s % 2 ? 'B' : 'A'} · ` : ''}${home}/${g.pos[s].length}${g.opts.team ? '' : ' in'}`)), mini(last[s]));
   }
   function render(x) {
     v = x; const g = x.g, by = {};
