@@ -16,11 +16,11 @@ def heads():
        ('h4-f','#1f3bd1','#0d1a78','dash'),('h5-t','#5a0f7c','#0a0230','pixel'),('h4-k','#ff5a36','#ee4020','sparky'),('h3-f','#101114','#030304','cosmo'),('h2-o','#e7e3d9','#b5b0a4','gizmo')]
     for a in L: comp(*a)
 def tokens():
-    c,a=load('tk');L=blur(lum(c),1.5);h,w=a.shape
+    c,a=load('tk');c=np.pad(c,((30,30),(30,30),(0,0)));a=np.pad(a,30);L=blur(lum(c),1.5);h,w=a.shape
     for i,(d,m,l) in enumerate([('#a3130f','#ff3d2e','#ff8a72'),('#00594a','#00a77f','#6fdcb8'),('#c77700','#ffb400','#ffe08a'),('#0f1f8f','#2447e8','#7d98ff')]):
         q=np.where(L[...,None]<.3,hexc(d),np.where(L[...,None]<.86,hexc(m),hexc(l)));k=dots(np.clip((L-.05)/.5,0,1),16,.6)[...,None]*(L[...,None]<.42);q=q*(1-k*.75)+hexc(d)*k*.75
         A=Image.fromarray((a*255).astype('uint8')).filter(ImageFilter.MaxFilter(17)).filter(ImageFilter.GaussianBlur(1));o=np.asarray(A).astype(float)/255;ink=hexc('#14122a');r=q*a[...,None]+ink*(1-a[...,None])
-        im=Image.fromarray((np.dstack([np.clip(r,0,1),o])*255).astype('uint8'),'RGBA');im=im.crop(im.getbbox());im.thumbnail((200,200),Image.LANCZOS);im.save(f'img/pawn{i}.webp',quality=90)
+        P=np.asarray(A.filter(ImageFilter.MaxFilter(21)).filter(ImageFilter.GaussianBlur(1))).astype(float)/255;r=r*o[...,None]+hexc('#f7f1e2')*(1-o[...,None]);im=Image.fromarray((np.dstack([np.clip(r,0,1),P])*255).astype('uint8'),'RGBA');im=im.crop(im.getbbox());im.thumbnail((200,200),Image.LANCZOS);im.save(f'img/pawn{i}.webp',quality=90)
 def cut(n,out,size,**k):
     im=Image.open(f'out/{n}.png').convert('RGBA');im=im.crop(im.getbbox());im.thumbnail(size,Image.LANCZOS);im.save(f'img/{out}.webp',quality=86,method=6)
 def items():

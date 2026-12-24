@@ -143,7 +143,7 @@ h2.sec{font-size:calc(18px*var(--fs));margin:22px 0 10px}
 .md{width:28px;height:28px;background:#f3ecda;flex:none;padding:4px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr)}.md s{border-radius:50%;background:#14122a;margin:1px}.md.no{background:#f3ecda40}
 .side{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 14px;min-height:62px}
 .tok{position:absolute;left:0;top:0;width:var(--u);height:var(--u);pointer-events:none;will-change:transform;z-index:3}
-.tok img{position:absolute;left:10%;bottom:12%;width:80%}.tok.can{pointer-events:auto;cursor:pointer;z-index:9}.tok.can:before{content:"";position:absolute;inset:-22%;border-radius:50%}
+.tok img{position:absolute;left:6%;bottom:8%;width:88%}.tok.can{pointer-events:auto;cursor:pointer;z-index:9}.tok.can:before{content:"";position:absolute;inset:-22%;border-radius:50%}
 .tok.can:after{content:"";position:absolute;left:0;top:18%;width:100%;height:100%;border-radius:50%;box-shadow:0 0 0 2.5px #14122a,0 0 0 5px #fff;animation:puls .8s infinite alternate;z-index:-1}@keyframes puls{to{transform:scale(1.22);opacity:.5}}
 .tok.can img{animation:hop .5s infinite alternate ease-out}@keyframes hop{to{transform:translateY(-12%)}}
 .yd{position:absolute;left:0;top:0;width:calc(var(--u)*1.12);height:calc(var(--u)*1.12);z-index:1}.yd .ava{--s:100%;font-size:calc(var(--u)*.55);box-shadow:0 0 0 2px #14122a}
