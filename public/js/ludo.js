@@ -2,15 +2,51 @@
 import { h, fill, ava, svg, sfx, buzz, wait, timer } from './ui.js';
 import { dice, mini } from './dice.js';
 
-// Riso inks on paper: red, green, yellow, blue, and one dark for the lines.
-const HUE = ['#ff3d2e', '#00a77f', '#ffb400', '#2447e8'], DEEP = ['#c21a12', '#006b55', '#dd8300', '#1428a8'], INK = '#14122a', PAPER = '#f1e9d6';
-export const NAMES = ['Red', 'Green', 'Yellow', 'Blue'];
+// Riso inks on paper, one for each player, and one dark for the lines.
+const HUE = ['#ff3d2e', '#00a77f', '#ffb400', '#2447e8', '#8f45d6', '#ff86b8', '#35b9e6', '#8a5a34'], DEEP = ['#c21a12', '#006b55', '#dd8300', '#1428a8', '#61219f', '#e04f8c', '#0f86b3', '#5c3617'], INK = '#14122a', PAPER = '#f1e9d6';
+export const NAMES = ['Red', 'Green', 'Yellow', 'Blue', 'Violet', 'Pink', 'Sky blue', 'Brown'];
 // The 52 squares from red's start, clockwise.
 const TRACK = [[1, 6], [2, 6], [3, 6], [4, 6], [5, 6], [6, 5], [6, 4], [6, 3], [6, 2], [6, 1], [6, 0], [7, 0], [8, 0]];
 for (let q = 1; q < 4; q++) for (let i = 0; i < 13; i++) { const [x, y] = TRACK[(q - 1) * 13 + i]; TRACK.push([14 - y, x]); }
 const turn = ([x, y], k) => { for (let i = 0; i < k; i++) [x, y] = [14 - y, x]; return [x, y]; };
 const SAFE = [0, 8, 13, 21, 26, 34, 39, 47], YARD = [[1.6, 1.6], [3.4, 1.6], [1.6, 3.4], [3.4, 3.4]];
 const colorOf = (g, s) => (g.n === 2 ? s * 2 : s);
+
+// The square board, turned by k quarters: how wide it is, where a token stands and where its yard is.
+const square = (k) => ({ size: 15, svg: draw(k), at: (c, p, i) => turn(place(c, p, i), k), yard: (c) => turn([2.5, 2.5], (c + k) % 4) });
+
+// Five to eight players: a round board with an arm for each of them, their own yard at the bottom.
+function round(arms, me) {
+  const rows = [5, 4, 3, 3][arms - 5], side = 2 * rows + 1, track = arms * side, step = (2 * Math.PI) / arms, half = step / 2, safe = Math.max(3, 2 * rows - 4);
+  const flat = 1.5 / Math.tan(half), tip = 1.5 / Math.sin(half), R = [7.9, 7.7, 7.7, 8.4][arms - 5], r = (R - 0.22 - tip) / (1 + 1 / Math.sin(half)), D = tip + r / Math.sin(half), W = 2 * R + 0.2, C = W / 2;
+  const dir = (c) => Math.PI / 2 - half + (c - me) * step, to = (a, d, t = 0) => [C + Math.cos(a) * d - Math.sin(a) * t, C + Math.sin(a) * d + Math.cos(a) * t];
+  const out = (j) => flat + rows - 0.5 - j; // the middle of row j, 0 is the outer end of an arm
+  const spot = (n) => { const c = Math.floor(n / side), i = n % side; return i < rows - 1 ? [c, 1, i + 1] : i < 2 * rows - 1 ? [c + 1, -1, 2 * rows - 2 - i] : [c + 1, i === 2 * rows - 1 ? 0 : 1, 0]; };
+  const yard = (c) => to(dir(c) + half, D), f = (n) => n.toFixed(3), pt = (q) => q.map(f).join(' ');
+  const at = (c, p, i) => {
+    let q;
+    if (p < 0) { const [x, y] = yard(c); q = [x, y + r * 0.42]; }
+    else if (p < track) { const [b, t, j] = spot((p + side * c) % track); q = to(dir(b), out(j), t); }
+    else q = p < track + rows - 1 ? to(dir(c), out(p - track + 1)) : to(dir(c), flat * 0.66);
+    return [q[0] - 0.5, q[1] - 0.5];
+  };
+  const line = `stroke="${INK}" stroke-width=".05"`;
+  const cell = (b, t, j, fill) => { const [x, y] = to(dir(b), out(j), t); return `<rect x="${f(x - 0.5)}" y="${f(y - 0.5)}" width="1" height="1" fill="${fill}" ${line} transform="rotate(${f((dir(b) * 180) / Math.PI)} ${pt([x, y])})"/>`; };
+  let o = `<circle cx="${C}" cy="${C}" r="${R}" fill="${PAPER}"/>`;
+  for (let c = 0; c < arms; c++) {
+    const a = dir(c), b = a + step, m = a + half, [x, y] = yard(c), edge = (g) => pt(to(g, R));
+    o += `<path d="M${pt([C, C])}L${edge(a)}A${R} ${R} 0 0 1 ${edge(b)}z" fill="${HUE[c]}"/><g fill="${DEEP[c]}">`;
+    for (let d = tip + 0.5; d < R - 0.1; d += 0.3) for (let q = -1; q <= 1; q += 0.3 / (d * half)) { const s = 0.17 * ((d - tip) / (R - tip)) ** 1.6; if (s > 0.035) o += `<circle cx="${f(to(m + q * half, d)[0])}" cy="${f(to(m + q * half, d)[1])}" r="${f(s)}"/>`; }
+    o += `</g><circle cx="${f(x + 0.12)}" cy="${f(y + 0.12)}" r="${f(r)}" fill="${INK}"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${PAPER}" ${line}/>`;
+    { const [u, v] = at(c, -1); o += `<circle cx="${f(u + 0.5)}" cy="${f(v + 0.56)}" r=".5" fill="${HUE[c]}" fill-opacity=".22" stroke="${HUE[c]}" stroke-width=".07"/>`; }
+  }
+  for (let n = 0; n < track; n++) { const [b, t, j] = spot(n), s = n % side, [x, y] = to(dir(b), out(j), t); o += cell(b, t, j, s ? PAPER : HUE[Math.floor(n / side)]); if (s === 0 || s === safe) o += star(x, y, 0.4, s ? INK : PAPER); }
+  for (let c = 0; c < arms; c++) {
+    for (let j = 1; j < rows; j++) o += cell(c, 0, j, HUE[c]);
+    o += `<path d="M${pt([C, C])}L${pt(to(dir(c), flat, -1.5))}L${pt(to(dir(c), flat, 1.5))}z" fill="${HUE[c]}" ${line} stroke-linejoin="round"/>`;
+  }
+  return { size: W, round: true, svg: `${o}<circle cx="${C}" cy="${C}" r="${R}" fill="none" stroke="${INK}" stroke-width=".16"/>`, at, yard: (c) => { const [x, y] = yard(c); return [x - 0.5, y - 0.5 - r * 0.42]; } };
+}
 
 // Where a token of colour c stands, before the board is turned towards the viewer.
 function place(c, p, i) {
@@ -47,8 +83,9 @@ const star = (x, y, r, fill) => `<path fill="${fill}" d="${Array.from({ length: 
 const pawn = (c) => h('img', { src: `/img/pawn${c}.webp`, alt: '', draggable: 'false' });
 
 export function mount(ctx, first) {
-  const me = Math.max(0, first.you), k = (3 - colorOf(first.g, me) + 4) % 4; // your yard is bottom left
-  const board = h('div.board', null, svg(draw(k), '0 0 15 15')), up = h('div.side'), low = h('div.side'), stage = h('div.stage', null, board), info = h('div.grow', { role: 'status' }), info2 = h('div.grow.dim.small');
+  const me = Math.max(0, first.you), n = first.g.n, k = (3 - colorOf(first.g, me) + 4) % 4; // your yard is bottom left
+  const map = n > 4 ? round(n, me) : square(k), END = first.g.home ?? 57;
+  const board = h('div.board', { cls: n > 4 ? 'round' : '' }, svg(map.svg, `0 0 ${map.size} ${map.size}`)), up = h('div.side', { cls: n > 4 ? 'many' : '' }), low = h('div.side', { cls: n > 4 ? 'many' : '' }), stage = h('div.stage', null, board), info = h('div.grow', { role: 'status' }), info2 = h('div.grow.dim.small');
   board.firstChild.setAttribute('class', 'bd');
   const die = dice(() => { if (v.g.turn === v.you && v.g.phase === 'roll' && ctx.free()) { buzz('medium'); ctx.act({ a: 'roll' }); } });
   ctx.root.append(up, stage, low, h('div.dock', null, info, die.el, info2));
@@ -56,13 +93,13 @@ export function mount(ctx, first) {
   const last = []; // what everybody rolled last
   const toks = first.g.pos.map((row, s) => row.map((_, i) => { const el = h('div.tok', { 'data-t': `${s}.${i}`, onclick: () => tap(s, i) }, pawn(colorOf(first.g, s))); board.append(el); return el; }));
   const faces = first.seats.map((p, s) => { const el = h('div.yd', { style: { '--pc': HUE[colorOf(first.g, s)] } }, ava(p)); board.append(el); return el; });
-  const xy = (s, p, i) => turn(place(colorOf(v.g, s), p, i), k);
+  const xy = (s, p, i) => map.at(colorOf(v.g, s), p, i);
 
   new ResizeObserver(() => {
-    const n = Math.floor(Math.min(stage.clientWidth - 18, stage.clientHeight - 22) / 15) * 15;
+    const most = Math.min(stage.clientWidth - (map.round ? 6 : 18), stage.clientHeight - (map.round ? 10 : 22)), n = map.round ? most : Math.floor(most / 15) * 15;
     if (n <= 0) return;
-    U = n / 15; board.style.width = board.style.height = `${n}px`; board.style.setProperty('--u', `${U}px`);
-    faces.forEach((el, s) => { const [x, y] = turn([2.5, 2.5], (colorOf(v.g, s) + k) % 4); el.style.transform = `translate(${(x - 0.06) * U}px,${(y - 0.06) * U}px)`; });
+    U = n / map.size; board.style.width = board.style.height = `${n}px`; board.style.setProperty('--u', `${U}px`);
+    faces.forEach((el, s) => { const [x, y] = map.yard(colorOf(v.g, s)); el.style.transform = `translate(${(x - 0.06) * U}px,${(y - 0.06) * U}px)`; });
     lay(v.g);
   }).observe(stage);
 
@@ -78,17 +115,20 @@ export function mount(ctx, first) {
   }
   function tap(s, i) { if (v.g.turn === v.you && v.g.phase === 'move' && s === v.g.hand && v.g.can.includes(i) && ctx.free()) { buzz(); ctx.act({ a: 'move', i }); } }
 
+  // Many players: small panels, in the order of the yards around the board.
+  const seats = first.g.pos.map((_, s) => [s, map.yard(colorOf(first.g, s))]).sort((a, b) => a[1][1] - b[1][1] || a[1][0] - b[1][0]), cutAt = Math.floor(n / 2);
+  const rows = [seats.slice(0, cutAt), seats.slice(cutAt)].map((l) => l.sort((a, b) => a[1][0] - b[1][0]).map((q) => q[0]));
   function panel(x, s, right) {
     if (s == null) return h('div.pl');
-    const p = x.seats[s], g = x.g, c = colorOf(g, s), on = x.phase === 'play' && g.turn === s, a = ava(p, 42, 'ring'), home = g.pos[s].filter((q) => q === 57).length;
+    const p = x.seats[s], g = x.g, c = colorOf(g, s), on = x.phase === 'play' && g.turn === s, a = ava(p, n > 6 ? 24 : n > 4 ? 30 : 42, 'ring'), home = g.pos[s].filter((q) => q === END).length;
     a.style.setProperty('--ring', PAPER); a.dataset.seat = s;
     if (on && x.total) timer(a, x.ends - (performance.now() - x.at), x.total);
-    return h('div.pl', { cls: `${right ? 'r' : ''} ${on ? 'on' : ''}`, style: { '--pc': HUE[c], '--pt': c === 2 ? INK : '#fff' } }, a, h('div.in2', null, h('div.nm.cut', null, p.name), h('div.sub', null, `${g.opts.team ? `${s % 2 ? 'B' : 'A'} · ` : ''}${home}/${g.pos[s].length}${g.opts.team ? '' : ' in'}`)), mini(last[s]));
+    return h('div.pl', { cls: `${right ? 'r' : ''} ${on ? 'on' : ''}`, style: { '--pc': HUE[c], '--pt': c === 2 || c === 5 || c === 6 ? INK : '#fff' } }, a, h('div.in2', null, h('div.nm.cut', null, s === x.you && n > 4 ? 'You' : p.name), h('div.sub', null, n > 4 ? way(g, s) : `${g.opts.team ? `${s % 2 ? 'B' : 'A'} · ` : ''}${home}/${g.pos[s].length}${g.opts.team ? '' : ' in'}`)), mini(last[s]));
   }
   function render(x) {
     v = x; const g = x.g, by = {};
     g.pos.forEach((_, s) => { by[(colorOf(g, s) + k) % 4] = s; }); // 0 top left, 1 top right, 2 bottom right, 3 bottom left
-    fill(up, panel(x, by[0]), panel(x, by[1], true)); fill(low, panel(x, by[3]), panel(x, by[2], true));
+    if (n > 4) [up, low].forEach((el, i) => fill(el, rows[i].map((s) => panel(x, s)))); else { fill(up, panel(x, by[0]), panel(x, by[1], true)); fill(low, panel(x, by[3]), panel(x, by[2], true)); }
     const live = x.phase === 'play', mine = live && g.turn === x.you, move = mine && g.phase === 'move';
     toks.forEach((row, s) => row.forEach((el, i) => el.classList.toggle('can', move && s === g.hand && g.can.includes(i) && !(g.can.length > 1 && new Set(g.can.map((j) => g.pos[s][j])).size === 1))));
     die.set(mine && g.phase === 'roll', HUE[colorOf(g, g.turn)]); die.face(g.die);
@@ -126,4 +166,6 @@ export function mount(ctx, first) {
   }
   return { render, play };
 }
-export const score = (g, s) => `${g.pos[s].filter((p) => p === 57).length} of ${g.pos[s].length} home`;
+// One token each: how far it has come.
+const way = (g, s) => (g.pos[s][0] === g.home ? 'Home' : `${Math.floor((Math.max(0, g.pos[s][0]) / g.home) * 100)}%`);
+export const score = (g, s) => (g.n > 4 ? (g.pos[s][0] === g.home ? 'Home' : `${way(g, s)} of the way`) : `${g.pos[s].filter((p) => p === (g.home ?? 57)).length} of ${g.pos[s].length} home`);

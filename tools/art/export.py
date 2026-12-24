@@ -17,7 +17,7 @@ def heads():
     for a in L: comp(*a)
 def tokens():
     c,a=load('tk');c=np.pad(c,((30,30),(30,30),(0,0)));a=np.pad(a,30);L=blur(lum(c),1.5);h,w=a.shape
-    for i,(d,m,l) in enumerate([('#a3130f','#ff3d2e','#ff8a72'),('#00594a','#00a77f','#6fdcb8'),('#c77700','#ffb400','#ffe08a'),('#0f1f8f','#2447e8','#7d98ff')]):
+    for i,(d,m,l) in enumerate([('#a3130f','#ff3d2e','#ff8a72'),('#00594a','#00a77f','#6fdcb8'),('#c77700','#ffb400','#ffe08a'),('#0f1f8f','#2447e8','#7d98ff'),('#4c1686','#8f45d6','#c79bf2'),('#c23a76','#ff86b8','#ffc4dc'),('#0b6d93','#35b9e6','#a4e2f7'),('#4a2a10','#8a5a34','#c39a74')]):
         q=np.where(L[...,None]<.3,hexc(d),np.where(L[...,None]<.86,hexc(m),hexc(l)));k=dots(np.clip((L-.05)/.5,0,1),16,.6)[...,None]*(L[...,None]<.42);q=q*(1-k*.75)+hexc(d)*k*.75
         A=Image.fromarray((a*255).astype('uint8')).filter(ImageFilter.MaxFilter(17)).filter(ImageFilter.GaussianBlur(1));o=np.asarray(A).astype(float)/255;ink=hexc('#14122a');r=q*a[...,None]+ink*(1-a[...,None])
         P=np.asarray(A.filter(ImageFilter.MaxFilter(21)).filter(ImageFilter.GaussianBlur(1))).astype(float)/255;r=r*o[...,None]+hexc('#f7f1e2')*(1-o[...,None]);im=Image.fromarray((np.dstack([np.clip(r,0,1),P])*255).astype('uint8'),'RGBA');im=im.crop(im.getbbox());im.thumbnail((200,200),Image.LANCZOS);im.save(f'img/pawn{i}.webp',quality=90)
