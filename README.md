@@ -42,7 +42,7 @@ It can be played in the app, or right in the group chat with the buttons under t
 
 ## Hollow
 
-A night in an old hotel, in real time and only in the app: `/hollow` opens a table. Everybody walks around at once and does small jobs, but one guest (two from nine players on) is Hollow, with a ghost inside. It takes the others when nobody is looking, walks through mirrors, puts out the lights, locks doors and freezes the hotel. Whoever finds somebody on the floor reports it, then all talk and vote one person out. Whoever is taken goes on as a ghost: it flies through walls, finishes its work and knocks to warn the living. In Infected there are no votes, whoever is caught hunts too. Computer players fill empty seats. The server knows where everybody stands and sends each phone only what its player can see, so a changed app does not help anybody.
+A night in an old hotel, in real time and only in the app: `/hollow` opens a table. Everybody walks around at once and does small jobs, but one guest (two from nine players on) is Hollow, with a ghost inside. It takes the others when nobody is looking, walks through mirrors, puts out the lights, locks doors and freezes the hotel. Whoever finds somebody on the floor reports it, then all talk and vote one person out. Whoever is taken goes on as a ghost: it flies through walls, finishes its work and knocks to warn the living. In Infected there are no votes, whoever is caught hunts too. After a taking the Hollow leaves black footprints for a few seconds. Computer players fill empty seats. The server knows where everybody stands and sends each phone only what its player can see, so a changed app does not help anybody.
 
 ### In a group
 
@@ -76,4 +76,4 @@ npm test
 
 `server/games/` holds the rules, one file a game. `server/rooms.js` runs the tables, `server/telegram.js` is the bot, `server/chat.js` is Uno in the group chat, `server/town.js` is Mafia there, `server/airchat.js` is Dead Air there, `server/store.js` is the store, `public/` is the app. The pictures are drawn by the files in `tools/art/`. `DEV=1` lets anyone in without Telegram: never use it on a server.
 
-Fonts: Onest, Syne, Anybody, Gasoek One, Pirata One, Big Shoulders, Space Mono, Doto, Limelight and DSEG7, all under the SIL Open Font License. Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.
+Fonts: Onest, Syne, Anybody, Gasoek One, Pirata One, Big Shoulders, Space Mono, Doto, Instrument Serif and DSEG7, all under the SIL Open Font License. The people in Hollow were made from the base figure of [MakeHuman](https://github.com/makehumancommunity/makehuman), which is in the public domain (CC0). Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.

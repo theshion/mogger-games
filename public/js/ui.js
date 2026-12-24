@@ -99,8 +99,24 @@ function noise(t, len, vol, freq, q = 1) {
   s.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = vol;
   s.connect(f).connect(g).connect(ctx.destination); s.start(ctx.currentTime + t);
 }
+// A low hum under a game: two slow notes and wind. hum(0) lets it fade away.
+let air = null;
+export function hum(level) {
+  if (!on || ctx?.state !== 'running' || document.hidden) level = 0;
+  if (!air) {
+    if (!level) return;
+    const out = ctx.createGain(), low = ctx.createBiquadFilter(), n = ctx.sampleRate * 3, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0), src = ctx.createBufferSource(), wind = ctx.createBiquadFilter(), sway = ctx.createOscillator(), much = ctx.createGain(), soft = ctx.createGain(); let q = 0;
+    for (let i = 0; i < n; i++) { q = q * 0.97 + (Math.random() * 2 - 1) * 0.03; d[i] = q * 6 * Math.min(1, i / 9000, (n - i) / 9000); }
+    out.gain.value = 0; low.type = 'lowpass'; low.frequency.value = 170; src.buffer = b; src.loop = true; wind.type = 'bandpass'; wind.frequency.value = 420; wind.Q.value = 1.4; soft.gain.value = 1.5; sway.frequency.value = 0.07; much.gain.value = 170;
+    const notes = [[43.6, 0.5], [46.2, 0.34], [87.4, 0.16], [130.8, 0.07]].map(([f, v]) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.value = v; o.connect(g).connect(low); o.start(); return o; });
+    low.connect(out); src.connect(wind).connect(soft).connect(out); sway.connect(much).connect(wind.frequency); out.connect(ctx.destination); src.start(); sway.start(); air = { out, all: [...notes, src, sway] };
+  }
+  const a = air; a.out.gain.setTargetAtTime(level * 0.12, ctx.currentTime, level ? 1.2 : 0.25);
+  if (!level) { air = null; setTimeout(() => { a.all.forEach((o) => { try { o.stop(); } catch { /* has stopped */ } }); a.out.disconnect(); }, 1500); }
+}
 const FX = {
   // Hollow
+  thunder: () => { noise(0, 0.12, 0.35, 1400, 0.5); noise(0.08, 2.6, 0.9, 110, 0.6); noise(0.5, 2.2, 0.5, 70, 0.8); }, scream: () => { noise(0, 0.9, 0.5, 1900, 0.8); tone(980, 0, 0.8, 0.12, 'sawtooth', 210); tone(1043, 0, 0.8, 0.1, 'sawtooth', 190); tone(38, 0, 1.4, 0.25, 'sine', 28); },
   match: () => noise(0, 0.22, 0.4, 4200, 0.7), salt: () => noise(0, 0.05, 0.16, 6200, 1), pour: () => { for (let i = 0; i < 8; i++) tone(300 + Math.random() * 260, i * 0.07, 0.09, 0.03, 'sine', 620); }, tick: () => tone(1500, 0, 0.025, 0.04, 'square'), key: () => [1800, 2350, 2900].forEach((f, i) => tone(f, i * 0.035, 0.12, 0.05, 'sine')),
   valve: () => { tone(140, 0, 0.12, 0.09, 'sawtooth', 190); noise(0, 0.08, 0.2, 1300, 2); }, rub: () => noise(0, 0.1, 0.12, 2600, 1.6), foot: () => noise(0, 0.05, 0.14, 240 + Math.random() * 130, 1.4), door: () => { tone(90, 0, 0.25, 0.22, 'square', 45); noise(0, 0.16, 0.7, 320); },
   take: () => { noise(0, 0.5, 0.7, 700, 0.6); tone(740, 0, 0.7, 0.16, 'sawtooth', 60); tone(46, 0, 0.9, 0.3, 'sine', 32); }, bell: () => [0, 0.42, 0.84].forEach((t) => { tone(1046, t, 0.9, 0.12, 'sine'); tone(2637, t, 0.5, 0.05, 'sine'); tone(1568, t, 0.7, 0.05, 'sine'); }),

@@ -16,7 +16,7 @@ export const rules = {
   plain: ['No special guests', 'Without the Medium and the Lamplighter'],
 };
 export const SPEED = 4.1, GHOST = 5.8, HUNTER = 3.6;
-const TAKE = 1.7, REACH = 1.9, COLD = 45000, HOLD = 12000, NIGHT = 12 * 60e3, HUNT = 125e3;
+const TAKE = 1.7, REACH = 1.9, COLD = 45000, HOLD = 12000, NIGHT = 12 * 60e3, HUNT = 125e3, WET = 6500, DRY = 16000; // after a taking the Hollow leaves black footprints for a while
 const fail = (text) => { throw new Error(text); };
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), r2 = (n) => Math.round(n * 100) / 100;
 const list = (g) => g.roles.map((_, s) => s);
@@ -58,7 +58,7 @@ export function snap(g, s) {
   const p = [], c = (n) => Math.round(n * 100);
   for (const o of g.phase === 'hide' && s >= 0 && bad(g, s) ? [] : list(g)) if (o !== s && (s < 0 ? g.alive[o] && g.phase !== 'roam' : spots(g, s, o, 0.9))) p.push([o, c(g.pos[o][0]), c(g.pos[o][1]), g.dir[o], (g.go[o] ? 1 : 0) | (g.alive[o] ? 0 : 2) | (g.work[o] ? 4 : 0) | (g.opts.hunt && bad(g, o) ? 8 : 0)]);
   const me = s < 0 ? null : [c(g.pos[s][0]), c(g.pos[s][1]), g.warp[s]];
-  return { t: 'w', n: Math.round(g.now), p, me, b: g.bodies.filter((b) => s >= 0 && sees(g, s, b.x, b.y, 0.5)).map((b) => [b.s, c(b.x), c(b.y)]) };
+  return { t: 'w', n: Math.round(g.now), p, me, b: g.bodies.filter((b) => s >= 0 && sees(g, s, b.x, b.y, 0.5)).map((b) => [b.s, c(b.x), c(b.y)]), f: (g.steps || []).filter((q) => s >= 0 && sees(g, s, q.x, q.y, 0.5)).map((q) => [c(q.x), c(q.y), q.d, Math.round((1 - (g.now - q.t) / DRY) * 100)]) };
 }
 export function view(g, you) {
   const dead = you >= 0 && !g.alive[you], all = g.over || dead, me = you >= 0, left = (t) => Math.max(0, Math.round(t - g.now)), pack = me && bad(g, you);
@@ -215,7 +215,7 @@ function take(g, s, o) {
   }
   g.alive[o] = false; g.work[o] = null; g.mind[o] = {}; g.caught[o] = Math.round(g.now);
   g.bodies.push({ s: o, x: at[0], y: at[1], t: g.now });
-  put(g, s, ...at);
+  put(g, s, ...at); (g.wet ||= {})[s] = g.now + WET;
   for (const x of who) g.sus[x][s] += 90;
   const ev = [{ e: 'take', s, to: o, only: [s, o, ...who] }];
   return [...ev, ...check(g)];
@@ -226,7 +226,7 @@ function gather(g, by, body, rnd) {
   const gone = g.bodies.map((b) => b.s);
   g.meet = { by, body: body ? body.s : null, room: body ? roomName(body.x, body.y) : null, ago: body ? Math.round((g.now - body.t) / 1000) : 0, gone };
   if (body) for (const s of living(g)) for (const [o, seen] of Object.entries(g.saw[s])) { const x = seen.filter((y) => y.r === g.meet.room && Math.abs(y.t - body.t) < 12000).at(-1); if (+o !== s && x) g.sus[s][o] += 2.6 - Math.abs(x.t - body.t) / 8000; }
-  g.bodies = []; g.dark = false; g.cold = null; g.shut = {}; g.inside = g.inside.map(() => -1);
+  g.bodies = []; g.steps = []; g.wet = {}; g.dark = false; g.cold = null; g.shut = {}; g.inside = g.inside.map(() => -1);
   const seat = [...SEATS]; let k = rnd(12);
   for (const s of list(g)) { put(g, s, ...seat[k++ % 12]); g.mind[s] = {}; }
   return [{ e: 'meet', s: by, body: g.meet.body }];
@@ -255,6 +255,13 @@ function check(g) {
 }
 function end(g, win, why) { g.over = true; g.win = win; g.why = why; g.phase = 'end'; return [{ e: 'end', win, why }]; }
 
+function trail(g) { // black footprints: they show where the Hollow went, not who it is
+  if (g.steps?.length && g.steps[0].t < g.now - DRY) g.steps = g.steps.filter((q) => q.t >= g.now - DRY);
+  for (const s of Object.keys(g.wet || {})) {
+    if (g.wet[s] < g.now || g.inside[s] >= 0) { delete g.wet[s]; continue; }
+    const at = g.pos[s], last = (g.steps ||= []).findLast((q) => q.s === +s); if (!last || far([last.x, last.y], at) > 0.55) g.steps.push({ s: +s, x: at[0], y: at[1], d: g.dir[s], t: g.now });
+  }
+}
 // ---------------------------------------------------------------- time
 export function tick(g, dt, rnd, auto = []) {
   const ev = [];
@@ -273,6 +280,7 @@ export function tick(g, dt, rnd, auto = []) {
     for (const i of Object.keys(g.shut)) if (g.shut[i] <= g.now) { delete g.shut[i]; opened = true; }
     if (opened) ev.push({ e: 'open' });
     if (g.cold && g.now >= g.cold.until) return [...ev, ...end(g, 'hollow', 'cold')];
+    trail(g);
     if (g.now >= g.night) return [...ev, ...end(g, 'guests', 'dawn')];
     if (!(g.beat = ((g.beat || 0) + 1) % 7)) watch(g, auto);
   }

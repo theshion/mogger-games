@@ -1,6 +1,6 @@
 # How the pictures are made
 
-All art is drawn by these files, nothing is taken from anywhere else.
+All art is drawn by these files. Only one thing comes from somewhere else: the bare body under the clothes in Hollow is the CC0 base figure of MakeHuman.
 
 ```bash
 cd tools/art
@@ -12,12 +12,30 @@ for b in home uno ludo snakes mafia day misc air airw; do python3 bg.py $b; done
 for e in heads tokens items bgs; do python3 export.py $e; done
 node covers.cjs && python3 export.py covers
 node stickers.cjs                # the Uno cards for group chats
-for p in map guests big; do node hollow.cjs $p; done && python3 hollow.py   # the hotel, guests and cover of Hollow
 ```
 
 `public/img/bot.jpg`, the dice head, is a finished picture and is not drawn again by these commands.
 
-The hotel is built from `public/js/hollowmap.js`, the same file the game walks on: after a change there, draw the map again.
+## Hollow
+
+The hotel, the people and everything one can touch in the small games are built and lit in Blender (`pip install bpy`, 5.2 or newer) by the files in `hollow/`. It takes about an hour on four cores.
+
+```bash
+cd tools/art/hollow
+mkdir -p ../mh ../out && cd ../mh
+B=https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data
+for f in 3dobjs/base.obj rigs/default.mhskel rigs/default_weights.mhw targets/macrodetails/caucasian-{male,female}-young.target; do curl -sO $B/$f; done
+cd ../hollow
+node map.mjs                                          # the plan of the hotel, from public/js/hollowmap.js
+python hotel.py part 0,1,2,3,4,5 0,1,2,3,4,5 6 1.1 36 # the hotel from above, in 36 parts
+for k in 0 1 2 3; do python guest.py sheet $k; done   # four outfits, walking in five directions, with real cloth
+python foe.py sheet                                   # the Hollow
+python scenes.py cover tile tall busts bodies role_guest role_lamp role_medium role_hollow role_ghost taken
+python scenes.py g_candles g_salt g_piano g_radio g_glass g_clock g_gauge g_key g_rack g_box g_window g_garden g_lever g_wheel
+python pack.py                                        # into public/img
+```
+
+`Q=.14 SIZE=.5` in front of a command makes a quick, rough picture. `Q=.3 NOISE=.05` is good enough for the pictures with haze and takes a third of the time. The map is the same file the game walks on: after a change there, draw the hotel again.
 
 The clock in the Dead Air cover uses `public/fonts/seg.woff2` (DSEG7).
 

@@ -1,16 +1,17 @@
 // The hotel at night: walking, light and shadow, the buttons, the meeting. Rules and secrets stay on the server.
-import { h, fill, icon, ava, svg, sfx, buzz, toast, wait } from './ui.js';
+import { h, fill, icon, ava, svg, sfx, hum, buzz, wait } from './ui.js';
 import { W, H, ROOMS, DOORS, HALLS, THINGS, JOBS, MIRRORS, BELL, FUSES, VALVES, cellAt, step, roomName } from './hollowmap.js';
 import { work } from './hollowjobs.js';
 
-const PC = ['#ff4a3d', '#5b8cff', '#ffc02e', '#b07bff', '#2fd6b5', '#ff86c0', '#a5e03a', '#ff8a1f', '#5fd4ff', '#c98f62', '#f0f0ea', '#7d8699'];
+const PC = ['#a3262b', '#3c5fa8', '#c39237', '#70498c', '#2d8375', '#c27e8f', '#808b38', '#bb5d2a', '#7faac3', '#80593c', '#d5ccb8', '#636c79'];
 const PX = 64, RISE = 0.806, TAU = Math.PI * 2; // pixels of a tile in the picture, and how high walls stand
-const CW = 144, CH = 176, FEET = 132, ST = 88; // one frame of a figure
+const CW = 128, CH = 176, FEET = 148, ST = 92, STEPS = 8; // one frame of a figure: eight steps, then standing
+const FOE = { w: 176, h: 224, feet: 190 }, BODY = { w: 208, h: 144 }, KIND = (s) => s % 4; // four outfits, twelve colours: no two guests look the same
 const ROLE = {
   guest: ['Guest', 'Do your work around the hotel. One of you is Hollow. Find out who, and vote.', 'guest'],
   lamp: ['Lamplighter', 'You are a guest with a brighter lantern. A power cut does not bother you.', 'lamp'],
-  medium: ['Medium', 'You are a guest who can see ghosts when they are close. They may show you something.', 'medium'],
-  hollow: ['Hollow', 'You wear a guest, but you are a ghost inside. Take the others one by one. Nobody may see it.', 'hollow'],
+  medium: ['Medium', 'You are a guest who can see the dead when they are close. They may show you something.', 'medium'],
+  hollow: ['Hollow', 'You look like a guest, but nobody is left inside. Take the others one by one, and never in front of a witness.', 'hollow'],
 };
 const pics = {}, img = (n) => (pics[n] ||= Object.assign(new Image(), { src: `/img/hollow-${n}.webp` }));
 const load = (n) => { const i = img(n); return i.decode ? i.decode().then(() => i, () => i) : new Promise((r) => { i.onload = () => r(i); }); };
@@ -23,6 +24,18 @@ const paint = (kind, c) => { // a figure in the colour of its player
   x.drawImage(a, 0, 0); x.globalCompositeOperation = 'multiply'; x.drawImage(t, 0, 0); x.globalCompositeOperation = 'destination-in'; x.drawImage(a, 0, 0);
   return (pics[k] = out);
 };
+const spirit = (kind, c) => { // the same person after death: pale, and gone below the knees
+  const k = `dead${kind}${c}`, a = paint(kind, c); if (pics[k] || !a) return pics[k] || null;
+  const out = Object.assign(document.createElement('canvas'), { width: a.width, height: a.height }), x = out.getContext('2d');
+  x.drawImage(a, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(158,205,228,.66)'; x.fillRect(0, 0, out.width, out.height); x.globalCompositeOperation = 'destination-out';
+  for (let r = 0; r * CH < out.height; r++) { const q = x.createLinearGradient(0, r * CH + 84, 0, r * CH + 146); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(0,0,0,1)'); x.fillStyle = q; x.fillRect(0, r * CH + 84, out.width, CH - 84); }
+  return (pics[k] = out);
+};
+const bust = (s, cls = '') => { // the portrait of a player, in their colour
+  const e = h(`canvas${cls}`, { width: 300, height: 380 }), k = `bust${KIND(s)}`, go = () => { const p = paint(k, PC[s]); if (p) e.getContext('2d').drawImage(p, 0, 0, 300, 380); };
+  if (paint(k, PC[s])) go(); else Promise.all([load(k), load(`${k}-m`)]).then(go);
+  return e;
+};
 const clock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 // Walls as whole tiles, for the light.
@@ -34,7 +47,7 @@ for (let y = 1; y < H; y++) for (let x = 1; x < W; x++) { const a = wall[(y - 1)
 // Things that stand in front of whoever is behind them: walls and tall furniture.
 const FRONT = [];
 for (let y = 1; y < H; y++) for (let x = 0; x < W; x++) if (wall[y * W + x] && !wall[(y - 1) * W + x]) { let w = 1; while (x + w < W && w < 8 && wall[y * W + x + w] && !wall[(y - 1) * W + x + w]) w++; FRONT.push({ x, y: y - RISE, w, h: RISE + 0.12, z: y + 0.1 }); x += w - 1; }
-const TALLS = { shelf: 0.95, bottles: 0.93, pillar: 1.21, wardrobe: 1.06, fridge: 1.09, furnace: 1.1, bigclock: 1.18, tree: 1.05, plant: 0.75, palm: 1.05, bed: 0, generator: 0.6, piano: 0.75, washer: 0.62, tank: 0.95, pump: 0.8, planter: 0.62, counter: 0.52, island: 0.52, desk: 0.46, bell: 0.55 };
+const TALLS = { shelf: 0.93, bottles: 0.93, pillar: 1.1, wardrobe: 1.03, fridge: 1.03, furnace: 1.04, bigclock: 1.06, tree: 0.7, plant: 0.55, palm: 0.65, bed: 0, generator: 0.55, piano: 0.6, washer: 0.6, tank: 1.05, pump: 0.75, planter: 0.55, counter: 0.54, island: 0.52, desk: 0.47, bell: 0.45 };
 for (const t of THINGS) if (TALLS[t.kind]) FRONT.push({ x: t.x, y: t.y - TALLS[t.kind], w: t.w, h: t.h + TALLS[t.kind], z: t.y + t.h * 0.6 });
 
 function ray(ox, oy, a, max, shut) { // how far one can look
@@ -51,17 +64,22 @@ function sight(x, y, r, shut) {
   return A.map((a) => { const d = ray(x, y, a, r, shut); return [x + Math.cos(a) * d, y + Math.sin(a) * d]; });
 }
 
+// film grain, made once
+let grain = '';
+const GRAIN = () => { if (grain) return grain; const e = document.createElement('canvas'), x = e.getContext('2d'); e.width = e.height = 128; const d = x.createImageData(128, 128); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255 * Math.random(); } x.putImageData(d, 0, 0); return (grain = e.toDataURL()); };
+
 export function mount(ctx, first) {
-  for (const n of ['map', 'guest', 'guest-m', 'body', 'body-m', 'foe', 'ghost', 'ghost-m']) load(n);
-  for (const n of ['p-guest', 'p-hollow', 'p-ghost']) img(n);
+  for (const n of ['map', 'foe', ...[...Array(Math.min(4, first.seats.length))].flatMap((_, k) => [`g${k}`, `g${k}-m`, `body${k}`, `body${k}-m`])]) load(n);
+  first.seats.forEach((_, s) => setTimeout(() => load(`g${KIND(s)}`).then(() => load(`g${KIND(s)}-m`)).then(() => paint(`g${KIND(s)}`, PC[s])), 400 + s * 160)); // colour the coats before anybody walks
+  setTimeout(() => { for (const n of ['p-taken', 'p-ghost', ...[0, 1, 2, 3].flatMap((k) => [`bust${k}`, `bust${k}-m`])]) load(n); }, 1500);
   const cv = h('canvas.hw-view'), c = cv.getContext('2d', { alpha: false }), dark = document.createElement('canvas'), dc = dark.getContext('2d');
   const root = h('div.hw', null, cv), pad = h('div.hw-pad'), knob = h('div.hw-stick', { hidden: true }, h('i')), top = h('div.hw-top'), jobsBox = h('button.hw-jobs', { 'aria-label': 'Your work', onclick: () => { wide = !wide; buzz('tick'); jobs(); } }), acts = h('div.hw-acts'), hint = h('div.hw-hint', { role: 'status' }), veil = h('div.hw-over'), alarm = h('div.hw-alarm', { role: 'status' });
-  root.append(pad, knob, h('div.hw-hud', null, top, alarm, jobsBox), hint, acts, veil); ctx.root.append(root);
+  const film = h('div.hw-film', null, h('i', { style: { backgroundImage: `url(${GRAIN()})` } })); root.append(film, pad, knob, h('div.hw-hud', null, top, alarm, jobsBox), hint, acts, veil); ctx.root.append(root);
   let v = first, g = first.g, wide = false, alive = true, card = null, map = null;
   const now = () => performance.now(), since = () => now() - v.at, left = (ms) => Math.max(0, ms - since());
   const act = (m) => ctx.send({ t: 'move', m });
   const me = { x: 29, y: 30, d: 64, go: false, warp: -1, step: 0, r: 5.6, sent: 0, was: '' }, them = new Map();
-  let bodies = [], shut = null, cam = null, S = 40, dpr = 1, VW = 0, VH = 0, vx = 0, vy = 0, near = {}, flash = 0, shake = 0, heart = 0;
+  let prints = [], beam = Math.PI / 2, storm = 9000 + Math.random() * 20000, bolt = 0, bodies = [], shut = null, cam = null, S = 40, dpr = 1, VW = 0, VH = 0, vx = 0, vy = 0, near = {}, flash = 0, shake = 0, heart = 0;
   const seat = v.you, mine = () => PC[seat] || '#fff', name = (s) => (s === v.you ? 'You' : v.seats[s]?.name || '');
   const walks = () => seat >= 0 && !card && !g.over && g.inside < 0 && (g.phase === 'roam' || (g.phase === 'hide' && g.role !== 'hollow'));
 
@@ -89,30 +107,40 @@ export function mount(ctx, first) {
   // ---------------------------------------------------------------- picture
   function size() {
     const w = root.clientWidth, y = root.clientHeight; if (!w || !y) return;
-    dpr = Math.min(devicePixelRatio || 1, slow > 1 ? 1 : slow ? 1.5 : 2); VW = w; VH = y; cv.width = Math.round(w * dpr); cv.height = Math.round(y * dpr); S = Math.max(w / 8.9, y / 17); dark.width = Math.ceil(w / 2); dark.height = Math.ceil(y / 2);
+    dpr = Math.min(devicePixelRatio || 1, slow > 1 ? 1 : slow ? 1.5 : 2); VW = w; VH = y; cv.width = Math.round(w * dpr); cv.height = Math.round(y * dpr); S = Math.max(w / 8.9, y / 17); coarse = slow ? 4 : 2; dark.width = Math.ceil(w / coarse); dark.height = Math.ceil(y / coarse); root.classList.toggle('slow', slow > 0);
   }
-  let slow = 0; new ResizeObserver(size).observe(root); size();
+  let slow = 0, coarse = 2; new ResizeObserver(size).observe(root); size();
   const shine = (...stops) => { const e = document.createElement('canvas'), x = e.getContext('2d'); e.width = e.height = 128; const q = x.createRadialGradient(64, 64, 0, 64, 64, 64); stops.forEach((s, i) => q.addColorStop([0, 0.4, 1][i], s)); x.fillStyle = q; x.fillRect(0, 0, 128, 128); return e; };
-  const glow = shine('rgba(255,190,100,.55)', 'rgba(255,160,70,.2)', 'rgba(255,140,50,0)'), glare = shine('rgba(255,40,90,.6)', 'rgba(255,20,80,.24)', 'rgba(255,20,80,0)');
-  const fog = document.createElement('canvas'); fog.width = fog.height = 256; { const x = fog.getContext('2d'); for (let i = 0; i < 26; i++) { const a = Math.random() * 256, b = Math.random() * 256, r = 30 + Math.random() * 60; for (const [p, q] of [[0, 0], [256, 0], [-256, 0], [0, 256], [0, -256]]) { const f = x.createRadialGradient(a + p, b + q, 0, a + p, b + q, r); f.addColorStop(0, 'rgba(150,215,220,.10)'); f.addColorStop(1, 'rgba(150,215,220,0)'); x.fillStyle = f; x.fillRect(0, 0, 256, 256); } } }
+  const glow = shine('rgba(255,186,110,.5)', 'rgba(255,150,70,.15)', 'rgba(255,130,50,0)'), glare = shine('rgba(255,40,30,.5)', 'rgba(200,16,16,.2)', 'rgba(180,10,10,0)');
+  const fog = document.createElement('canvas'); fog.width = fog.height = 256; { const x = fog.getContext('2d'); for (let i = 0; i < 26; i++) { const a = Math.random() * 256, b = Math.random() * 256, r = 30 + Math.random() * 60; for (const [p, q] of [[0, 0], [256, 0], [-256, 0], [0, 256], [0, -256]]) { const f = x.createRadialGradient(a + p, b + q, 0, a + p, b + q, r); f.addColorStop(0, 'rgba(176,190,200,.085)'); f.addColorStop(1, 'rgba(176,190,200,0)'); x.fillStyle = f; x.fillRect(0, 0, 256, 256); } } }
 
   function figure(o, t) {
     const { x, y, d, go, s } = o, a = (d / 255) * 360, side = a > 90.5 && a < 269.5, q = side ? 180 - a : a > 180 ? a - 360 : a; // -90 up … 90 down, right half
-    const row = Math.max(0, Math.min(4, Math.round((90 - q) / 45))), foe = o.foe, dead = o.dead, k = S / ST;
-    const pic = foe ? img('foe') : paint(dead ? 'ghost' : 'guest', PC[s]); if (!pic || (foe && !pic.naturalWidth)) return;
-    const col = dead ? Math.floor(t / 160 + s) % 4 : go ? 1 + (Math.floor(o.step * 6) % 6) : 0;
-    c.save(); c.globalAlpha = (o.a ?? 1) * (dead ? 0.62 : 1);
-    if (!dead) { c.fillStyle = 'rgba(0,0,0,.42)'; c.beginPath(); c.ellipse(x * S, (y + 0.05) * S, 0.36 * S, 0.17 * S, 0, 0, TAU); c.fill(); }
-    c.translate(x * S, y * S + (dead ? Math.sin(t / 420 + s) * 3 : 0)); if (side) c.scale(-1, 1);
-    c.drawImage(pic, col * CW, row * CH, CW, CH, (-CW / 2) * k, -FEET * k, CW * k, CH * k); c.restore();
-    if (!dead) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = (foe ? 0.6 + 0.2 * Math.sin(t / 220 + s) : 0.55) * (o.a ?? 1); const r = (foe ? 1.5 : 1.05) * S; c.drawImage(foe ? glare : glow, x * S - r, (y - 0.35) * S - r, r * 2, r * 2); c.restore(); }
-    if (o.busy && !dead) { c.fillStyle = '#ffd9a0'; for (let i = 0; i < 3; i++) { c.globalAlpha = 0.35 + 0.65 * Math.max(0, Math.sin(t / 180 - i)); c.beginPath(); c.arc((x - 0.16 + i * 0.16) * S, (y - 1.62) * S, 0.045 * S, 0, TAU); c.fill(); } c.globalAlpha = 1; }
+    const row = Math.max(0, Math.min(4, Math.round((90 - q) / 45))), foe = o.foe, dead = o.dead, k = S / ST, kind = `g${KIND(s)}`;
+    const pic = foe ? img('foe') : dead ? spirit(kind, PC[s]) : paint(kind, PC[s]); if (!pic || (foe && !pic.naturalWidth)) return;
+    const w = foe ? FOE.w : CW, hh = foe ? FOE.h : CH, feet = foe ? FOE.feet : FEET, col = dead ? STEPS : go ? Math.floor(o.step * 1.3 * STEPS) % STEPS : STEPS, al = o.a ?? 1;
+    if (!dead) { // the shadow falls away from my lantern
+      const mine2 = Math.hypot(x - me.x, y - me.y) < 0.05, ang = mine2 ? Math.PI * 0.4 : Math.atan2(y - me.y, x - me.x), long = mine2 ? 0.34 : 0.8;
+      c.save(); c.translate(x * S, y * S); c.scale(1, 0.62); c.rotate(ang); const f = c.createLinearGradient(-0.2 * S, 0, long * 1.75 * S, 0); f.addColorStop(0, `rgba(0,0,0,${0.66 * al})`); f.addColorStop(0.35, `rgba(0,0,0,${0.42 * al})`); f.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = f; c.beginPath(); c.moveTo(0, -0.17 * S); c.lineTo(long * 1.6 * S, -0.27 * S); c.quadraticCurveTo(long * 1.95 * S, 0, long * 1.6 * S, 0.27 * S); c.lineTo(0, 0.17 * S); c.arc(0, 0, 0.17 * S, Math.PI / 2, Math.PI * 1.5); c.fill(); c.restore();
+    }
+    c.save(); c.globalAlpha = al * (dead ? 0.68 + 0.14 * Math.sin(t / 340 + s * 2) : 1); c.translate(x * S, y * S + (dead ? Math.sin(t / 620 + s) * 0.06 * S - 0.12 * S : 0)); if (side) c.scale(-1, 1);
+    c.drawImage(pic, col * w, row * hh, w, hh, (-w / 2) * k, -feet * k, w * k, hh * k); c.restore();
+    if (!dead) { // the light one carries
+      const h2 = (a * Math.PI) / 180, lx = x + (foe ? 0 : Math.cos(h2) * 0.36 + Math.sin(h2) * 0.24 * (side ? 1 : -1) * -1), ly = y - (foe ? 1.2 : 0.55) + (foe ? 0 : Math.sin(h2) * 0.2), r = (foe ? 1.15 : 0.95) * S;
+      c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = (foe ? 0.55 + 0.25 * Math.sin(t / 190 + s) : 0.62 + 0.06 * Math.sin(t / 83 + s * 3) + 0.05 * Math.sin(t / 37 + s)) * al; c.drawImage(foe ? glare : glow, lx * S - r, ly * S - r, r * 2, r * 2); c.restore();
+    }
+    if (o.busy && !dead) { c.fillStyle = '#ebe5d9'; for (let i = 0; i < 3; i++) { c.globalAlpha = 0.3 + 0.7 * Math.max(0, Math.sin(t / 180 - i)); c.fillRect((x - 0.17 + i * 0.14) * S, (y - 1.78) * S, 0.06 * S, 0.06 * S); } c.globalAlpha = 1; }
   }
   function tag(o) {
-    if ((o.a ?? 1) < 0.2 || (!g.dead && o !== me && Math.hypot(o.x - me.x, o.y - me.y) > me.r + 0.3)) return; const text = name(o.s); c.font = `650 ${Math.round(Math.max(11, S * 0.29))}px Onest,sans-serif`; c.textAlign = 'center'; c.globalAlpha = o.a ?? 1;
-    const foe = o.foe || (g.roles[o.s] === 'hollow' && !o.dead), y = (o.y - (o.foe ? 1.55 : 1.36)) * S; c.lineWidth = 3.5; c.lineJoin = 'round'; c.strokeStyle = 'rgba(3,12,15,.85)'; c.strokeText(text, o.x * S, y); c.fillStyle = foe ? '#ff5d80' : o.dead ? '#a9d8dd' : '#f6efe0'; c.fillText(text, o.x * S, y); c.globalAlpha = 1;
+    if ((o.a ?? 1) < 0.2 || (!g.dead && o !== me && Math.hypot(o.x - me.x, o.y - me.y) > me.r + 0.3)) return; const text = name(o.s); c.font = `600 ${Math.round(Math.max(11.5, S * 0.27))}px Onest,sans-serif`; c.textAlign = 'center'; c.globalAlpha = o.a ?? 1;
+    const foe = o.foe || (g.roles[o.s] === 'hollow' && !o.dead), y = (o.y - (o.foe ? 1.96 : 1.6)) * S; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = 'rgba(0,0,0,.8)'; c.strokeText(text, o.x * S, y); c.fillStyle = foe ? '#ff5a60' : o.dead ? '#a9cede' : '#ebe5d9'; c.fillText(text, o.x * S, y); c.globalAlpha = 1;
   }
-  const marker = (x, y, t, color, size2 = 1) => { const b = Math.sin(t / 260) * 0.07; c.save(); c.translate(x * S, (y - 1.25 + b) * S); c.fillStyle = color; c.strokeStyle = '#06141a'; c.lineWidth = 2.5; c.beginPath(); const q = 0.17 * S * size2; c.moveTo(0, -q * 1.35); c.lineTo(q, 0); c.lineTo(0, q * 1.35); c.lineTo(-q, 0); c.closePath(); c.stroke(); c.fill(); c.restore(); c.save(); c.globalAlpha = 0.35 + 0.25 * Math.sin(t / 260); c.strokeStyle = color; c.lineWidth = 2; c.beginPath(); c.ellipse(x * S, y * S, 0.42 * S, 0.26 * S, 0, 0, TAU); c.stroke(); c.restore(); };
+  const marker = (x, y, t, color, size2 = 1) => { // a thin sign over a place, and a ring on the floor
+    const q = 0.15 * S * size2, b = Math.sin(t / 380) * 0.05, p = (t / 1700) % 1;
+    c.save(); c.translate(x * S, y * S); c.strokeStyle = color; c.lineWidth = 1.5; c.globalAlpha = 0.85 * (1 - p); c.beginPath(); c.ellipse(0, 0, (0.2 + p * 0.42) * S, (0.12 + p * 0.26) * S, 0, 0, TAU); c.stroke();
+    if (Math.hypot(x - me.x, y - me.y) < 1.5 && !g.dead) { c.restore(); return; } // standing on it: the ring is enough
+    c.globalAlpha = 1; c.translate(0, (-1.3 + b) * S); c.rotate(Math.PI / 4); c.fillStyle = 'rgba(5,5,5,.72)'; c.lineWidth = 2; c.fillRect(-q, -q, q * 2, q * 2); c.strokeRect(-q, -q, q * 2, q * 2); c.fillStyle = color; c.fillRect(-q * 0.42, -q * 0.42, q * 0.84, q * 0.84); c.restore();
+  };
 
   let last = now(), frames = 0, spent = 0, cx = 29, cy = 28;
   function frame(t) {
@@ -120,54 +148,67 @@ export function mount(ctx, first) {
     requestAnimationFrame(frame);
     const gap = t - last, dt = Math.min(100, gap); last = t;
     if (dt <= 0 || document.hidden || !VW) return;
-    if (gap < 400) { spent += gap; if (++frames === 90) { if (spent / 90 > 27 && slow < 2) { slow++; size(); } frames = 0; spent = 0; } } // a slow phone gets a softer picture, not a slower game
+    if (gap < 400) { spent += gap; if (++frames === 50) { if (spent / 50 > 25 && slow < 2) { slow++; size(); } frames = 0; spent = 0; } } // a slow phone gets a softer picture, not a slower game
     walk(dt, t); follow(dt, t);
     const eye = seat >= 0 ? me : { x: 29, y: 28.6 }, watch = g.phase === 'meet' || g.phase === 'vote' || g.phase === 'out' || g.phase === 'role' || g.over;
     const k = cam === null ? 1 : 1 - Math.exp(-dt / 110); cam = true; cx += (eye.x - cx) * k; cy += (eye.y - 0.7 - cy) * k; if (Math.hypot(eye.x - cx, eye.y - cy) > 9) { cx = eye.x; cy = eye.y - 0.7; }
     const sh = shake > 0 ? (shake -= dt, Math.sin(t / 18) * shake * 0.012) : 0, ox = VW / 2 - cx * S + sh, oy = VH * 0.5 - cy * S;
-    c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#05090b'; c.fillRect(0, 0, cv.width, cv.height); c.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
+    c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#050505'; c.fillRect(0, 0, cv.width, cv.height); c.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
     const m = img('map'), x0 = Math.max(0, -ox / S), y0 = Math.max(0, -oy / S), x1 = Math.min(W, (VW - ox) / S), y1 = Math.min(H, (VH - oy) / S), f = m.naturalWidth ? m.naturalWidth / W : PX;
     if (m.naturalWidth) c.drawImage(m, x0 * f, y0 * f, (x1 - x0) * f, (y1 - y0) * f, x0 * S, y0 * S, (x1 - x0) * S, (y1 - y0) * S);
-    for (const i of g.shut) { const d = DOORS[i], on = 0.75 + 0.25 * Math.sin(t / 90); c.fillStyle = '#1b0c12'; c.fillRect(d.x * S, (d.y - 0.1) * S, d.w * S, d.h * S); c.strokeStyle = `rgba(255,70,110,${on})`; c.lineWidth = 3; for (let q = 0.25; q < d.w + d.h; q += 0.5) { c.beginPath(); c.moveTo((d.x + Math.min(q, d.w)) * S, (d.y - 0.1 + Math.max(0, q - d.w)) * S); c.lineTo((d.x + Math.max(0, q - d.h)) * S, (d.y - 0.1 + Math.min(q, d.h)) * S); c.stroke(); } c.strokeRect(d.x * S + 1.5, (d.y - 0.1) * S, d.w * S - 3, d.h * S); }
+    for (const i of g.shut) { const d = DOORS[i], on = 0.75 + 0.25 * Math.sin(t / 90); c.fillStyle = '#140606'; c.fillRect(d.x * S, (d.y - 0.1) * S, d.w * S, d.h * S); c.strokeStyle = `rgba(214,40,46,${on})`; c.lineWidth = 3; for (let q = 0.25; q < d.w + d.h; q += 0.5) { c.beginPath(); c.moveTo((d.x + Math.min(q, d.w)) * S, (d.y - 0.1 + Math.max(0, q - d.w)) * S); c.lineTo((d.x + Math.max(0, q - d.h)) * S, (d.y - 0.1 + Math.min(q, d.h)) * S); c.stroke(); } c.strokeRect(d.x * S + 1.5, (d.y - 0.1) * S, d.w * S - 3, d.h * S); }
+    for (const [px, py, d, left2] of prints) if (px > x0 - 1 && px < x1 + 1 && py > y0 - 1 && py < y1 + 1) { // black, wet footprints
+      const a2 = (d / 255) * TAU, f2 = Math.min(1, left2 / 40); c.save(); c.translate(px * S, py * S); c.scale(1, 0.7); c.rotate(a2); c.fillStyle = `rgba(6,1,2,${0.86 * f2})`;
+      for (const w of [-1, 1]) { c.beginPath(); c.ellipse(w * 0.13 * S, w * 0.12 * S, 0.13 * S, 0.062 * S, 0, 0, TAU); c.fill(); for (let i = -2; i <= 2; i++) { c.beginPath(); c.ellipse((w * 0.13 + 0.19 - Math.abs(i) * 0.014) * S, (w * 0.12 + i * 0.034) * S, 0.05 * S, 0.012 * S, i * 0.12, 0, TAU); c.fill(); } } c.restore();
+    }
     const live = [...them.values()], all = []; if (seat >= 0 && g.inside < 0) all.push({ ...me, s: seat, dead: g.dead, foe: g.opts.hunt && g.role === 'hollow', busy: !!card });
     all.push(...live);
     const see = (x, y) => x > x0 - 2 && x < x1 + 2 && y > y0 - 2 && y < y1 + 3;
     const sort = [...FRONT.filter((q) => q.x + q.w > x0 && q.x < x1 && q.y + q.h > y0 && q.y < y1).map((q) => [q.z, 0, q]), ...bodies.map((b) => [b.y - 0.3, 1, b]), ...all.map((o) => [o.dead ? 99 : o.y, 2, o])].sort((a, b) => a[0] - b[0]);
     for (const [, kind, o] of sort) {
       if (kind === 0) { if (m.naturalWidth && all.some((p) => !p.dead && p.y < o.z && p.y > o.y - 0.6 && p.x > o.x - 0.7 && p.x < o.x + o.w + 0.7)) c.drawImage(m, o.x * f, o.y * f, o.w * f, o.h * f, o.x * S, o.y * S, o.w * S, o.h * S); }
-      else if (kind === 1) { const p = paint('body', PC[o.s]); if (p) { const z = S / ST; c.fillStyle = 'rgba(120,10,40,.35)'; c.beginPath(); c.ellipse(o.x * S, (o.y + 0.1) * S, 0.95 * S, 0.5 * S, 0, 0, TAU); c.fill(); c.drawImage(p, (o.x - 1) * S, (o.y - 0.95) * S, 176 * z, 144 * z); } }
+      else if (kind === 1) { const p = paint(`body${KIND(o.s)}`, PC[o.s]), z = S / ST; if (p) c.drawImage(p, o.x * S - (BODY.w / 2) * z, o.y * S - (BODY.h / 2) * z, BODY.w * z, BODY.h * z); }
       else if (see(o.x, o.y)) figure(o, t);
     }
     const busyTime = g.phase === 'roam' || g.phase === 'hide';
     if (busyTime && seat >= 0) {
-      g.jobs.forEach((j) => { const q = JOBS[j.j]; if (!j.ok && see(q.x, q.y) && !(g.role === 'hollow' && g.opts.hunt)) marker(q.x, q.y, t, '#ffc04a'); });
-      if (g.dark && !g.dead) marker(FUSES.x, FUSES.y, t, '#8fe0ff', 1.3); if (g.cold && !g.dead) VALVES.forEach((q, i) => { if (!g.cold.ok[i]) marker(q.x, q.y, t, '#ff6a6a', 1.3); });
-      if (g.role === 'hollow' && !g.opts.hunt && !g.dead) for (const q of MIRRORS) if (see(q.x, q.y)) marker(q.x, q.y, t + 400, '#ff4d78', 0.8);
-      if (near.prey != null) { const p = them.get(near.prey); if (p) { c.strokeStyle = '#ff2f62'; c.lineWidth = 3; c.beginPath(); c.ellipse(p.x * S, p.y * S, 0.55 * S, 0.3 * S, 0, 0, TAU); c.stroke(); } }
-      if (g.inside >= 0) { const q = MIRRORS[g.inside]; c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.7 + 0.3 * Math.sin(t / 150); c.fillStyle = 'rgba(255,50,100,.28)'; c.beginPath(); c.ellipse(q.x * S, (q.y - 0.8) * S, 0.7 * S, 0.8 * S, 0, 0, TAU); c.fill(); c.restore(); }
+      g.jobs.forEach((j) => { const q = JOBS[j.j]; if (!j.ok && see(q.x, q.y) && !(g.role === 'hollow' && g.opts.hunt)) marker(q.x, q.y, t, '#d8b06c'); });
+      if (g.dark && !g.dead) marker(FUSES.x, FUSES.y, t, '#a8d4ea', 1.3); if (g.cold && !g.dead) VALVES.forEach((q, i) => { if (!g.cold.ok[i]) marker(q.x, q.y, t, '#ff5a60', 1.3); });
+      if (g.role === 'hollow' && !g.opts.hunt && !g.dead) for (const q of MIRRORS) if (see(q.x, q.y)) marker(q.x, q.y, t + 400, '#e0323a', 0.8);
+      if (near.prey != null) { const p = them.get(near.prey); if (p) { c.strokeStyle = '#ff3a42'; c.lineWidth = 2; c.beginPath(); c.ellipse(p.x * S, p.y * S, 0.55 * S, 0.3 * S, 0, 0, TAU); c.stroke(); } }
+      if (g.inside >= 0) { const q = MIRRORS[g.inside]; c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.7 + 0.3 * Math.sin(t / 150); c.fillStyle = 'rgba(190,20,26,.34)'; c.beginPath(); c.ellipse(q.x * S, (q.y - 0.8) * S, 0.7 * S, 0.8 * S, 0, 0, TAU); c.fill(); c.restore(); }
     }
     // what the lantern does not reach
     if (!g.dead && seat >= 0 && !watch) {
-      const want = g.inside >= 0 ? 3 : g.phase === 'hide' && g.role === 'hollow' ? 0.8 : g.light || 5.6; me.r += (want - me.r) * (1 - Math.exp(-dt / 260)); const r = me.r + Math.sin(t / 170) * 0.03, ex = me.x, ey = me.y - 0.2, P = sight(ex, ey, r + 0.6, shut), z = S / 2;
-      dc.setTransform(1, 0, 0, 1, 0, 0); dc.globalCompositeOperation = 'source-over'; dc.clearRect(0, 0, dark.width, dark.height); dc.fillStyle = 'rgba(4,13,17,.94)'; dc.fillRect(0, 0, dark.width, dark.height); dc.setTransform(1, 0, 0, 1, ox / 2, oy / 2); dc.globalCompositeOperation = 'destination-out';
-      const q = dc.createRadialGradient(ex * z, ey * z, 0, ex * z, ey * z, (r + 0.6) * z); q.addColorStop(0, 'rgba(0,0,0,1)'); q.addColorStop(0.72, 'rgba(0,0,0,.96)'); q.addColorStop(0.9, 'rgba(0,0,0,.5)'); q.addColorStop(1, 'rgba(0,0,0,0)'); dc.fillStyle = q; dc.beginPath(); P.forEach(([a, b], i) => (i ? dc.lineTo(a * z, b * z) : dc.moveTo(a * z, b * z))); dc.closePath(); dc.fill();
-      c.setTransform(dpr, 0, 0, dpr, 0, 0); c.imageSmoothingEnabled = true; c.drawImage(dark, 0, 0, dark.width * 2, dark.height * 2);
-    } else { c.setTransform(dpr, 0, 0, dpr, 0, 0); if (g.dead && !watch) { c.fillStyle = 'rgba(16,60,72,.38)'; c.fillRect(0, 0, VW, VH); } }
-    if (!slow) { c.save(); c.globalCompositeOperation = 'screen'; c.globalAlpha = g.cold ? 0.9 : 0.5; const F = 520, sx = ((((t / 60 - cx * S) % F) + F) % F) - F, sy = ((((t / 95 - cy * S) % F) + F) % F) - F; for (let a = sx; a < VW; a += F) for (let b = sy; b < VH; b += F) c.drawImage(fog, a, b, F, F); c.restore(); }
+      const want = g.inside >= 0 ? 3 : g.phase === 'hide' && g.role === 'hollow' ? 0.8 : g.light || 5.6; me.r += (want - me.r) * (1 - Math.exp(-dt / 260)); const r = me.r + Math.sin(t / 170) * 0.03, ex = me.x, ey = me.y - 0.2, P = sight(ex, ey, r + 0.6, shut), z = S / coarse;
+      const deep = 0.965 - bolt * 0.42, want2 = (me.d / 255) * TAU; let turn = ((want2 - beam + Math.PI * 3) % TAU) - Math.PI; beam += turn * (1 - Math.exp(-dt / 150)); // the lantern follows the hand
+      dc.setTransform(1, 0, 0, 1, 0, 0); dc.globalCompositeOperation = 'source-over'; dc.clearRect(0, 0, dark.width, dark.height); dc.fillStyle = `rgba(4,5,7,${deep})`; dc.fillRect(0, 0, dark.width, dark.height); dc.setTransform(1, 0, 0, 1, ox / coarse, oy / coarse); dc.globalCompositeOperation = 'destination-out';
+      dc.beginPath(); P.forEach(([a, b], i) => (i ? dc.lineTo(a * z, b * z) : dc.moveTo(a * z, b * z))); dc.closePath();
+      const all360 = dc.createRadialGradient(ex * z, ey * z, 0, ex * z, ey * z, (r + 0.6) * z), sway = 1 + Math.sin(t / 71) * 0.012 + Math.sin(t / 29) * 0.008;
+      all360.addColorStop(0, 'rgba(0,0,0,.92)'); all360.addColorStop(0.45, 'rgba(0,0,0,.78)'); all360.addColorStop(0.82, 'rgba(0,0,0,.5)'); all360.addColorStop(1, 'rgba(0,0,0,0)'); dc.fillStyle = all360; dc.fill();
+      const fx = ex + Math.cos(beam) * r * 0.36, fy = ey + Math.sin(beam) * r * 0.33, ahead = dc.createRadialGradient(fx * z, fy * z, 0, fx * z, fy * z, r * 0.86 * sway * z); ahead.addColorStop(0, 'rgba(0,0,0,.96)'); ahead.addColorStop(0.5, 'rgba(0,0,0,.8)'); ahead.addColorStop(1, 'rgba(0,0,0,0)'); dc.fillStyle = ahead; dc.fill();
+      c.setTransform(dpr, 0, 0, dpr, 0, 0); c.imageSmoothingEnabled = true; c.drawImage(dark, 0, 0, dark.width * coarse, dark.height * coarse);
+      if (!slow) { c.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr); c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.2 * sway; const w2 = r * 0.8 * S; c.drawImage(glow, fx * S - w2, fy * S - w2, w2 * 2, w2 * 2); c.fillStyle = '#ffd9a8'; for (let i = 0; i < 16; i++) { const u = t / 5200 + i * 0.618, rr2 = ((i * 0.37 + u * 0.13) % 1) * r * 0.75, aa = i * 2.4 + u; c.globalAlpha = 0.3 * Math.max(0, Math.sin(u * 5 + i)) * (1 - rr2 / r); c.fillRect((ex + Math.cos(aa) * rr2) * S, (ey + Math.sin(aa * 1.1) * rr2 - 0.4) * S, 1.6, 1.6); } c.restore(); }
+    } else { c.setTransform(dpr, 0, 0, dpr, 0, 0); if (g.dead && !watch) { c.fillStyle = 'rgba(14,34,48,.5)'; c.fillRect(0, 0, VW, VH); } }
+    if (!slow) { c.save(); c.globalCompositeOperation = 'screen'; c.globalAlpha = g.cold ? 0.65 : 0.16; const F = 520, sx = ((((t / 60 - cx * S) % F) + F) % F) - F, sy = ((((t / 95 - cy * S) % F) + F) % F) - F; for (let a = sx; a < VW; a += F) for (let b = sy; b < VH; b += F) c.drawImage(fog, a, b, F, F); c.restore(); }
     c.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr); if (!watch) for (const o of all) if (see(o.x, o.y)) tag(o);
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (busyTime && seat >= 0) arrows(ox, oy, t);
-    if (g.cold && !g.dead) { const a = 0.35 + 0.2 * Math.sin(t / 300), e = c.createRadialGradient(VW / 2, VH / 2, VH * 0.28, VW / 2, VH / 2, VH * 0.62); e.addColorStop(0, 'rgba(120,220,255,0)'); e.addColorStop(1, `rgba(150,230,255,${a})`); c.fillStyle = e; c.fillRect(0, 0, VW, VH); }
-    if (flash > 0) { c.fillStyle = `rgba(255,30,80,${Math.min(0.6, flash / 500)})`; c.fillRect(0, 0, VW, VH); flash -= dt; }
+    if (g.cold && !g.dead) { const a = 0.35 + 0.2 * Math.sin(t / 300), e = c.createRadialGradient(VW / 2, VH / 2, VH * 0.28, VW / 2, VH / 2, VH * 0.62); e.addColorStop(0, 'rgba(170,205,225,0)'); e.addColorStop(1, `rgba(190,220,236,${a})`); c.fillStyle = e; c.fillRect(0, 0, VW, VH); }
+    if (busyTime && seat >= 0 && !g.dead) { // a storm outside
+      storm -= dt; if (storm < 0) { storm = 24000 + Math.random() * 42000; bolt = 1; setTimeout(() => { bolt = 0.8; }, 190); setTimeout(() => sfx('thunder'), 500 + Math.random() * 900); }
+      if (bolt > 0) { c.fillStyle = `rgba(170,198,235,${bolt * 0.2})`; c.fillRect(0, 0, VW, VH); bolt = Math.max(0, bolt - dt / 420); }
+    }
+    if (flash > 0) { c.fillStyle = `rgba(150,8,14,${Math.min(0.7, flash / 500)})`; c.fillRect(0, 0, VW, VH); flash -= dt; }
   }
   function arrows(ox, oy, t) { // shows the way to work that is off the screen
     const goals = [];
-    if (!g.dead && g.cold) VALVES.forEach((q, i) => { if (!g.cold.ok[i]) goals.push([q, '#ff6a6a']); }); else if (!g.dead && g.dark && g.role !== 'hollow') goals.push([FUSES, '#8fe0ff']);
-    else if (g.role !== 'hollow') { const todo = g.jobs.filter((j) => !j.ok).map((j) => JOBS[j.j]).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)); if (todo[0]) goals.push([todo[0], '#ffc04a']); }
+    if (!g.dead && g.cold) VALVES.forEach((q, i) => { if (!g.cold.ok[i]) goals.push([q, '#ff5a60']); }); else if (!g.dead && g.dark && g.role !== 'hollow') goals.push([FUSES, '#a8d4ea']);
+    else if (g.role !== 'hollow') { const todo = g.jobs.filter((j) => !j.ok).map((j) => JOBS[j.j]).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)); if (todo[0]) goals.push([todo[0], '#d8b06c']); }
     for (const [q, color] of goals) {
       const x = q.x * S + ox, y = q.y * S + oy; if (x > 24 && x < VW - 24 && y > 210 && y < VH - 40) continue;
       const a = Math.atan2(y - VH / 2, x - VW / 2), k = Math.min((VW / 2 - 30) / Math.abs(Math.cos(a) || 0.001), (y < VH / 2 ? VH / 2 - 225 : VH / 2 - 205) / Math.abs(Math.sin(a) || 0.001)), px = VW / 2 + Math.cos(a) * k, py = VH / 2 + Math.sin(a) * k;
-      c.save(); c.translate(px, py); c.fillStyle = 'rgba(4,16,20,.82)'; c.strokeStyle = color; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 17, 0, TAU); c.fill(); c.stroke(); c.rotate(a); c.fillStyle = color; c.beginPath(); const b = Math.sin(t / 200) * 1.5; c.moveTo(9 + b, 0); c.lineTo(-4 + b, -7); c.lineTo(-4 + b, 7); c.closePath(); c.fill(); c.restore();
+      c.save(); c.translate(px, py); c.rotate(a); const b = Math.sin(t / 260) * 3; c.lineJoin = c.lineCap = 'round'; for (const [w, k2] of [['rgba(0,0,0,.75)', 7], [color, 2.5]]) { c.strokeStyle = w; c.lineWidth = k2; c.beginPath(); c.moveTo(-5 + b, -11); c.lineTo(6 + b, 0); c.lineTo(-5 + b, 11); c.moveTo(-13 + b, -7); c.lineTo(-6 + b, 0); c.lineTo(-13 + b, 7); c.stroke(); } c.restore();
     }
   }
 
@@ -178,7 +219,7 @@ export function mount(ctx, first) {
     if (can) {
       const s = ((g.speed || 4.1) * dt) / 1000, was = [me.x, me.y]; me.d = Math.round(((Math.atan2(y, x) / TAU + 1) % 1) * 255);
       if (g.dead) { me.x = Math.max(1.5, Math.min(W - 1.5, me.x + x * s)); me.y = Math.max(1.5, Math.min(H - 1.5, me.y + y * s)); } else [me.x, me.y] = step([me.x, me.y], x * s, y * s, g.shut);
-      const w = Math.hypot(me.x - was[0], me.y - was[1]); me.go = w > 0.001; const q = Math.floor(me.step * 2); me.step = (me.step + w * 0.55) % 1000; if (!g.dead && Math.floor(me.step * 2) !== q) sfx('foot');
+      const w = Math.hypot(me.x - was[0], me.y - was[1]); me.go = w > 0.001; const q = Math.floor(me.step * 2.6); me.step = (me.step + w * 0.55) % 1000; if (!g.dead && Math.floor(me.step * 2.6) !== q) sfx('foot');
     }
     const key = `${me.x.toFixed(2)},${me.y.toFixed(2)},${me.go}`;
     if (seat >= 0 && t - me.sent > 82 && key !== me.was && (g.phase === 'roam' || g.phase === 'hide') && g.inside < 0 && me.warp >= 0) { me.sent = t; me.was = key; ctx.send({ t: 'p', x: +me.x.toFixed(2), y: +me.y.toFixed(2), d: me.d, go: me.go }, true); }
@@ -197,7 +238,7 @@ export function mount(ctx, first) {
     const t = now(), here = new Set();
     for (const [s, x, y, d, f] of m.p) { here.add(s); let o = them.get(s); if (!o) them.set(s, (o = { s, x: x / 100, y: y / 100, q: [], step: Math.random() * 9, a: 0 })); if (o.gone) { o.q = []; o.x = x / 100; o.y = y / 100; } o.gone = false; o.q.push({ t, x: x / 100, y: y / 100, d, f }); if (o.q.length > 12) o.q.shift(); }
     for (const [s, o] of them) if (!here.has(s)) o.gone = true;
-    bodies = m.b.map(([s, x, y]) => ({ s, x: x / 100, y: y / 100 }));
+    prints = (m.f || []).map((q) => [q[0] / 100, q[1] / 100, q[2], q[3]]); bodies = m.b.map(([s, x, y]) => ({ s, x: x / 100, y: y / 100 }));
     if (m.me && m.me[2] !== me.warp) { me.x = m.me[0] / 100; me.y = m.me[1] / 100; me.warp = m.me[2]; me.was = ''; }
   }
 
@@ -259,7 +300,7 @@ export function mount(ctx, first) {
     shutMap(); let kind = 'doors';
     const close = h('button.icon', { 'aria-label': 'Close', onclick: () => shutMap() }, icon('close')), body = h('div.hw-mapb');
     const draw = () => fill(body, plan(curse && ((i) => { act({ a: 'curse', k: kind, to: i }); shutMap(); })), curse ? [h('p', null, kind === 'doors' ? 'Tap a room to lock its doors' : 'Tap a room, everybody in it hears a ghost'), h('div.hw-curses', null, h('button.btn', { cls: kind === 'doors' ? 'on' : '', onclick: () => { kind = 'doors'; draw(); } }, icon('lock'), 'Lock doors'), h('button.btn', { cls: kind === 'knock' ? 'on' : '', onclick: () => { kind = 'knock'; draw(); } }, icon('knock'), 'False knock'), h('button.btn.red', { onclick: () => { act({ a: 'curse', k: 'dark' }); shutMap(); } }, icon('off'), 'Lights out'), h('button.btn.red', { onclick: () => { act({ a: 'curse', k: 'cold' }); shutMap(); } }, icon('cold'), 'Freeze'))]
-      : h('p', null, g.jobs.some((j) => !j.ok) ? 'The yellow signs are your work' : 'Your work is done, help to find the Hollow'));
+      : h('p', null, g.jobs.some((j) => !j.ok) ? 'The gold signs are your work' : 'Your work is done, help to find the Hollow'));
     draw(); map = h('div.hw-map', { onclick: (e) => { if (e.target === map) shutMap(); } }, h('div.hw-mapc', { cls: curse ? 'foe' : '' }, h('div.hj-top', null, h('b', null, curse ? 'Pick a curse' : 'The hotel'), close), body)); root.append(map); buzz('tick');
   }
   const shutMap = () => { map?.remove(); map = null; };
@@ -276,7 +317,7 @@ export function mount(ctx, first) {
     fill(jobsBox, h('b', null, g.dead ? 'You are a ghost' : foe ? (hunt ? 'Catch everybody' : 'Pretend to work') : hunt ? 'Run. Work brings dawn closer' : `Your work ${ok} of ${g.jobs.length}`), !(hunt && foe) && (wide ? g.jobs : g.jobs.filter((j) => !j.ok).sort((a, b) => dist(JOBS[a.j]) - dist(JOBS[b.j])).slice(0, 2)).map((j) => { const q = JOBS[j.j]; return h('span', { cls: j.ok ? 'ok' : '' }, `${ROOMS.find((r) => r.id === q.room).name}: ${q.name}`); }), !(hunt && foe) && g.jobs.length > 2 && h('small', null, wide ? 'Show less' : 'Show all'));
   }
   function second() { // ten times a second: clocks and buttons
-    if (!alive || !root.isConnected) return; setTimeout(second, 100);
+    if (!alive || !root.isConnected) { hum(0); return; } setTimeout(second, 100); hum(g.over ? 0 : g.dark || g.cold ? 0.8 : 0.35);
     const n = left(g.night); time.textContent = ['roam', 'hide'].includes(g.phase) ? clock(n) : ''; time.classList.toggle('low', n < 60000);
     const t = left(g.left), cd = veil.querySelector('[data-t]'); if (cd) { cd.textContent = Math.ceil(t / 1000); const b = veil.querySelector('.hm-line i'); if (b) b.style.width = `${Math.min(100, (t / (+b.dataset.of || 1)) * 100)}%`; }
     if (g.cold && !g.over) alarm.replaceChildren(icon('cold'), h('span', null, `The hotel is freezing: ${Math.ceil(left(g.cold.left) / 1000)}`), h('small', null, `Open both valves: ${VALVES.map((q, i) => `${ROOMS.find((r) => r.id === q.room).name}${g.cold.ok[i] ? ' is open' : ''}`).join(', ')}`)); else if (g.dark && !g.over) alarm.replaceChildren(icon('off'), h('span', null, 'The lights are out'), h('small', null, 'Turn them on in the Power room')); else if (g.phase === 'hide') alarm.replaceChildren(icon('claw'), h('span', null, `${g.role === 'hollow' ? 'You wake up in' : 'Run and hide'} ${Math.ceil(left(g.left) / 1000)}`)); else alarm.replaceChildren();
@@ -285,15 +326,16 @@ export function mount(ctx, first) {
     buttons();
     if (g.opts.hunt && g.phase === 'roam' && g.role !== 'hollow' && !g.over) { let low = 99; for (const o of them.values()) if (o.foe && !o.gone) low = Math.min(low, dist(o)); if (low < 7 && now() - heart > 380 + low * 90) { heart = now(); sfx('heart'); buzz('light'); } }
   }
-  const portrait = (kind, color) => { const e = h('div.hw-pic', { cls: kind, style: { '--pc': color || '#fff' } }, h('img', { src: `/img/hollow-p-${kind}.webp`, alt: '' })); return e; };
+  const scene = (kind) => h('div.hw-scene', null, h('img', { src: `/img/hollow-p-${kind}.webp`, alt: '' }));
   function role() {
-    const r = seat < 0 ? null : g.role, [title, text, pic] = ROLE[r] || ['Watching', 'You watch this night. Sit down in the next one.', 'ghost'], hunt = g.opts.hunt, pack = r === 'hollow' ? g.roles.map((x, s) => (x === 'hollow' && s !== seat ? s : -1)).filter((s) => s >= 0) : [];
+    const r = seat < 0 ? null : g.role, [title, text, pic] = ROLE[r] || ['Watching', 'You watch this night. Sit down in the next one.', 'guest'], hunt = g.opts.hunt, pack = r === 'hollow' ? g.roles.map((x, s) => (x === 'hollow' && s !== seat ? s : -1)).filter((s) => s >= 0) : [];
     veil.className = `hw-over role ${r === 'hollow' ? 'foe' : ''}`; const count = g.opts.hunt ? 0 : (g.n >= 9 ? 2 : 1) + (g.opts.more && g.n >= 7 ? 1 : 0);
-    fill(veil, h('div.hw-small', null, 'You are'), h('h1', null, title), portrait(pic, mine()), h('p', null, hunt ? (r === 'hollow' ? 'Catch the guests. Everybody you catch hunts with you.' : 'Run, hide, slam doors. Whoever is caught hunts too. Last until dawn.') : text), pack.length ? h('div.hw-pack', null, h('span', null, 'With you'), pack.map((s) => h('div', null, ava(v.seats[s], 34), h('b', null, v.seats[s].name)))) : count ? h('div.hw-small', null, `${count === 1 ? 'One of you is' : `${count} of you are`} Hollow`) : '');
+    fill(veil, scene(pic), h('div.hw-small', null, 'You are'), h('h1', null, title), h('p', null, hunt ? (r === 'hollow' ? 'Catch the guests. Everybody you catch hunts with you.' : 'Run, hide, slam doors. Whoever is caught hunts too. Last until dawn.') : text), pack.length ? h('div.hw-pack', null, h('span', null, 'With you'), pack.map((s) => h('div', null, ava(v.seats[s], 34), h('b', null, v.seats[s].name)))) : count ? h('div.hw-small', null, `${count === 1 ? 'One of you is' : `${count} of you are`} Hollow`) : '');
   }
 
   // ---------------------------------------------------------------- the meeting
   let pickOf = null, drawn = '', field = null, talkBox = null, talked = -1;
+  const faces = {};
   function meeting() {
     const m = g.meet || {}, vote = g.phase === 'vote', can = vote && seat >= 0 && !g.dead && g.mine == null, n = v.seats.length;
     if (!field) {
@@ -304,9 +346,9 @@ export function mount(ctx, first) {
     if (key !== drawn) {
       drawn = key; const total = vote ? (v.time || 45) * 1000 : 11000, kept = talkBox.scrollTop, focus = document.activeElement === field;
       const title = m.body != null ? [h('b', null, `${name(m.by)} found ${name(m.body) === 'You' ? 'your body' : name(m.body)}`), h('span', null, `${m.room}, taken about ${m.ago} ${m.ago === 1 ? 'second' : 'seconds'} ago`)] : [h('b', null, `${name(m.by)} rang the bell`), h('span', null, m.gone?.length ? 'Look who is missing' : 'Everybody is here')];
-      veil.className = `hw-over meet${n > 8 ? ' many' : ''}`;
+      veil.className = `hw-over meet${n > 8 ? ' many' : ''}`; const word = (p, s, out) => (out ? (m.gone?.includes(s) ? 'Taken' : 'Gone') : g.roles[s] === 'hollow' ? 'Hollow' : g.voted[s] ? 'Voted' : vote ? 'Thinking' : 'Here');
       fill(veil, h('div.hm-head', null, h('div.grow', null, title), h('div.hm-clock', { cls: vote ? 'vote' : '' }, h('b', { 'data-t': '' }, Math.ceil(left(g.left) / 1000)), h('span', null, vote ? 'Vote' : 'Talk'))), h('div.hm-line', null, h('i', { 'data-of': total })),
-        h('div.hm-grid', null, v.seats.map((p, s) => { const out = !g.alive[s]; return h('button.hm-p', { cls: `${out ? 'out' : ''} ${pickOf === s ? 'on' : ''} ${g.mine === s ? 'my' : ''}`, style: { '--pc': PC[s] }, disabled: out || !can, onclick: () => { pickOf = pickOf === s ? null : s; buzz('tick'); meeting(); } }, ava(p, n > 8 ? 34 : 40), h('div.grow', null, h('b.cut', null, s === seat ? 'You' : p.name), h('span', null, out ? (m.gone?.includes(s) ? 'Taken tonight' : 'Gone') : g.roles[s] === 'hollow' ? 'Hollow' : g.voted[s] ? 'Voted' : vote ? 'Thinking' : 'Here')), g.voted[s] && !out && icon('check')); })),
+        h('div.hm-grid', { cls: n < 7 ? 'few' : '' }, v.seats.map((p, s) => { const out = !g.alive[s]; return h('button.hm-p', { cls: `${out ? 'out' : ''} ${pickOf === s ? 'on' : ''} ${g.mine === s ? 'my' : ''}`, style: { '--pc': PC[s] }, disabled: out || !can, 'data-s': s, onclick: () => { pickOf = pickOf === s ? null : s; buzz('tick'); meeting(); } }, (faces[s] ||= bust(s)), h('div', null, h('b.cut', null, s === seat ? 'You' : p.name), h('span', null, word(p, s, out))), g.voted[s] && !out && icon('check')); })),
         talkBox, seat >= 0 && !g.dead && h('div.hm-chips', null, ['Where was it?', `I was in the ${ROOMS[Math.floor(Math.random() * ROOMS.length)].name}`, pickOf != null && pickOf !== seat ? `It is ${v.seats[pickOf].name}` : 'I did not see anything', 'Skip this one'].map((t, i) => h('button', { onclick: () => speak(i === 1 ? `I was in the ${me.last || 'Lobby'}` : t) }, i === 1 ? `I was in the ${me.last || 'Lobby'}` : t))),
         seat >= 0 && h('div.hm-say', null, field, h('button.icon', { 'aria-label': 'Send', onclick: () => speak() }, icon('send'))),
         h('div.hm-foot', null, seat < 0 || g.dead ? h('p', null, g.dead ? 'Ghosts can not vote, but they can talk to each other' : 'You are watching') : !vote ? h('p', null, 'Talk first, the vote comes in a moment') : g.mine != null ? h('p', null, g.mine < 0 ? 'You skipped' : `You voted for ${name(g.mine)}`) : [h('button.btn', { onclick: () => act({ a: 'vote', to: -1 }) }, 'Skip'), h('button.btn.red', { disabled: pickOf == null, onclick: () => act({ a: 'vote', to: pickOf }) }, pickOf == null ? 'Tap a name' : `Vote ${name(pickOf) === 'You' ? 'yourself' : name(pickOf)}`)]));
@@ -317,11 +359,12 @@ export function mount(ctx, first) {
   function verdict() {
     const o = g.out, s = o.s, votes = g.votes || [], who = (x) => votes.map((q, i) => (q === x ? i : -1)).filter((i) => i >= 0);
     veil.className = `hw-over out${o.hollow ? ' foe' : ''}`; const rows = [...new Set(votes.filter((x) => x != null))].sort((a, b) => who(b).length - who(a).length);
-    fill(veil, s >= 0 ? portrait(o.hollow ? 'hollow' : 'guest', PC[s]) : h('div.hw-none', null, icon('skip')), h('h1', null, s < 0 ? (o.tie ? 'It is a tie' : 'Nobody goes') : `${name(s)} ${s === seat ? 'are' : 'is'} out`), h('p', null, s < 0 ? 'The night goes on' : o.hollow == null ? 'Nobody knows if it was right' : o.hollow ? 'There was a ghost inside' : 'That was a real guest'), o.left != null && h('div.hw-small', null, o.left === 0 ? 'No Hollow is left' : `${o.left} Hollow ${o.left === 1 ? 'is' : 'are'} still here`),
+    fill(veil, s >= 0 ? (o.hollow ? scene('hollow') : bust(s, '.hw-bust')) : h('div.hw-none', null, icon('skip')), h('h1', null, s < 0 ? (o.tie ? 'It is a tie' : 'Nobody goes') : `${name(s)} ${s === seat ? 'are' : 'is'} out`), h('p', null, s < 0 ? 'The night goes on' : o.hollow == null ? 'Nobody knows if it was right' : o.hollow ? 'Nobody was left behind that face' : 'That was a real guest'), o.left != null && h('div.hw-small', null, o.left === 0 ? 'No Hollow is left' : `${o.left} Hollow ${o.left === 1 ? 'is' : 'are'} still here`),
       h('div.hw-votes', null, rows.map((x) => h('div', null, h('b.cut', null, x < 0 ? 'Skip' : name(x)), h('span', null, who(x).map((i) => ava(v.seats[i], 24)))))));
   }
   async function taken(e) { // the last thing one sees
-    shake = 700; flash = 500; veil.className = 'hw-over taken'; fill(veil, portrait('hollow'), h('h1', null, 'Taken'), h('p', null, `${v.seats[e.s].name} is Hollow. You are a ghost now: walk through walls, finish your work, and knock to warn the others.`)); await wait(3600); if (veil.classList.contains('taken')) { veil.className = 'hw-over'; fill(veil); }
+    shake = 700; flash = 500; sfx('scream'); buzz('error'); veil.className = 'hw-over taken'; fill(veil, scene('taken'), h('h1', null, 'Taken'), h('p', null, `${v.seats[e.s].name} is Hollow`)); await wait(1900); if (!veil.classList.contains('taken')) return;
+    veil.className = 'hw-over taken after'; fill(veil, scene('ghost'), h('h1', null, 'You are a ghost now'), h('p', null, 'Walk through walls, finish your work, and knock to warn the others.')); await wait(4600); if (veil.classList.contains('after')) { veil.className = 'hw-over'; fill(veil); }
   }
 
   // ---------------------------------------------------------------- news from the server
@@ -337,7 +380,7 @@ export function mount(ctx, first) {
   function news(e) {
     const it = e.e, foe = g.role === 'hollow';
     if (it === 'start') sfx('night');
-    else if (it === 'roam') { sfx('roam'); if (seat >= 0) say(g.opts.hunt ? (foe ? 'Catch them' : 'They are coming') : g.dead ? 'Finish your work, ghosts count too' : foe ? 'Get somebody alone, then take them' : 'Put your thumb down and drag to walk. Follow the yellow arrow', 5200, 'walk'); }
+    else if (it === 'roam') { sfx('roam'); if (seat >= 0) say(g.opts.hunt ? (foe ? 'Catch them' : 'They are coming') : g.dead ? 'Finish your work, ghosts count too' : foe ? 'Get somebody alone, then take them' : 'Put your thumb down and drag to walk. Follow the gold arrow', 5200, 'walk'); }
     else if (it === 'hide') { sfx('roam'); if (seat >= 0 && !foe) say('Drag your thumb to walk. Hide', 5000, 'walk'); }
     else if (it === 'take') { if (e.to === seat) { sfx('take'); buzz('error'); card?.shut(); shutMap(); taken(e); } else if (e.s === seat) { sfx('take'); buzz('heavy'); flash = 260; say(`${v.seats[e.to].name} is taken. Walk away`); } else { sfx('take'); buzz('error'); flash = 300; shake = 400; say(`${v.seats[e.s].name} took ${v.seats[e.to].name}. Report it`, 5000, 'bad'); } }
     else if (it === 'turn') { sfx(e.to === seat || e.s === seat ? 'take' : 'curse'); if (e.to === seat) { flash = 500; shake = 500; buzz('error'); card?.shut(); say('You are Hollow now. Hunt with them', 4000, 'bad'); } else say(`${v.seats[e.to].name} is caught`, 2200, 'bad'); }
@@ -354,4 +397,9 @@ export function mount(ctx, first) {
   return { live: true, render, snap, play: async () => {} };
 }
 
+// The picture over the last list: the Hollow itself, or those who saw the morning.
+export function finale(v) {
+  const g = v.g, evil = g.win === 'hollow'; if (evil) return h('div.hw-fin.foe', null, h('img', { src: '/img/hollow-p-hollow.webp', alt: '' }));
+  const all = g.roles.map((_, s) => s).filter((s) => g.roles[s] !== 'hollow'), up = all.filter((s) => g.alive[s]), row = (up.length ? up : all).slice(0, 5), k = row.length, e = h('div.hw-fin', null, row.map((s, i) => { const b = bust(s), off = i - (k - 1) / 2; b.style.cssText = `left:${50 + off * (k > 3 ? 18 : 25)}%;z-index:${9 - Math.round(Math.abs(off) * 2)};transform:translateX(-50%) scale(${1 - Math.abs(off) * 0.09});filter:brightness(${1 - Math.abs(off) * 0.16}) saturate(.8)`; return b; })); return e;
+}
 export { headline, why, score } from './hollowtext.js';

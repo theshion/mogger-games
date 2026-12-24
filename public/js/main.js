@@ -63,7 +63,7 @@ function on(m) {
 // ---------------------------------------------------------------- telegram around the app
 const BARS = { air: '#04100d', home: '#0b0b0c', uno: '#0a0228', ludo: '#1b2a99', snakes: '#0b0c0f', mafia: '#0d0d0e', day: '#e6e2d6' };
 const paintBars = (c) => { const t = tg(); try { t?.setHeaderColor?.(c); t?.setBackgroundColor?.(c); t?.setBottomBarColor?.(c); } catch { /* old Telegram */ } };
-BARS.hollow = '#050b0d';
+BARS.hollow = '#060606';
 function light(day) { if ((document.body.dataset.at === 'day') === day) return; day ? document.body.dataset.at = 'day' : delete document.body.dataset.at; paintBars(BARS[day ? 'day' : 'mafia']); }
 function chrome() {
   const t = tg(), w = S.room?.game || 'home';
@@ -170,11 +170,12 @@ const HOW = {
   snakes: ['Roll, walk, and be the first on square 150. The map has five floors, from the pit up to the sky.', ['Ladders', 'Take you up.'], ['Snakes', 'Take you down.'], ['A six', 'You roll again. Three in a row lose the turn.'], ['The last square', 'Rolled too much? You bounce back.'], ['Whole map', 'The map follows whoever moves. Drag it to look around, or tap Whole map.'], ['Small board', 'A house rule for the old board with 100 squares, a shorter game.'], ['Power-ups', 'Walk onto one to keep it, up to three. Use one before you roll.']],
 };
 HOW.hollow = ['A night in an old hotel. Everybody walks around at the same time, but one of you is Hollow: a ghost is inside.',
-  ['Walk', 'Put your thumb anywhere on the screen and drag.'], ['Guests', 'The yellow signs are your work. Stand there and press Work. When all the work is done, you win.'],
+  ['Walk', 'Put your thumb anywhere on the screen and drag.'], ['Guests', 'The gold signs are your work. Stand there and press Work. When all the work is done, you win.'],
   ['The Hollow', 'Looks like everybody else. Alone with somebody it can take them. It can also walk through mirrors and curse the hotel.'],
+  ['Footprints', 'After a taking, the Hollow leaves black footprints for a few seconds. They do not tell who it was, but they tell where it went.'],
   ['Report', 'You found somebody on the floor? Press Report. Everybody comes together, talks and votes one person out.'], ['Bell', 'No body, but you saw something? Ring the bell in the lobby, once a night.'],
-  ['Taken?', 'You are a ghost now. Fly through walls, finish your work, and knock to warn the others.'], ['Lights out', 'Go to the Power room and turn all switches up.'], ['Freezing', 'Two valves, in the Kitchen and the Boiler room, have to be opened within 45 seconds, both at nearly the same time.'],
-  ['Guests win', 'when all work is done, every Hollow is out, or dawn comes.'], ['The Hollow wins', 'when it is as many as the guests, or the hotel freezes.'], ['Infected', 'No votes: whoever is caught hunts too. Slam doors and last until dawn.']];
+  ['When you are taken', 'You are a ghost now. Fly through walls, finish your work, and knock to warn the others.'], ['Lights out', 'Go to the Power room and turn all switches up.'], ['Freezing', 'Two valves, in the Kitchen and the Boiler room, have to be opened within 45 seconds, both at nearly the same time.'],
+  ['Guests win', 'When all the work is done, every Hollow is out, or dawn comes.'], ['The Hollow wins', 'When it is as many as the guests, or the hotel freezes.'], ['Infected', 'No votes: whoever is caught hunts too. Slam doors and last until dawn.']];
 const howTo = (k) => sheet([h('h2', null, `How to play ${S.games[k].title}`), HOW[k].map((p) => h('p', null, Array.isArray(p) ? [h('b', null, `${p[0]}: `), p[1]] : p)), k === 'mafia' && mafia.allRoles(), h('button.btn', { onclick: closeSheet }, 'Got it')], { w: k });
 
 function loadTop() { S.top.list = null; send({ t: 'top', game: S.top.game, span: S.top.span }); }
@@ -316,9 +317,9 @@ function result(v) {
   const B = BOARDS[v.game];
   sfx(won || v.you < 0 ? 'win' : 'lose'); buzz(won ? 'success' : 'light');
   app.append(h('div.end', null,
-    won && h('div.bits', { 'aria-hidden': 'true' }, Array.from({ length: 12 }, () => h('i', { style: { left: `${4 + Math.random() * 88}%`, top: `${4 + Math.random() * 34}%`, '--z': `${10 + Math.random() * 26}px`, 'animation-delay': `${-Math.random() * 4}s` } }))),
+    won && !B.finale && h('div.bits', { 'aria-hidden': 'true' }, Array.from({ length: 12 }, () => h('i', { style: { left: `${4 + Math.random() * 88}%`, top: `${4 + Math.random() * 34}%`, '--z': `${10 + Math.random() * 26}px`, 'animation-delay': `${-Math.random() * 4}s` } }))),
     h('div.scroll', null,
-      h('div.champ', { style: { zoom: best.length > 6 ? 0.34 : best.length > 2 ? 0.46 : best.length > 1 ? 0.72 : 1 } }, best.map((s) => h('div.ringed', null, ava(v.seats[s]), h('img', { src: '/img/home-art.webp', alt: '' })))),
+      B.finale ? B.finale(v) : h('div.champ', { style: { zoom: best.length > 6 ? 0.34 : best.length > 2 ? 0.46 : best.length > 1 ? 0.72 : 1 } }, best.map((s) => h('div.ringed', null, ava(v.seats[s]), h('img', { src: '/img/home-art.webp', alt: '' })))),
       h('h1', null, B.headline ? B.headline(v.g) : won ? 'You won' : `${names.join(' + ')} won`),
       B.why && h('p', { style: { margin: '-2px 0 10px', color: 'var(--dim)' } }, B.why(v.g)),
       v.xp > 0 && h('div.pls', null, `+${v.xp} XP${v.coins ? ` · +${v.coins} coins` : ''}`),

@@ -75,6 +75,18 @@ test('taking, finding, talking, voting', () => {
   assert.match(headline(H.view(g, b)), /guests won/); assert.ok(why(g)); for (let s = 0; s < 6; s++) assert.ok(score(H.view(g, s), s));
 });
 
+test('the Hollow leaves footprints after a taking, seen only from near, and they dry', () => {
+  const x = night(7, { plain: true }), { g, foe } = x, [a, b, far] = g.roles.map((r, s) => s).filter((s) => s !== foe);
+  for (const s of g.roles.keys()) at(g, s, 48, 45); at(g, a, 9, 5); at(g, foe, 9.4, 5); at(g, b, 11, 5.2);
+  H.tick(g, 100, x.rnd); assert.deepEqual(H.snap(g, b).f, [], 'nothing before');
+  g.cool[foe] = 0; act(x, foe, { a: 'take', to: a });
+  for (let i = 0; i < 8; i++) { at(g, foe, 9 + i * 0.5, 5); H.tick(g, 100, x.rnd); }
+  const f = H.snap(g, b).f; assert.ok(f.length >= 4 && f.length <= 8, `${f.length} prints`); assert.ok(f.every((q) => q.length === 4), 'where, which way, how wet: not who');
+  assert.deepEqual(H.snap(g, far).f, [], 'nobody far away gets them');
+  at(g, foe, 48, 45); for (let i = 0; i < 90; i++) H.tick(g, 100, x.rnd); const n = g.steps.length; at(g, foe, 48, 47); H.tick(g, 100, x.rnd); assert.equal(g.steps.length, n, 'the shoes are dry');
+  for (let i = 0; i < 170; i++) H.tick(g, 100, x.rnd); assert.equal(g.steps.length, 0, 'the floor is dry');
+});
+
 test('a tie sends nobody away, and nobody is told in a secret game', () => {
   const x = night(6, { silent: true }, 8), { g, foe, rnd } = x, crew = g.roles.map((r, s) => s).filter((s) => s !== foe);
   g.now += 13000; at(g, crew[0], 29, 30.5); act(x, crew[0], { a: 'bell' }); assert.equal(g.bells[crew[0]], 0);
