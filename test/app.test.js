@@ -267,6 +267,23 @@ test('Dead Air in the group chat: secrets in a window, one message a round, a vo
   assert.match((await press(82, `t:again:${code}:air`)).text, /open again/);
 });
 
+test('one table for each game in a group, a second request sits down at the first', { timeout: 30000 }, async () => {
+  calls.length = 0;
+  const gc = { id: -1004444, type: 'supergroup' }, say = (n, text) => updates.push({ update_id: id++, message: { message_id: ++mid, chat: gc, from: who(n), text } });
+  const press = (n, data) => { const qid = `o${id}`; updates.push({ update_id: id++, callback_query: { id: qid, from: who(n), data, message: { message_id: 1, chat: gc } } }); return until(() => sent('answerCallbackQuery', (b) => b.callback_query_id === qid)); };
+  const codes = () => new Set([...JSON.stringify(calls).matchAll(/<code>([A-Z0-9]{5})<\/code>/g)].map((x) => x[1])), note = (re) => until(() => sent('sendMessage', (b) => b.chat_id === gc.id && re.test(b.text)));
+  say(91, '/deadair short'); await until(() => codes().size === 1); const [code] = codes();
+  await new Promise((r) => setTimeout(r, 200));
+  say(92, '/deadair long'); await note(/already has an open table here. You are in/);
+  await press(93, 'new:air:classic'); await until(() => calls.filter(([m, b]) => m === 'sendMessage' && /already has an open table/.test(b.text)).length === 2);
+  assert.equal(codes().size, 1); assert.equal((await press(94, `t:join:${code}`)).text, 'You are in');
+  assert.match((await press(92, `t:start:${code}`)).text, /Only the host/);
+  assert.equal((await press(91, `t:start:${code}`)).text, 'Here we go');
+  say(95, '/deadair'); await note(/being played here right now/); assert.equal(codes().size, 1);
+  say(95, '/ludo'); await until(() => codes().size === 2);
+  say(91, '/close'); await note(/closed/);
+});
+
 test('the store: coins, items, Stars once and back', async () => {
   const dm = { id: 41, type: 'private' }, from = { id: 41, first_name: 'A' }, write = (more) => updates.push({ update_id: id++, message: { message_id: 1, chat: dm, from, ...more } });
   const press = (data) => { const qid = `s${id}`; updates.push({ update_id: id++, callback_query: { id: qid, from, data, message: { message_id: 1, chat: dm } } }); return until(() => sent('answerCallbackQuery', (b) => b.callback_query_id === qid)); };

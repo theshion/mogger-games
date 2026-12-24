@@ -71,16 +71,35 @@ export async function sendTable(room, more = '', extra = {}) {
   const old = room.chat.msg;
   room.chat.msg = 0; room.chat.text = tableText(room) + more;
   const m = await photo(room.chat.id, room.game, room.chat.text, tableKeys(room), { ...(room.chat.topic ? { message_thread_id: room.chat.topic } : {}), ...extra });
-  room.chat.msg = m.message_id;
+  room.chat.msg = m.message_id; room.chat.sent = Date.now();
   if (old) api('deleteMessage', { chat_id: room.chat.id, message_id: old }).catch(() => {});
   hooks.changed(room); // somebody may have joined meanwhile
+}
+const POST_AGAIN = 30e3, HOST_GONE = 5 * 60e3;
+// A short note that leaves after a minute.
+async function hint(where, m, text) {
+  const x = await api('sendMessage', { chat_id: where.id, text, ...(m ? { reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true } } : {}), ...(m?.is_topic_message ? { message_thread_id: m.message_thread_id } : {}) });
+  setTimeout(() => api('deleteMessage', { chat_id: where.id, message_id: x.message_id }).catch(() => {}), 60e3).unref();
+}
+async function joinFirst(room, where, user, m, extra) {
+  const quiet = Date.now() - room.active > HOST_GONE;
+  let sits = room.seatOf(user.uid) >= 0;
+  if (!sits && chat.inChat(room)) try { await chat.sit(room, user); sits = room.seatOf(user.uid) >= 0; } catch (e) { if (e.constructor !== Error) throw e; } // has to start the bot first, or plays elsewhere
+  if (sits && quiet && room.host !== user.uid) { room.host = user.uid; room.changed(); } // nobody has touched it for a while, so somebody else may start it
+  const text = `${TITLES[room.game]} already has an open table here. ${sits ? 'You are in' : 'Tap Join'}.`;
+  if (Date.now() - (room.chat.sent || 0) < POST_AGAIN) return hint(where, m, text);
+  return sendTable(room, `\n\n<i>${esc(text)}</i>`, extra);
 }
 async function openTable(where, game, mode, from, m) {
   if (!me.inline || !me.direct) await meet().catch(() => {}); // perhaps it was just switched on
   const user = db.login(from), extra = m ? { reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true } } : {};
   const mine = [...rooms.values()].find((r) => r.chat?.id === where.id && r.phase === 'lobby' && r.host === user.uid && r.game === game && r.chat.msg);
   if (mine) { if (mode !== 'classic' && mine.humans().length <= (GAMES[game].modes[mode].seats || 99)) mine.setMode(mode); return sendTable(mine, '', extra); }
-  const room = new Room({ game, mode, chat: { id: where.id, ...(where.username ? { name: where.username } : {}), ...(m?.is_topic_message ? { topic: m.message_thread_id } : {}) }, host: user.uid });
+  // One table for each game in a group: whoever asks for a second one sits down at the first.
+  const here = [...rooms.values()].filter((r) => r.chat?.id === where.id && r.game === game), playing = here.find((r) => r.phase === 'play' && chat.inChat(r)), first = here.find((r) => r.phase === 'lobby' && r.humans().length < r.cap);
+  if (playing) return hint(where, m, `${TITLES[game]} is being played here right now. Wait for the end, or pick another game.`);
+  if (first) return joinFirst(first, where, user, m, extra);
+  const room = new Room({ game, mode, chat: { id: where.id, sent: Date.now(), ...(where.username ? { name: where.username } : {}), ...(m?.is_topic_message ? { topic: m.message_thread_id } : {}) }, host: user.uid });
   try { if (chat.inChat(room)) await chat.sit(room, user).catch((e) => { if (!e.url) throw e; }); await sendTable(room, '', extra); } catch (e) { room.close(); throw e; }
   if (game === 'uno') chat.makePack(user.uid);
 }
