@@ -239,6 +239,34 @@ test('Mafia in the group chat: private roles, votes in the group, a result', { t
   assert.match((await press(62, `t:again:${code}:mafia`)).text, /open again/);
 });
 
+test('Dead Air in the group chat: secrets in a window, one message a round, a vote, a result', { timeout: 110000 }, async () => {
+  calls.length = 0;
+  const gc = { id: -1003333, type: 'supergroup', username: 'latenightgc' }, four = [81, 82, 83, 84], here = ([, b]) => b.chat_id === gc.id;
+  const press = (n, data) => { const qid = `a${id}`; updates.push({ update_id: id++, callback_query: { id: qid, from: who(n), data, message: { message_id: 1, chat: gc } } }); return until(() => sent('answerCallbackQuery', (b) => b.callback_query_id === qid)); };
+  updates.push({ update_id: id++, message: { message_id: ++mid, chat: gc, from: who(81), text: '/deadair short' } });
+  const code = await until(() => /<code>([A-Z0-9]{5})<\/code>/.exec(JSON.stringify(calls.filter(([m]) => m === 'sendPhoto')))?.[1]);
+  assert.match(JSON.stringify(calls), /t\.me\/latenightgc\?videochat/);
+  assert.match((await press(81, `t:start:${code}`)).text, /at least/);
+  for (const n of [82, 83, 84]) assert.equal((await press(n, `t:join:${code}`)).text, 'You are in');
+  assert.equal((await press(81, `t:start:${code}`)).text, 'Here we go');
+  const role = {}; for (const n of four) { const a = await press(n, `a:${code}:1:me`); assert.ok(a.show_alert); role[n] = /You are the ghost/.test(a.text) ? 'ghost' : 'crew'; }
+  assert.equal(Object.values(role).filter((r) => r === 'ghost').length, 1); assert.match((await press(71, `a:${code}:1:me`)).text, /not in this game/);
+  const ghost = four.find((n) => role[n] === 'ghost'), g = four.indexOf(ghost), kinds = new Set();
+  const step = () => Math.max(1, ...[...JSON.stringify(calls).matchAll(new RegExp(`a:${code}:(\\d+):`, 'g'))].map((x) => +x[1])), over = () => calls.find(([, b]) => new RegExp(`t:again:${code}:air`).test(JSON.stringify(b)));
+  let done = 0;
+  for (const end = Date.now() + 90000; Date.now() < end && !over();) {
+    const s = step(); if (s === done) { await new Promise((r) => setTimeout(r, 60)); continue; }
+    const post = await until(() => calls.findLast((c) => /send/.test(c[0]) && here(c) && JSON.stringify(c[1]).includes(`a:${code}:${s}:`)));
+    const text = post[1].text || post[1].caption || String(post[1].raw); done = s; kinds.add(text.split('\n')[0]);
+    assert.ok(!/undefined|\[object/.test(text), text); assert.ok(!/\p{Emoji_Presentation}/u.test(text));
+    if (/:me"/.test(JSON.stringify(post[1]))) assert.ok((await press(four[0], `a:${code}:${s}:me`)).text.length <= 200);
+    await Promise.all(four.flatMap((n, i) => [press(n, `a:${code}:${s}:r`), press(n, `a:${code}:${s}:p:${i ? 0 : 1}`), press(n, `a:${code}:${s}:n`), press(n, `a:${code}:${s}:v:${n === ghost ? -1 : g}`)]));
+  }
+  assert.match(JSON.stringify(await until(over)), /found the ghost|to sunrise|ghost won/); assert.ok(kinds.size > 2, [...kinds].join());
+  assert.match((await press(81, `a:${code}:1:me`)).text, /over/);
+  assert.match((await press(82, `t:again:${code}:air`)).text, /open again/);
+});
+
 test('the store: coins, items, Stars once and back', async () => {
   const dm = { id: 41, type: 'private' }, from = { id: 41, first_name: 'A' }, write = (more) => updates.push({ update_id: id++, message: { message_id: 1, chat: dm, from, ...more } });
   const press = (data) => { const qid = `s${id}`; updates.push({ update_id: id++, callback_query: { id: qid, from, data, message: { message_id: 1, chat: dm } } }); return until(() => sent('answerCallbackQuery', (b) => b.callback_query_id === qid)); };

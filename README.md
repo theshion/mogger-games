@@ -1,11 +1,12 @@
 # Mogger Games
 
-Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini App and right in the group chat. Live tables for everyone, with each player's name and profile picture.
+Dead Air, Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini App and right in the group chat. Live tables for everyone, with each player's name and profile picture.
 
 ![Mogger Games](public/img/home.jpg)
 
 | Game | Players | Modes |
 | --- | --- | --- |
+| Dead Air | 2 to 12 | Full night, Short night, Long night, Haunted, No ghost |
 | Uno | 2 to 8 | Classic, Stack, Chaos, Speed, Team 2v2 |
 | Ludo | 2 to 4 | Classic, Quick, Hunter, Team 2v2 |
 | Snakes & Ladders | 2 to 6 | Classic, Power-ups, Storm, Knockout |
@@ -13,7 +14,7 @@ Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini App and right in the gr
 
 - Quick match, private tables with a code and an invite link, or games against the computer
 - House rules and seconds a turn, chosen by the host
-- In groups: `/uno`, `/ludo`, `/snakes`, `/mafia` post a table that stays up to date, `/top` shows the best players of the group
+- In groups: `/deadair`, `/uno`, `/ludo`, `/snakes`, `/mafia` post a table that stays up to date, `/top` shows the best players of the group
 - Coins for finished games and a small store with things to take along to a Mafia table
 - XP, levels, streaks, weekly and all-time ranks, last games
 - Lost connection? Your seat waits, and after two missed turns the computer plays for you until you are back
@@ -31,6 +32,12 @@ git clone https://github.com/theshion/mogger-games && cd mogger-games
 It asks for the bot token (hidden while you paste) and an address. No domain? Press Enter and it uses a free one made from your server's IP address, with HTTPS.
 
 Then in @BotFather: `/mybots` > your bot > Bot Settings > Configure Mini App > Enable Mini App, and send the address the script printed. Also turn on Inline Mode there (Bot Settings > Inline Mode): Uno in the group chat needs it. Then send your bot `/start` once, it makes its own pack of card stickers, which takes a minute or two.
+
+### Dead Air
+
+A game for people who sit in a voice chat together. You run a secret radio station at night, and every phone shows something different, so you win by talking. Each round is a small game: shout orders to each other, find your twin, line up secret numbers, guess who the others think of, press in the same second. One of you is secretly a ghost who wants the signal to die. Find out who, and vote.
+
+It can be played in the app, or right in the group chat with the buttons under the messages: roles, words and numbers open in a small window that only the person who tapped can see, so nobody has to start the bot first. If somebody at the table plays in the chat, everybody gets the rounds that work there. When a voice chat starts in a group that has played before, the bot suggests a game, at most once in 20 hours, and removes the message after a minute.
 
 ### In a group
 
@@ -58,6 +65,6 @@ npm install && DEV=1 npm start   # http://localhost:8080/?guest=Ana  (another na
 npm test
 ```
 
-`server/games/` holds the rules, one file a game. `server/rooms.js` runs the tables, `server/telegram.js` is the bot, `server/chat.js` is Uno in the group chat, `server/town.js` is Mafia there, `server/store.js` is the store, `public/` is the app. The pictures are drawn by the files in `tools/art/`. `DEV=1` lets anyone in without Telegram: never use it on a server.
+`server/games/` holds the rules, one file a game. `server/rooms.js` runs the tables, `server/telegram.js` is the bot, `server/chat.js` is Uno in the group chat, `server/town.js` is Mafia there, `server/airchat.js` is Dead Air there, `server/store.js` is the store, `public/` is the app. The pictures are drawn by the files in `tools/art/`. `DEV=1` lets anyone in without Telegram: never use it on a server.
 
-Fonts: Onest, Syne, Anybody, Gasoek One, Pirata One, Big Shoulders and Space Mono, all under the SIL Open Font License. Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.
+Fonts: Onest, Syne, Anybody, Gasoek One, Pirata One, Big Shoulders, Space Mono, Doto and DSEG7, all under the SIL Open Font License. Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.

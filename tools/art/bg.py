@@ -34,6 +34,13 @@ def mafia():
     k=ink(H,W,51);base=.052+.02*k;sc=.012*((yy%4)<2);sp=np.exp(-((X/.9)**2+((Y+.62)/.45)**2))*.1;c=np.dstack([base-sc+sp]*3);ln=field(H,W,3,77)>3.4;c+=ln[...,None]*.2;out(grain(c,.026),'bg-mafia')
 def day():
     k=ink(H,W,61);c=np.array([.90,.88,.83])*(1-.05*np.clip(k,-2,2)*.7)[...,None];fold=np.exp(-((yy-H*.5)/3)**2)*.16+np.exp(-((xx-W*.5)/2.4)**2)*.10;c-=fold[...,None];out(grain(c,.03),'bg-day')
+def air(h=H,w=W,name='bg-air',S0=26):
+    # a loudspeaker grille in dark green metal, one light far away behind it
+    y,x=np.mgrid[0:h,0:w].astype(float);u=x/S0;v=y/(S0*.866);row=np.floor(v);fx=(u+.5*(row%2))%1-.5;fy=v-row-.5;r=np.hypot(fx,fy*.866);hole=np.clip((.30-r)*S0*.9+.5,0,1);lip=np.clip((r-.27)*9,0,1)*np.clip((.41-r)*9,0,1)*np.clip(.5-fy*2.1-fx*.7,0,1)
+    nx=x/w*2-1;ny=y/h*2-1;g=np.exp(-((nx+.0)**2/.55+(ny+.62)**2/.32));k=field(h,w,220,5);base=np.array([.020,.047,.042])*(1+.16*k)[...,None]+np.array([.018,.075,.062])*g[...,None]
+    deep=np.array([.004,.010,.009])+np.array([.02,.20,.155])*(g**1.8*np.clip(.55+.3*k,0,1))[...,None];c=base*(1-hole[...,None])+deep*hole[...,None]+lip[...,None]*(np.array([.045,.12,.10])*(.35+g)[...,None])
+    c*=(1-.38*np.clip(ny,0,1)**1.2)[...,None];out(grain(c,.014),name)
+def airw(): air(720,1280,'air-w',30)
 def misc():
     h,w=720,1280;Y2,X2=np.mgrid[0:h,0:w].astype(float);x=X2/w*2-1;y=Y2/h*2-1;b=2.6*(np.abs(x)**7*1.1+np.abs(y)**3.4*.95)-2.55+.9*x*y;e,a=chrome(h,w,b,35,250);Image.fromarray((np.dstack([e*245,e*250,np.clip(e*1.03,0,1)*255,a*255])).astype('uint8'),'RGBA').save('out/edge.png')
     a=field(h,w,300,4);bb=field(h,w,300,5);f=warp(field(h,w,220,16),a*140,bb*140);t=np.clip(.16+.16*f+.1*x,0,.52);Image.fromarray((np.clip(grain(ramp(t,[(0,'#080120'),(.14,'#160547'),(.26,'#3a0a7c'),(.36,'#8d1077'),(.46,'#e8372f'),(.55,'#ffa01a')]),.02),0,1)*255).astype('uint8')).save('out/flow.png')

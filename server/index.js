@@ -65,7 +65,7 @@ const handlers = {
     const room = new R.Room({ game: m.game, mode });
     R.enter(c, room);
     if (m.kind === 'bots') {
-      const want = room.G.modes[mode].seats || Math.min(Math.max(+m.players || 2, room.G.min), room.cap);
+      const want = room.G.modes[mode].seats || Math.min(Math.max(+m.players || 2, room.G.modes[mode].least || room.G.min), room.cap);
       while (room.seats.length < want) room.addBot(true);
       room.start();
     }

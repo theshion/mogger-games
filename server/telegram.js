@@ -8,6 +8,8 @@ import { GAMES, TITLES } from './games/index.js';
 import * as chat from './chat.js';
 import * as town from './town.js';
 import * as store from './store.js';
+import { headline, score } from './airtext.js';
+import * as airchat from './airchat.js';
 
 export const me = { id: 0, username: '', direct: false, inline: false };
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -34,8 +36,8 @@ export async function patient(...a) { // waits when Telegram says there were too
 // goes through the bot's private chat, which shows the button there.
 export const link = (start) => (me.direct ? `https://t.me/${me.username}?startapp=${start}` : `https://t.me/${me.username}?start=${start}`);
 
-const COMMANDS = [['play', 'Pick a game'], ['uno', 'Open an Uno table'], ['ludo', 'Open a Ludo table'], ['snakes', 'Open a Snakes & Ladders table'], ['mafia', 'Open a Mafia table'], ['join', 'Join a table, add its code for a certain one'], ['modes', 'All games and modes'], ['roles', 'Who is who in Mafia'], ['top', 'This week\'s best players'], ['profile', 'Your level, coins and items'], ['store', 'Spend your coins'], ['help', 'How it works']];
-const IN_GROUP = [...COMMANDS.slice(0, 6), ['begin', 'Start the game, for the host'], ['invite', 'Call people to the table'], ['skipturn', 'Skip a player who takes too long'], ['leave', 'Leave the table'], ['close', 'Close the table'], ...COMMANDS.slice(6)];
+const COMMANDS = [['play', 'Pick a game'], ['deadair', 'Open a Dead Air table, for voice chats'], ['uno', 'Open an Uno table'], ['ludo', 'Open a Ludo table'], ['snakes', 'Open a Snakes & Ladders table'], ['mafia', 'Open a Mafia table'], ['join', 'Join a table, add its code for a certain one'], ['modes', 'All games and modes'], ['roles', 'Who is who in Mafia'], ['top', 'This week\'s best players'], ['profile', 'Your level, coins and items'], ['store', 'Spend your coins'], ['help', 'How it works']];
+const IN_GROUP = [...COMMANDS.slice(0, 7), ['begin', 'Start the game, for the host'], ['invite', 'Call people to the table'], ['skipturn', 'Skip a player who takes too long'], ['leave', 'Leave the table'], ['close', 'Close the table'], ...COMMANDS.slice(7)];
 const commandList = (list, scope) => ({ commands: list.map(([command, description]) => ({ command, description })), ...(scope ? { scope } : {}) });
 const open = (text, start = '') => ({ text, web_app: { url: `${cfg.url}/${start ? `?start=${start}` : ''}` }, style: 'primary' });
 const cover = (name) => path.join(ROOT, 'public', 'img', `${name}.jpg`);
@@ -53,12 +55,13 @@ export function tableText(room) {
   const names = room.seats.map((s) => (s.bot ? `${s.name} (computer)` : esc(s.name)));
   const head = `<b>${esc(TITLES[room.game])}</b> · ${room.G.modes[room.mode].name}`;
   if (room.phase === 'end' && room.game === 'mafia' && room.chat) return `${head}\n\n${town.endText(room)}`;
+  if (room.phase === 'end' && room.game === 'air') return `${head}\n\n<b>${headline(room.g)}</b>\n<blockquote>${names.map((n, s) => `<b>${n}</b>  ${score(room.g, s)}`).join('\n')}</blockquote>`;
   if (room.phase === 'end') {
     const lines = room.result.map((r) => `<b>${r.place}</b>  ${r.seats.map((s) => names[s]).join(' + ')}`);
     return `${head}\n\n<b>${room.result[0].seats.map((s) => names[s]).join(' + ')} won</b>\n<blockquote>${lines.join('\n')}</blockquote>`;
   }
   const who = names.length ? `<blockquote>${names.map((n, i) => `<b>${i + 1}</b>  ${n}`).join('\n')}</blockquote>` : '<blockquote>Nobody yet, be the first</blockquote>';
-  return room.phase === 'play' ? `${head}\n\n<b>Playing now</b>\n${who}` : `${head}\n\n<b>${names.length < room.cap ? 'Table is open' : 'Table is full'}</b> · ${names.length} of ${room.cap}\n${who}\n${room.game === 'mafia' && names.length < room.G.min ? `<i>${room.G.min - names.length} more to start, or add computer players</i>` : chat.inChat(room) ? `<i>${room.game === 'mafia' ? 'Your role comes by private message, the vote is here' : 'Play right here with cards, or in the app'}</i>` : `<i>${names.length < room.cap ? 'Tap join, the host starts the game' : 'The host can start the game now'}</i>`}\n\nTable code: <code>${room.code}</code>`;
+  return room.phase === 'play' ? `${head}\n\n<b>Playing now</b>\n${who}` : `${head}\n\n<b>${names.length < room.cap ? 'Table is open' : 'Table is full'}</b> · ${names.length} of ${room.cap}\n${who}\n${room.game === 'mafia' && names.length < room.G.min ? `<i>${room.G.min - names.length} more to start, or add computer players</i>` : chat.inChat(room) ? `<i>${room.game === 'mafia' ? 'Your role comes by private message, the vote is here' : room.game === 'air' ? 'Go to the voice chat and tap Join. You play right here, or in the app for more kinds of rounds' : 'Play right here with cards, or in the app'}</i>` : `<i>${names.length < room.cap ? 'Tap join, the host starts the game' : 'The host can start the game now'}</i>`}\n\nTable code: <code>${room.code}</code>`;
 }
 const tableKeys = (room) => (room.phase === 'lobby' && chat.inChat(room) ? chat.lobbyKeys(room) : room.phase === 'end' ? [[{ text: 'Play again', callback_data: `new:${room.game}:${room.mode}`, style: 'success' }]]
   : [[{ text: room.phase === 'play' ? 'Watch' : room.seats.length < room.cap ? 'Join the table' : 'Open the table', url: link(`r_${room.code}`), style: room.phase === 'play' ? undefined : 'primary' }], ...(room.phase === 'lobby' ? [[chat.inviteKey(room)]] : [])]);
@@ -77,7 +80,7 @@ async function openTable(where, game, mode, from, m) {
   const user = db.login(from), extra = m ? { reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true } } : {};
   const mine = [...rooms.values()].find((r) => r.chat?.id === where.id && r.phase === 'lobby' && r.host === user.uid && r.game === game && r.chat.msg);
   if (mine) { if (mode !== 'classic' && mine.humans().length <= (GAMES[game].modes[mode].seats || 99)) mine.setMode(mode); return sendTable(mine, '', extra); }
-  const room = new Room({ game, mode, chat: { id: where.id, ...(m?.is_topic_message ? { topic: m.message_thread_id } : {}) }, host: user.uid });
+  const room = new Room({ game, mode, chat: { id: where.id, ...(where.username ? { name: where.username } : {}), ...(m?.is_topic_message ? { topic: m.message_thread_id } : {}) }, host: user.uid });
   try { if (chat.inChat(room)) await chat.sit(room, user).catch((e) => { if (!e.url) throw e; }); await sendTable(room, '', extra); } catch (e) { room.close(); throw e; }
   if (game === 'uno') chat.makePack(user.uid);
 }
@@ -89,7 +92,7 @@ async function meet() {
 // Keep the table message in the group up to date, at most once every three seconds.
 const dirty = new Map();
 hooks.changed = (room, ev) => {
-  chat.follow(room, ev); town.follow(room, ev);
+  chat.follow(room, ev); town.follow(room, ev); airchat.follow(room, ev);
   if (!room.chat?.msg || dirty.has(room.code)) return;
   dirty.set(room.code, setTimeout(async () => {
     dirty.delete(room.code);
@@ -101,20 +104,31 @@ hooks.changed = (room, ev) => {
   }, 3000));
 };
 
-const HOME_TEXT = '<b>Mogger Games</b>\n\nUno, Ludo, Snakes & Ladders and Mafia with your friends, live, right here in Telegram.\n\n<blockquote><b>In a group:</b> Send /play and pick a game\n<b>With friends:</b> Share your table link\n<b>Alone:</b> Quick match or the computer</blockquote>'.replace('Snakes & ', 'Snakes &amp; ');
-const GROUP_TEXT = '<b>Mogger Games</b>\n\n<blockquote>/play Pick a game\n/join Join the table\n/begin Start the game\n/invite Call people to the table\n/modes All games and modes\n/top Best in this group</blockquote>\n\nUno and Mafia run right here in the chat and in the app. Ludo and Snakes &amp; Ladders open in the app.';
-const pickKeys = [['uno', 'ludo'], ['snakes', 'mafia']].map((row) => row.map((g) => ({ text: g === 'snakes' ? 'Snakes' : TITLES[g], callback_data: `new:${g}:classic`, style: 'primary' })));
+const HOME_TEXT = '<b>Mogger Games</b>\n\nDead Air, Uno, Ludo, Snakes & Ladders and Mafia with your friends, live, right here in Telegram.\n\n<blockquote><b>In a group:</b> Send /play and pick a game\n<b>With friends:</b> Share your table link\n<b>Alone:</b> Quick match or the computer</blockquote>'.replace('Snakes & ', 'Snakes &amp; ');
+const GROUP_TEXT = '<b>Mogger Games</b>\n\n<blockquote>/play Pick a game\n/join Join the table\n/begin Start the game\n/invite Call people to the table\n/modes All games and modes\n/top Best in this group</blockquote>\n\nDead Air, Uno and Mafia run right here in the chat and in the app. Ludo and Snakes &amp; Ladders open in the app. In a voice chat? Play Dead Air: /deadair';
+const pickKeys = [['air'], ['uno', 'ludo'], ['snakes', 'mafia']].map((row) => row.map((g) => ({ text: g === 'snakes' ? 'Snakes' : TITLES[g], callback_data: `new:${g}:classic`, style: 'primary' })));
+
+// A voice chat has just started. In a group that plays already, once a night at most; the message leaves after a minute.
+async function nightcall(m) {
+  const key = `call:${m.chat.id}`;
+  if (Date.now() - (db.kvGet(key) || 0) < 20 * 3600e3 || !db.top({ span: 'all', chat: m.chat.id, limit: 1 }).length || [...rooms.values()].some((r) => r.chat?.id === m.chat.id && r.phase !== 'end')) return;
+  db.kvSet(key, Date.now());
+  const x = await photo(m.chat.id, 'air', '<b>The voice chat is open</b>\nPlay Dead Air while you talk. You run a secret radio station together, but one of you is a ghost.', [[{ text: 'Open a table', callback_data: 'new:air:classic', style: 'primary' }]], { disable_notification: true, ...(m.is_topic_message ? { message_thread_id: m.message_thread_id } : {}) });
+  setTimeout(() => api('deleteMessage', { chat_id: m.chat.id, message_id: x.message_id }).catch(() => {}), 60e3).unref();
+}
 
 async function onMessage(m) {
   if (m.via_bot?.id === me.id) return m.from && m.chat.type !== 'private' ? chat.played(m) : undefined;
   if (m.successful_payment) return store.paid(m);
-  if (m.from && m.chat.type !== 'private' && town.hush(m)) return;
+  if (m.video_chat_started && m.chat.type !== 'private') return nightcall(m);
+  if (m.from && m.chat.type !== 'private' && (town.hush(m) || airchat.heard(m))) return;
   if (m.from && m.chat.type === 'private' && m.text && m.text[0] !== '/') return town.heard(m);
   const text = m.text || '', cmd = text.match(/^\/([a-z]+)(?:@(\w+))?(?:\s+(\S+))?/i);
   if (!cmd || (cmd[2] && cmd[2].toLowerCase() !== me.username.toLowerCase()) || !m.from || m.from.is_bot) return;
   let name = cmd[1].toLowerCase(), arg = cmd[3] || '';
   const dm = m.chat.type === 'private';
   if (name === 'play' && Object.hasOwn(GAMES, arg.toLowerCase())) { name = arg.toLowerCase(); arg = ''; }
+  if (name === 'deadair') name = 'air';
   if (name === 'modes') return api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', text: chat.modesText() });
   if (name === 'top') {
     const list = db.top({ span: 'week', chat: dm ? 0 : m.chat.id, limit: 10 });
@@ -153,8 +167,8 @@ async function onMessage(m) {
 }
 
 // The first time only, and only what the owner has left empty: bio, description and picture.
-const BIO = 'Uno, Ludo, Snakes & Ladders and Mafia with friends. Live in Telegram.';
-const ABOUT = 'Uno, Ludo, Snakes & Ladders and Mafia, live with your friends.\n\n• 18 modes, 2 to 16 players\n• Quick match, private tables or the computer\n• XP, levels and weekly ranks\n• Works in groups: /uno, /ludo, /snakes, /mafia\n\nPress Start to play';
+const BIO = 'Dead Air, Uno, Ludo, Snakes & Ladders and Mafia with friends. Live in Telegram.';
+const ABOUT = 'Dead Air, Uno, Ludo, Snakes & Ladders and Mafia, live with your friends.\n\n• 23 modes, 2 to 16 players\n• Quick match, private tables or the computer\n• XP, levels and weekly ranks\n• Works in groups: /deadair, /uno, /ludo, /snakes, /mafia\n\nPress Start to play';
 async function dressUp(id) {
   if (db.kvGet('dressed')) return;
   const empty = async (get, field) => !(await api(get))[field];
@@ -168,6 +182,7 @@ const taps = new Map();
 async function onCallback(q) {
   const old = /^t:again:(\w+?)(?::(\w+))?$/.exec(q.data || '');
   if (q.data?.startsWith('m:')) return town.tap(q);
+  if (q.data?.startsWith('a:')) return airchat.tap(q);
   if (q.data?.startsWith('s:open:')) { api('answerCallbackQuery', { callback_query_id: q.id }).catch(() => {}); return store.show(q.message.chat.id, q.data === 's:open:me' ? 'me' : 'home', db.login(q.from)); }
   if (q.data?.startsWith('s:')) return store.tap(q);
   if (old && !rooms.has(old[1])) q.data = `new:${old[2] || 'uno'}:classic`; // that table is long gone

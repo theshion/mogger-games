@@ -1,12 +1,13 @@
-// The app: connection, home, tables, results. The boards live in uno.js, ludo.js, snakes.js and mafia.js.
+// The app: connection, home, tables, results. The boards live in air.js, uno.js, ludo.js, snakes.js and mafia.js.
 import { $, h, fill, icon, ava, tg, initData, buzz, sheet, closeSheet, toast, ask, sfx, soundOn, setSound, tile, wait } from './ui.js';
 import * as uno from './uno.js';
 import * as ludo from './ludo.js';
 import * as snakes from './snakes.js';
 import * as mafia from './mafia.js';
+import * as air from './air.js';
 import { ITEMS, DAILY, PACKS } from './store.js';
 
-const BOARDS = { uno, ludo, snakes, mafia };
+const BOARDS = { air, uno, ludo, snakes, mafia };
 const app = $('#app'), query = new URLSearchParams(location.search);
 const S = { me: null, games: null, phrases: [], times: [], online: 0, link: '', tab: 'play', room: null, resume: null, top: { game: '', span: 'week', list: null }, mode: {} };
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -57,7 +58,7 @@ function on(m) {
 }
 
 // ---------------------------------------------------------------- telegram around the app
-const BARS = { home: '#0b0b0c', uno: '#0a0228', ludo: '#1b2a99', snakes: '#0b0c0f', mafia: '#0d0d0e', day: '#e6e2d6' };
+const BARS = { air: '#04100d', home: '#0b0b0c', uno: '#0a0228', ludo: '#1b2a99', snakes: '#0b0c0f', mafia: '#0d0d0e', day: '#e6e2d6' };
 const paintBars = (c) => { const t = tg(); try { t?.setHeaderColor?.(c); t?.setBackgroundColor?.(c); t?.setBottomBarColor?.(c); } catch { /* old Telegram */ } };
 function light(day) { if ((document.body.dataset.at === 'day') === day) return; day ? document.body.dataset.at = 'day' : delete document.body.dataset.at; paintBars(BARS[day ? 'day' : 'mafia']); }
 function chrome() {
@@ -121,7 +122,8 @@ function pick(k) {
   S.mode[k] ||= 'classic';
   const draw = () => {
     const go = (kind, n) => { closeSheet(); buzz(); send({ t: 'create', game: k, mode: S.mode[k], kind, players: n }); };
-    const bots = () => (g.modes[S.mode[k]].seats ? go('bots') : sheet([h('h2', null, 'How many players?'), h('div.nums', null, Array.from({ length: g.max - g.min + 1 }, (_, i) => h('button.btn', { onclick: () => go('bots', g.min + i) }, g.min + i))), h('p.small', null, 'You and the computer')], { w: k }));
+    const low = () => g.modes[S.mode[k]].least || g.min;
+    const bots = () => (g.modes[S.mode[k]].seats ? go('bots') : sheet([h('h2', null, 'How many players?'), h('div.nums', null, Array.from({ length: g.max - low() + 1 }, (_, i) => h('button.btn', { onclick: () => go('bots', low() + i) }, low() + i))), h('p.small', null, 'You and the computer')], { w: k }));
     fill(box,
       h('div.tile', { 'data-w': k }, h('b', null, g.title), h('button.how', { onclick: () => howTo(k) }, icon('rules'), 'How to play')),
       ...Object.entries(g.modes).map(([id, x]) => h('button.mode', { cls: id === S.mode[k] ? 'on' : '', onclick: () => { S.mode[k] = id; buzz('tick'); draw(); } }, h('i'), h('div.grow', null, h('b', null, x.name), h('span', null, x.about)))),
@@ -151,12 +153,13 @@ function storeTab() {
     })),
     S.stars && [h('h2.sec', null, 'Get coins'), h('div.packs', null, PACKS.map((p, i) => h('button.pack', { onclick: () => send({ t: 'pay', i }) }, h('img', { src: '/img/item-coin.webp', alt: '' }), h('b', null, p.coins), h('span', null, `${p.stars} Stars`)))), h('p.small.dim', { style: { 'margin-top': '10px' } }, 'Coins are only for this game and cannot be turned back into money. A question about a payment? Send /paysupport to the bot.')],
     h('h2.sec', null, 'How to get coins'),
-    h('div.list', null, [['Win a Mafia game', '+50'], ['Win any other game', '+25'], ['Play a game to the end', '+6'], ['Come by every day', `+${DAILY}`]].map(([a, b]) => h('div.li', null, h('div.grow', null, a), h('b', null, b)))),
+    h('div.list', null, [['Win Dead Air or Mafia', '+50'], ['Win any other game', '+25'], ['Play a game to the end', '+6'], ['Come by every day', `+${DAILY}`]].map(([a, b]) => h('div.li', null, h('div.grow', null, a), h('b', null, b)))),
     h('p.small.dim', { style: { margin: '10px 0' } }, 'Full coins need at least two people at the table.'),
   ];
 }
 
 const HOW = {
+  air: ['You run a secret radio station at night. Join the voice chat of your group, because you win by talking.', ['Your goal', 'Keep the signal above zero until the last round. Good work brings it up, mistakes bring it down, and it also fades a little every round.'], ['Every round', 'A small game that you solve together. Every phone shows something different, so tell each other what you see. The steps are shown before each round.'], ['The ghost', 'One of you is secretly a ghost. The ghost acts normal, makes small mistakes and can block the buttons of somebody.'], ['Clues', 'When somebody was blocked, you see a few names. The ghost is always one of them. Compare the clues.'], ['The vote', 'From round 2 on you vote. If more than half tap the same name, that person is out. A wrong vote costs 15 signal.'], ['No microphone', 'Use the text box, or the arrow next to your order.'], ['In a group', 'Tap Join under the table message and play right there with buttons, without the app.']],
   mafia: ['The mafia hides among you. At night it picks somebody, by day the town talks and votes somebody out.', ['Night', 'Tap the person you want to visit, if your role has work to do.'], ['Day', 'Talk. Who is too quiet, who is too sure?'], ['Vote', 'Most votes and you are up, then the town says out or keep. A tie saves you.'], ['The town wins', 'when the mafia and the Maniac are gone.'], ['The mafia wins', 'when it is half of the town.'], ['Asleep', 'Miss two votes in a row and you leave the game.']],
   uno: ['Match the card on the pile by colour, number or sign. No match? Draw one.', ['Skip', 'The next player sits out.'], ['Reverse', 'The direction turns around.'], ['+2 and +4', 'The next player draws and loses the turn. In Stack mode they can pass it on.'], ['Wild', 'Fits on anything, you pick the colour.'], ['Uno', 'Press Uno when you go down to one card. If you forget and someone catches you, you draw two.'], 'First with an empty hand wins.'],
   ludo: ['Roll a six to bring a token out, then take it all the way around to the centre.', ['Another roll', 'You get one for a six, a capture and a token that reaches home. Three sixes in a row lose the turn.'], ['Capture', 'Land on a token of another colour and it goes back to its yard.'], ['Safe squares', 'Nobody can be captured on a star or a start square.'], ['Home', 'You need the exact number to finish.']],
@@ -200,7 +203,7 @@ function room(v) {
 
 function lobby(v) {
   const g = S.games[v.game], m = g.modes[v.mode], keep = $('.scroll', app)?.scrollTop || 0, free = v.cap - v.seats.length;
-  const team = !!v.opts.team, need = m.seats || g.min, ready = v.seats.length >= need;
+  const team = !!v.opts.team, need = m.seats || m.least || g.min, ready = v.seats.length >= need;
   const opt = (o) => { buzz('tick'); send({ t: 'opts', ...o }); };
   const seat = (s, i) => h('div.seat', null, h('div', { cls: s.on ? '' : 'off' }, ava(s, 56, i === v.you ? 'ring' : '')), h('div.nm.cut', null, s.name), h('div.tag', null, team ? `Team ${i % 2 ? 'B' : 'A'}` : s.host ? 'Host' : s.bot ? 'Computer' : s.on ? 'Ready' : 'Away'),
     v.host && i !== v.you && h('button.x', { 'aria-label': `Remove ${s.name}`, onclick: () => send({ t: 'kick', i }) }, icon('close')));
@@ -208,6 +211,7 @@ function lobby(v) {
     h('div.gbar', null, h('button.icon', { 'aria-label': 'Leave', onclick: leave }, icon('back')), h('div.t', null, h('b', null, g.title)), h('button.icon', { 'aria-label': 'How to play', onclick: () => howTo(v.game) }, icon('rules'))),
     h('div.scroll', null,
       v.pub ? h('p.note', { style: { 'text-align': 'center', margin: '14px 0' } }, 'Looking for players') : [tile(v.code.slice(0, 8)), h('div.two', null, h('button.btn.bone', { onclick: () => share(v.code) }, icon('share'), 'Invite'), h('button.btn', { onclick: () => copy(`${S.link}r_${v.code}`) }, icon('copy'), 'Copy link'))],
+      v.game === 'air' && !v.pub && h('div.vc', null, h('img', { src: '/img/air-mic.webp', alt: '' }), h('div.grow', null, h('b', null, 'Get into the voice chat first'), h('p', null, v.simple ? 'You win by talking. Somebody here plays in the group chat, so you get the rounds that work there.' : 'You win by talking. Every phone shows something different.')), v.vc && h('button.btn', { onclick: () => { const t = tg(); t?.openTelegramLink ? t.openTelegramLink(v.vc) : open(v.vc); } }, 'Open')),
       h('div.seats', null, v.seats.map(seat), Array.from({ length: Math.min(free, Math.max(8, Math.ceil((v.seats.length + 1) / 4) * 4) - v.seats.length) }, () => (v.host && !v.pub ? h('button.seat.none', { onclick: () => { buzz('tick'); send({ t: 'bot' }); } }, h('div.ava', { style: { '--s': '56px' } }, icon('plus')), h('div.tag', null, 'Add computer')) : h('div.seat.none', null, h('div.ava', { style: { '--s': '56px' } }), h('div.tag', null, 'Empty'))))),
       v.pub ? h('div.mode.on', null, h('i'), h('div.grow', null, h('b', null, m.name), h('span', null, m.about))) : [
         h('h2.sec', null, 'Mode'),

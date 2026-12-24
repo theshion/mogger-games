@@ -10,6 +10,7 @@ import { canPlay, forced } from './games/uno.js';
 import { CARDS, COLOR_NAMES } from '../public/js/cards.js';
 import { api, me, link, esc, sendTable, tableText, patient } from './telegram.js';
 import * as town from './town.js';
+import { isAir } from './airchat.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fail = (text) => { throw Object.assign(new Error(text), { shown: true }); };
@@ -21,7 +22,7 @@ const FILES = [...FACES, ...FACES.map((f) => `${f}-dim`), 'draw', 'pass', 'info'
 const WORDS = new Map([...FACES.map((f) => [label(f), f]), ['Draw', 'draw'], ['Keep', 'pass']]);
 
 const cardTable = (room) => !!room.chat && room.game === 'uno' && me.inline;
-export const inChat = (room) => cardTable(room) || town.isTown(room);
+export const inChat = (room) => cardTable(room) || town.isTown(room) || isAir(room);
 
 // ------------------------------------------------------------ the sticker pack
 // Telegram wants a person as the owner of a pack, somebody who has started the bot. Until the
@@ -193,7 +194,7 @@ async function ask(room, s, c, what, keys) {
 // ------------------------------------------------------------ buttons under the messages
 export const lobbyKeys = (room) => {
   const cb = (text, act, style) => ({ text, callback_data: `t:${act}:${room.code}`, ...(style ? { style } : {}) });
-  return [[...(room.seats.length < room.cap ? [cb('Join', 'join', 'primary')] : []), cb('Start', 'start', 'success')], [cb(`Mode: ${room.G.modes[room.mode].name}`, 'mode'), cb('Add computer', 'bot')], [{ text: 'Open in the app', url: link(`r_${room.code}`) }, inviteKey(room)]];
+  return [[...(room.seats.length < room.cap ? [cb('Join', 'join', 'primary')] : []), cb('Start', 'start', 'success')], [cb(`Mode: ${room.G.modes[room.mode].name}`, 'mode'), cb('Add computer', 'bot')], [{ text: 'Open in the app', url: link(`r_${room.code}`) }, inviteKey(room)], ...(isAir(room) && room.chat.name ? [[{ text: 'Voice chat', url: `https://t.me/${room.chat.name}?videochat` }]] : [])];
 };
 export const inviteKey = (room) => ({ text: 'Invite', url: `https://t.me/share/url?url=${encodeURIComponent(link(`r_${room.code}`))}&text=${encodeURIComponent(`Come and play ${TITLES[room.game]}. Table code: ${room.code}`)}` });
 

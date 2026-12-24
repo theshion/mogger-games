@@ -98,11 +98,13 @@ export class Room {
     if (this.phase === 'play') fail('Already playing');
     if (need && n !== need) fail(`This mode needs ${need} players`);
     if (n < this.G.min) fail(`${this.G.min > 2 ? `You need at least ${this.G.min}` : 'You need at least two'} players`);
+    const least = this.G.modes[this.mode].least;
+    if (least && n < least) fail(`${this.G.modes[this.mode].name} needs at least ${least} players`);
     if (n > this.G.max) fail('Too many players');
     clearTimeout(this.autoTimer); this.autoAt = 0;
     for (const s of this.seats) { s.auto = false; s.miss = 0; s.left = false; }
     this.phase = 'play'; this.result = null; this.round++;
-    this.g = this.G.create(n, this.G.phased ? { ...this.opts, talk: this.time } : this.opts, rnd, this.G.phased && !this.opts.fair ? this.seats.map((s) => (s.uid ? db.gear(s.uid) : [])) : []);
+    this.g = this.G.create(n, this.G.phased ? { ...this.opts, talk: this.time, ...(this.G.wire && this.seats.some((s) => s.chat) ? { chat: true } : {}) } : this.opts, rnd, this.G.phased && !this.opts.fair ? this.seats.map((s) => (s.uid ? db.gear(s.uid) : [])) : []);
     this.step = null; this.settle();
     this.plan(1200);
     this.changed([{ e: 'start' }]);
@@ -123,7 +125,7 @@ export class Room {
     text = String(text || '').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
     if (!this.G.speak || !this.g || s < 0) fail('You are not playing');
     if (!text) return;
-    if (this.chat && !this.g.over && this.g.alive[s] && this.g.phase !== 'night') fail('Talk in the group, everybody is there');
+    if (this.chat && !this.g.over && this.g.alive[s] && this.g.phase !== 'night' && !this.G.wire) fail('Talk in the group, everybody is there');
     this.active = Date.now();
     this.changed(this.G.speak(this.g, s, text));
   }
@@ -177,7 +179,9 @@ export class Room {
       for (const t of this.minds?.values() || []) clearTimeout(t);
       this.minds = new Map();
     }
-    if (this.G.ready(g, g.roles.map((_, s) => s).filter((s) => g.alive[s] && this.seats[s].uid && !this.seats[s].auto))) { this.turnEnds = Math.min(this.turnEnds, now + 3000); this.turnTime = Math.min(this.turnTime, 3000); }
+    if (g.opts.chat && this.nap !== g.hour) { this.nap = g.hour; for (const p of this.seats) if (p.uid && g.hour > 1 && ++p.miss > 2) p.auto = true; } // in the group chat: no tap for two rounds
+    if (this.G.pulse) this.beat ||= setInterval(() => this.pulse(), 300);
+    if (this.G.ready(g, g.roles.map((_, s) => s).filter((s) => g.alive[s] && this.seats[s].uid && !this.seats[s].auto && (!this.G.pulse || g.opts.chat || this.online(this.seats[s].uid))))) { this.turnEnds = Math.min(this.turnEnds, now + 3000); this.turnTime = Math.min(this.turnTime, 3000); }
     this.seats.forEach((p, s) => {
       if ((p.uid && !p.auto) || this.minds.has(s)) return;
       this.minds.set(s, setTimeout(() => {
@@ -196,6 +200,18 @@ export class Room {
       } catch (e) { log('phase failed', this.game, this.code, e.stack); this.close(); }
     }, Math.max(100, this.turnEnds - now));
   }
+  // Clocks inside a phase, and the computer working where nobody is sitting.
+  pulse() {
+    const g = this.g;
+    if (this.phase !== 'play' || !g) return this.still();
+    try {
+      const ev = this.G.pulse(g, rnd, this.seats.map((p, s) => (!p.uid || p.auto || p.left || (!g.opts.chat && !this.online(p.uid)) ? s : -1)).filter((s) => s >= 0));
+      if (!ev.length) return;
+      if (g.over) this.finish(); else this.plan();
+      this.changed(ev);
+    } catch (e) { log('pulse failed', this.game, this.code, e.stack); this.close(); }
+  }
+  still() { clearInterval(this.beat); this.beat = null; }
   others(s) { return this.seats.map((_, i) => i).filter((i) => i !== s && !this.g.out?.includes(i)); }
   // Somebody at the table is tired of waiting.
   skip(uid) {
@@ -208,7 +224,7 @@ export class Room {
   }
 
   finish() {
-    clearTimeout(this.timer); clearTimeout(this.reactTimer);
+    clearTimeout(this.timer); clearTimeout(this.reactTimer); this.still();
     this.phase = 'end'; this.turnEnds = 0;
     const groups = this.G.result(this.g), humans = this.humans().length, players = this.seats.length, rows = [], xp = {};
     let place = 1;
@@ -225,6 +241,10 @@ export class Room {
       }
       return { place: at, seats };
     });
+    if (this.G.lasted?.(this.g) > 0) { // how long this group, or this host, ever lasted
+      const key = `best:${this.game}:${this.chat?.id || this.host}`, best = Math.max(db.kvGet(key) || 0, this.G.lasted(this.g));
+      db.kvSet(key, this.g.best = best);
+    }
     this.xp = xp; this.coins = earned;
     try { db.record(rows); } catch (e) { log('result not saved', e.message); }
     this.seats.forEach((s) => { if (!s.uid) return; const u = db.user(s.uid); if (u) s.lvl = db.level(u.xp).n; });
@@ -234,11 +254,11 @@ export class Room {
     this.seats = this.seats.filter((s) => s.bot || (!s.left && (s.chat || s.dm || this.online(s.uid))));
     Object.assign(this, { phase: 'lobby', g: null, result: null, pub: false, active: Date.now() });
     if (this.seatOf(this.host) < 0) this.host = this.humans()[0]?.uid || null;
-    if (this.humans().length === 1 && this.seats.length >= (this.G.modes[this.mode].seats || this.G.min) && !this.chat) return this.start(); // alone with the computer: straight on
+    if (this.humans().length === 1 && this.seats.length >= (this.G.modes[this.mode].seats || this.G.modes[this.mode].least || this.G.min) && !this.chat) return this.start(); // alone with the computer: straight on
     this.changed();
   }
   close() {
-    clearTimeout(this.timer); clearTimeout(this.reactTimer); clearTimeout(this.autoTimer);
+    clearTimeout(this.timer); clearTimeout(this.reactTimer); clearTimeout(this.autoTimer); this.still();
     for (const t of this.minds?.values() || []) clearTimeout(t);
     rooms.delete(this.code);
     this.closed = true;
@@ -252,7 +272,7 @@ export class Room {
     return {
       t: 'room', code: this.code, game: this.game, mode: this.mode, opts: this.opts, time: this.time, pub: this.pub, phase: this.phase, cap: this.cap, seq: this.seq, round: this.round, you, host: this.host === user.uid,
       seats: this.seats.map((s) => ({ key: s.key, name: s.name, bot: !!s.bot, auto: !!s.auto, left: !!s.left, on: !!s.bot || !!s.chat || !!s.dm || this.online(s.uid), host: !!s.uid && s.uid === this.host })),
-      g: this.g ? this.G.view(this.g, you) : null, ev: ev.map((e) => this.G.seen(e, you, this.g)).filter(Boolean), group: !!this.chat,
+      g: this.g ? this.G.view(this.g, you) : null, ev: ev.map((e) => this.G.seen(e, you, this.g)).filter(Boolean), group: !!this.chat, simple: !!this.G.wire && this.seats.some((s) => s.chat), vc: this.G.pulse && this.chat?.name ? `https://t.me/${this.chat.name}?videochat` : undefined,
       ends: this.turnEnds ? Math.max(0, this.turnEnds - Date.now()) : 0, total: this.turnTime, starts: this.autoAt ? Math.max(0, this.autoAt - Date.now()) : 0,
       result: this.result, xp: this.xp?.[you] || 0, coins: this.coins?.[you] || 0, watching: Math.max(0, new Set([...this.watch].filter((c) => this.seatOf(c.user.uid) < 0).map((c) => c.user.uid)).size),
     };

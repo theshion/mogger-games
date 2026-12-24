@@ -105,6 +105,7 @@ const FX = {
   ladder: () => [392, 494, 587, 784].forEach((f, i) => tone(f, i * 0.09, 0.14, 0.09)), item: () => [660, 990].forEach((f, i) => tone(f, i * 0.07, 0.16, 0.09)),
   turn: () => [523, 784].forEach((f, i) => tone(f, i * 0.09, 0.2, 0.09, 'sine')), uno: () => [330, 330, 660].forEach((f, i) => tone(f, i * 0.09, 0.12, 0.13, 'square')),
   night: () => { tone(196, 0, 0.9, 0.1, 'sine', 98); tone(233, 0.25, 1.1, 0.07, 'sine', 116); }, day: () => [330, 415, 494, 659].forEach((f, i) => tone(f, i * 0.1, 0.4, 0.07, 'sine')),
+  relay: () => { noise(0, 0.03, 0.4, 2400, 2); tone(150, 0, 0.04, 0.05, 'square', 90); }, static: () => { noise(0, 0.7, 0.3, 3200, 0.4); noise(0.1, 0.5, 0.2, 900, 0.5); }, live: () => { tone(880, 0, 0.35, 0.09, 'sine'); noise(0, 0.05, 0.4, 1800, 2); },
   bad: () => tone(180, 0, 0.16, 0.12, 'square', 120), win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.3, 0.1)), lose: () => [392, 330, 262].forEach((f, i) => tone(f, i * 0.16, 0.32, 0.09)), say: () => tone(700, 0, 0.07, 0.06, 'sine', 900),
 };
 export function sfx(name) { if (on && ctx?.state === 'running' && !document.hidden) try { FX[name]?.(); } catch { /* never break a game over a beep */ } }

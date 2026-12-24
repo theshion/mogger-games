@@ -26,20 +26,22 @@ def cut(n,out,size,**k):
 def items():
     for a,b in [('coin','item-coin'),('papers','item-papers'),('vest','item-vest'),('star','item-lead')]: film(a,a+'-f',.012,1.05);cut(a+'-f',b,(300,300))
     for k in ['don','mafia','doctor','detective','singer','witness','bomber','townie','jester','maniac']: cut(k+'-p','role-'+k,(420,440))
+    for a,b in [('crewman','crew'),('nobody','echo'),('eyemic','mic')]: cut(a,'air-'+b,(300,440))
     cut('drip','home-art',(420,420));oil('skin','skin-o')
 def bgs():
     f=Image.open('out/frame.png').convert('RGBA');b=Image.open('out/bg-home.webp').convert('RGB')
     r=np.random.default_rng(1);yy,xx=np.mgrid[0:1560,0:780];base=.04+.055*np.exp(-(((xx-390)/330)**2+((yy-560)/520)**2));c=np.dstack([base]*3)*[1,1,1.06]+r.normal(0,.014,(1560,780,1));b=Image.fromarray((np.clip(c,0,1)*255).astype('uint8'))
     f=f.point(lambda v:v);b.paste(f,(0,0),f);b=Image.blend(b,Image.fromarray((np.clip(c,0,1)*255).astype('uint8')),.28);b.save('img/bg-home.webp',quality=80,method=6)
     c,a=load('skin-o');Y=np.abs(yy/780-1);v=(.16+.62*np.clip(Y,0,1)**1.4)[...,None];q=.02+c*v+r.normal(0,.012,(1560,780,1));Image.fromarray((np.clip(q*.5+.012,0,1)*255).astype('uint8')).save('img/bg-snakes.webp',quality=74,method=6)
-    for n in ['uno','ludo','mafia','day']: Image.open(f'out/bg-{n}.webp').save(f'img/bg-{n}.webp',quality=66,method=6)
+    for n in ['air','uno','ludo','mafia','day']: Image.open(f'out/bg-{n}.webp').save(f'img/bg-{n}.webp',quality=66,method=6)
 def covers():
     J=dict(quality=88,optimize=True,progressive=True)
     o=lambda n:Image.open(f'out/P-{n}.png').convert('RGB')
-    for n in ['home','uno','ludo','snakes','mafia','store']: o(n).save(f'img/{n}.jpg',**J)
+    for n in ['home','air','uno','ludo','snakes','mafia','store']: o(n).save(f'img/{n}.jpg',**J)
     o('day').save('img/mafia-day.jpg',**J);o('night').save('img/mafia-night.jpg',**J)
     for n,x in [('uno',500),('ludo',480),('snakes',600),('mafia',560)]:
         o(n).crop((x,30,x+660,690)).resize((320,320),Image.LANCZOS).save(f'img/{n}-t.jpg',**J);o('tile-'+n).save(f'img/tile-{n}.jpg',**J)
+    o('air').crop((600,40,1240,680)).resize((320,320),Image.LANCZOS).save('img/air-t.jpg',**J);o('tile-air').save('img/tile-air.jpg',**J)
     o('tile-store').save('img/tile-store.jpg',**J)
     import glob
     for p in glob.glob('out/P-role-*.png'): Image.open(p).convert('RGB').save('img/'+p.split('P-')[1].replace('.png','.jpg'),**J)
