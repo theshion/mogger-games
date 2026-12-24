@@ -121,15 +121,30 @@ test('snakes: snakes, ladders, bouncing and boards', () => {
   }
 });
 
-test('ludo with five to eight: round board, one token each, three home end it', () => {
+test('ludo boards: one closed way around, every square once, in bounds', () => {
+  const { board } = GAMES.ludo;
+  for (const n of [2, 4, 5, 6, 7, 8]) {
+    const b = board(n), key = ([x, y]) => `${x},${y}`, all = [...b.track, ...b.lane.flat()];
+    assert.equal(b.arms, n < 5 ? 4 : n < 7 ? 6 : 8);
+    for (const [x, y] of all) assert.ok(x >= 0 && y >= 0 && x < b.W && y < b.H && Number.isInteger(x) && Number.isInteger(y));
+    b.track.forEach(([x, y], i) => { const [u, v] = b.track[(i + 1) % b.track.length]; assert.equal(Math.max(Math.abs(x - u), Math.abs(y - v)), 1, 'the next square is a neighbour'); });
+    // the squares under the yards belong to nothing else
+    for (const [x, y, w, h] of b.yard) for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) all.push([x + i, y + j]);
+    assert.equal(new Set(all.map(key)).size, all.length, 'nothing lies on top of something else');
+    b.start.forEach((s, c) => { const [x, y] = b.lane[c][0], [u, v] = b.track[(s + b.track.length - 2) % b.track.length]; assert.equal(Math.abs(x - u) + Math.abs(y - v), 1, 'the home lane begins where the lap ends'); });
+    assert.equal(b.safe.length, b.arms * 2);
+  }
+});
+
+test('ludo with five to eight: bigger board, one token each, three home end it', () => {
   const L = GAMES.ludo;
   for (let n = 5; n <= 8; n++) {
-    const b = L.board(n), g = L.create(n, { tokens: 4, places: true }, () => 0);
-    assert.equal(b.track, n * b.side); assert.ok(b.safe.every((x) => x < b.track)); assert.deepEqual(g.pos, Array(n).fill([0]));
+    const b = L.board(n), T = b.track.length, g = L.create(n, { tokens: 4, places: true }, () => 0);
+    assert.deepEqual(g.pos, Array(n).fill([0])); assert.deepEqual(L.create(n, { tokens: 4, four: true }, () => 0).pos[0], [0, -1, -1, -1]);
     assert.equal(new Set(g.pos.map((_, s) => cell(g, s, 0))).size, n, 'every start is another square');
-    g.pos[0][0] = b.track - 2; assert.deepEqual(path(g, 0, 0, 1), [b.track]); assert.equal(path(g, 0, 0, 6), b.rows > 5 ? 0 : null);
+    g.pos[0][0] = T - 2; assert.deepEqual(path(g, 0, 0, 1), [T]); assert.equal(path(g, 0, 0, 6), null);
     // captured on an open square, and back with a one
-    g.pos[0][0] = 0; g.pos[1][0] = b.track - b.side + 1; assert.equal(cell(g, 1, g.pos[1][0]), 1); g.turn = 0;
+    g.pos[0][0] = 0; g.pos[1][0] = T - b.start[1] + 1; assert.equal(cell(g, 1, g.pos[1][0]), 1); g.turn = 0;
     L.act(g, 0, { a: 'roll' }, () => 0); L.act(g, 0, { a: 'move', i: 0 }, () => 0); assert.equal(g.pos[1][0], -1);
     assert.deepEqual(path(g, 1, 0, 1), [0]); assert.equal(path(g, 1, 0, 3), null);
     g.out = [2, 3]; g.pos[2][0] = g.pos[3][0] = b.home; g.pos[0][0] = b.home - 1; g.turn = 0; g.phase = 'roll';

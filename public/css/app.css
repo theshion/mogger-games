@@ -137,7 +137,7 @@ h2.sec{font-size:calc(18px*var(--fs));margin:22px 0 10px}
 .stage{flex:1;min-height:0;display:grid;place-items:center;padding:0 6px;position:relative}
 .board{position:relative}.board svg.bd{position:absolute;inset:0;width:100%;height:100%}
 [data-w=ludo] .board{box-shadow:0 0 0 3px #14122a,7px 8px 0 3px #14122a66}
-[data-w=ludo] .board.round{box-shadow:none;border-radius:50%;filter:drop-shadow(5px 6px 0 #14122a66)}.board.round .yd{width:calc(var(--u)*1);height:calc(var(--u)*1)}
+[data-w=ludo] .board.big .yd{width:calc(var(--u)*.9);height:calc(var(--u)*.9)}
 .side.many{gap:6px;padding:6px 8px;justify-content:center}.side.many .pl{flex:1 1 0;max-width:120px;padding:5px 6px;gap:6px;--s:28px}.side.many .nm{font-size:12.5px}.side.many .sub{font-size:11px}.side.many .md{display:none}
 .side.many:has(.pl:nth-child(4)) .pl{display:grid;grid-template-columns:auto 1fr;gap:3px 5px;--s:20px;padding:4px 6px}.side.many:has(.pl:nth-child(4)) .in2{display:contents}.side.many:has(.pl:nth-child(4)) .nm{grid-area:1/1/2/3;font-size:12px}.side.many:has(.pl:nth-child(4)) .ava{grid-area:2/1}.side.many:has(.pl:nth-child(4)) .sub{grid-area:2/2}
 [data-w=snakes] .board{border-radius:5px;box-shadow:0 0 0 1px #fff,0 0 0 5px #8d939f,0 0 0 6px #2b2d33,0 24px 40px #000c}[data-w=snakes] .board .bd{border-radius:5px}

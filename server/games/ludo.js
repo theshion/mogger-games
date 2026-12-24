@@ -1,15 +1,10 @@
-// Ludo rules. Up to four players share the square board, five to eight get a round one with an arm for each.
+// Ludo rules. Up to four players share the usual board, more get the same board made bigger (see ludomap.js).
 // A token's position counts from its own start square: -1 waiting, then the track (its last square only
-// for a second lap), then the home lane, then home. On the square board that is 0-51, 52-56 and 57.
+// for a second lap), then the home lane, then home. On the usual board that is 0-51, 52-56 and 57.
+import { boardFor } from '../../public/js/ludomap.js';
 export const min = 2, max = 8;
-// Arms are shorter on big boards, so the way home stays about as long as with four players.
-export const board = (n) => {
-  const arms = Math.max(4, n), rows = [6, 5, 4, 3, 3][arms - 4], side = 2 * rows + 1, track = arms * side;
-  return { arms, rows, side, track, home: track + rows - 1, safe: Array.from({ length: arms * 2 }, (_, i) => (i >> 1) * side + (i % 2 ? Math.max(3, 2 * rows - 4) : 0)) };
-};
-const BOARDS = Array.from({ length: 9 }, (_, n) => board(n));
 const LAST = 3; // with five or more players the game ends when three are home
-export const HOME = BOARDS[4].home, SAFE = BOARDS[4].safe;
+export const board = boardFor, HOME = board(4).home, SAFE = board(4).safe;
 
 export const modes = {
   classic: { name: 'Classic', about: 'Four tokens, a six brings one out. With 5 to 8 players everybody has one, already out', opts: { tokens: 4, places: true } },
@@ -21,19 +16,20 @@ export const rules = {
   one: ['Start on a one too', 'A 1 brings a token out, not just a 6'],
   hunt: ['Capture to go home', 'Your home lane opens after your first capture'],
   fast: ['Fast start', 'One token is already out, and a 1 or a 6 brings out the others'],
+  four: ['Four tokens for 5 or more', 'Big tables play with one token each. With four it can take two hours'],
   places: ['Play for every place', 'Keep going after the first player is home'],
 };
 
 const fail = (text) => { throw new Error(text); };
 export const colorOf = (g, s) => (g.n === 2 ? s * 2 : s);
-export const cell = (g, s, p) => { const b = BOARDS[g.n]; return p < 0 || p >= b.track ? null : (p + b.side * colorOf(g, s)) % b.track; };
-const done = (g, s) => g.pos[s].every((p) => p === BOARDS[g.n].home);
+export const cell = (g, s, p) => { const { track, start } = board(g.n); return p < 0 || p >= track.length ? null : (p + start[colorOf(g, s)]) % track.length; };
+const done = (g, s) => g.pos[s].every((p) => p === board(g.n).home);
 const mate = (g, s) => (g.opts.team ? (s + 2) % 4 : null);
 // In a team, a player who is home moves the partner's tokens.
 export const hand = (g, s) => (g.opts.team && done(g, s) ? mate(g, s) : s);
 
 export function create(n, opts, rnd) {
-  const big = n > 4, k = big ? 1 : opts.tokens || 4; // with many players four tokens would take hours
+  const big = n > 4, k = big && !opts.four ? 1 : opts.tokens || 4; // with many players four tokens take hours
   if (opts.fast || big) opts = { ...opts, one: true, out: Math.max(1, opts.out || 0) };
   return { n, opts, pos: Array.from({ length: n }, () => Array.from({ length: k }, (_, i) => (i < (opts.out || 0) ? 0 : -1))),
     turn: rnd(n), phase: 'roll', die: null, sixes: 0, can: [], hits: Array(n).fill(0), out: [], over: false };
@@ -41,7 +37,7 @@ export function create(n, opts, rnd) {
 
 // The squares a token walks for this roll, or null when it can't move.
 export function path(g, s, i, die) {
-  const { track, home } = BOARDS[g.n];
+  const { track: { length: track }, home } = board(g.n);
   let p = g.pos[s][i];
   if (p === home) return null;
   if (p < 0) return die === 6 || (g.opts.one && die === 1) ? [0] : null;
@@ -84,7 +80,7 @@ export function act(g, s, m, rnd) {
     ev.push({ e: 'move', s: who, i: m.i, from, steps });
     let again = g.die === 6;
     const at = cell(g, who, to);
-    const { safe, home } = BOARDS[g.n];
+    const { safe, home } = board(g.n);
     if (at != null && !safe.includes(at)) {
       for (let o = 0; o < g.n; o++) {
         if (o === who || o === mate(g, who)) continue;
@@ -120,7 +116,7 @@ export function forced(g) {
 
 export function bot(g, s, rnd) {
   if (g.phase === 'roll') return { a: 'roll' };
-  const who = hand(g, s), pal = mate(g, who), { track, home, safe } = BOARDS[g.n];
+  const who = hand(g, s), pal = mate(g, who), { track: { length: track }, home, safe } = board(g.n);
   const danger = (at) => {
     if (at == null || safe.includes(at)) return 0;
     let n = 0;
@@ -140,7 +136,7 @@ export function bot(g, s, rnd) {
   return { a: 'move', i: g.can.slice().sort((a, b) => value(b) - value(a))[0] };
 }
 
-export const view = (g) => ({ n: g.n, opts: g.opts, pos: g.pos, turn: g.turn, phase: g.phase, die: g.die, can: g.can, hand: hand(g, g.turn), hits: g.hits, out: g.out, over: g.over, home: BOARDS[g.n].home });
+export const view = (g) => ({ n: g.n, opts: g.opts, pos: g.pos, turn: g.turn, phase: g.phase, die: g.die, can: g.can, hand: hand(g, g.turn), hits: g.hits, out: g.out, over: g.over, home: board(g.n).home });
 export const seen = (e) => e;
 export const legal = (g, s) => g.turn === s && !g.over;
 
