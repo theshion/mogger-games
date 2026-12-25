@@ -94,12 +94,15 @@ export class Room {
   }
   addBot(quiet) {
     if (this.seats.length >= this.cap) fail('The table is full');
-    const name = BOTS.find((n) => !this.seats.some((s) => s.bot && s.name === n));
-    this.seats.push({ bot: true, name, key: name.toLowerCase() });
+    const name = this.G.autoFill ? 'Runner ' + String(this.seats.length + 1).padStart(2, '0') : BOTS.find((n) => !this.seats.some((s) => s.bot && s.name === n));
+    this.seats.push({ bot: true, name, key: this.G.autoFill ? 'cutline' : name.toLowerCase() });
     if (!quiet) this.changed();
   }
 
   start() {
+    if (this.G.autoFill && this.phase === 'lobby' && this.seats.length) {
+      while (this.seats.length < this.cap) this.addBot(true);
+    }
     const n = this.seats.length, need = this.G.modes[this.mode].seats;
     if (this.phase === 'play') fail('Already playing');
     if (need && n !== need) fail(`This mode needs ${need} players`);
@@ -283,7 +286,7 @@ export class Room {
   again() {
     if (this.phase !== 'end') return;
     if (this.chat && [...rooms.values()].some((r) => r !== this && r.chat?.id === this.chat.id && r.game === this.game && r.phase !== 'end')) fail('Your group already has a new table for this game');
-    this.seats = this.seats.filter((s) => s.bot || (!s.left && (s.chat || s.dm || this.online(s.uid))));
+    this.seats = this.seats.filter((s) => (s.bot && !this.G.autoFill) || (!s.left && (s.chat || s.dm || this.online(s.uid))));
     Object.assign(this, { phase: 'lobby', g: null, result: null, pub: false, active: Date.now() });
     if (this.seatOf(this.host) < 0) this.host = this.humans()[0]?.uid || null;
     if (this.humans().length === 1 && this.seats.length >= (this.G.modes[this.mode].seats || this.G.modes[this.mode].least || this.G.min) && !this.chat) return this.start(); // alone with the computer: straight on

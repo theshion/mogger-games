@@ -3,6 +3,7 @@ import * as uno from './uno.js';
 import * as ludo from './ludo.js';
 import * as snakes from './snakes.js';
 import * as mafia from './mafia.js';
+import * as cutline from './cutline.js';
 import * as air from './air.js';
 
 export const GAMES = { paw, air, uno, ludo, snakes, mafia };
@@ -17,6 +18,10 @@ Object.assign(TIME, { hollow: 45 });
 Object.assign(GAMES, { last });
 Object.assign(TITLES, { last: 'Last Alive' });
 Object.assign(TIME, { last: 30 });
+// Cutline uses its own clock.
+Object.assign(GAMES, { cutline });
+Object.assign(TITLES, { cutline: 'Cutline' });
+Object.assign(TIME, { cutline: 0 });
 
 // What the app needs to draw menus.
 export const catalog = Object.fromEntries(Object.entries(GAMES).map(([key, g]) => [key, {

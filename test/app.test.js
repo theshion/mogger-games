@@ -68,7 +68,7 @@ test('Last Alive in a group: one person is enough, and it is in every menu', asy
   const say = (text, chat = { id: -310, type: 'supergroup' }) => updates.push({ update_id: id++, message: { message_id: 7, chat, from: { id: 78, first_name: 'Zoya' }, text } });
   say('/last quick'); const [, t] = await until(() => calls.find(([m, b]) => m === 'sendPhoto' && JSON.stringify(b).includes('-310')));
   const all = JSON.stringify(t); assert.match(all, /Last Alive/); assert.match(all, /Short show/); assert.match(all, /0 of 30/); assert.match(all, /startapp=r_/);
-  say('/help'); const text = await until(() => calls.map((c) => JSON.stringify(c)).find((c) => c.includes('-310') && c.includes('Pick a game'))); assert.match(text, /new:last:classic/); assert.match(text, /Last Alive, Hollow/);
+  say('/help'); const text = await until(() => calls.map((c) => JSON.stringify(c)).find((c) => c.includes('-310') && c.includes('Pick a game'))); assert.match(text, /new:last:classic/); assert.match(text, /Last Alive, (Cutline, )?Hollow/);
 });
 
 test('only logins signed by Telegram are accepted', async () => {
