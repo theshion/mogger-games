@@ -13,7 +13,7 @@ const fail = (text) => { throw new Error(text); };
 const BOTS = ['Bolt', 'Pixel', 'Nova', 'Turbo', 'Gizmo', 'Ziggy', 'Cosmo', 'Rusty', 'Echo', 'Dash', 'Orbit', 'Chip', 'Luna', 'Sparky', 'Vega'];
 export const TIMES = [8, 15, 20, 30, 60];
 export const PHRASES = ['Good game', 'Nice one', 'Well played', 'Hurry up', 'Oh no', 'Not fair', 'Lucky', 'Thank you', 'Watch this', 'Rematch', 'Sorry', 'Easy'];
-const QUICK_WAIT = 20000, LOBBY_LIFE = 30 * 60e3, EMPTY_LIFE = 3 * 60e3;
+const QUICK_WAIT = 20000, LOBBY_LIFE = 30 * 60e3, EMPTY_LIFE = 3 * 60e3, AWAY = +process.env.HOST_AWAY || 2 * 60e3;
 
 export const hooks = { send: () => {}, changed: () => {} }; // set by the server and the bot
 
@@ -27,6 +27,12 @@ export class Room {
     rooms.set(this.code, this);
     if (pub) { this.autoAt = Date.now() + QUICK_WAIT; this.autoTimer = setTimeout(() => this.autoStart(), QUICK_WAIT); }
   }
+  // The host can go away: then somebody else at the table may take over.
+  get host() { return this.boss; }
+  set host(uid) { if (uid !== this.boss) this.hostAt = Date.now(); this.boss = uid; }
+  seen(uid) { if (uid === this.host) this.hostAt = Date.now(); }
+  get away() { return this.phase === 'lobby' && !!this.host && !this.online(this.host) && Date.now() - this.hostAt > AWAY; }
+  get stale() { return this.away && Date.now() - this.active > 5 * AWAY; } // nobody came for a long time either
   get G() { return GAMES[this.game]; }
   get cap() { return this.G.modes[this.mode].seats || this.G.max; }
   setMode(mode) {
@@ -67,7 +73,7 @@ export class Room {
     this.join(user);
     const s = this.seats[this.seatOf(user.uid)];
     if (!s) fail('The table is full');
-    s.chat = true; this.active = Date.now();
+    s.chat = true; this.active = Date.now(); this.seen(user.uid);
   }
   countdown(ms) { clearTimeout(this.autoTimer); this.autoAt = Date.now() + ms; this.autoTimer = setTimeout(() => this.autoStart(), ms); }
   autoStart() {
@@ -105,6 +111,7 @@ export class Room {
     for (const s of this.seats) { s.auto = false; s.miss = 0; s.left = false; }
     this.phase = 'play'; this.result = null; this.round++;
     this.g = this.G.create(n, this.G.phased ? { ...this.opts, talk: this.time, ...(this.G.wire && this.seats.some((s) => s.chat) ? { chat: true } : {}) } : this.opts, rnd, this.G.phased && !this.opts.fair ? this.seats.map((s) => (s.uid ? db.gear(s.uid) : [])) : []);
+    if (this.G.live) this.g.names = this.seats.map((s) => s.name);
     this.step = null; this.settle();
     this.plan(1200);
     this.changed([{ e: 'start' }]);
@@ -125,7 +132,7 @@ export class Room {
     text = String(text || '').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
     if (!this.G.speak || !this.g || s < 0) fail('You are not playing');
     if (!text) return;
-    if (this.chat && !this.g.over && this.g.alive[s] && this.g.phase !== 'night' && !this.G.wire) fail('Talk in the group, everybody is there');
+    if (this.chat && !this.g.over && this.g.alive[s] && this.g.phase !== 'night' && !this.G.wire && !this.G.live) fail('Talk in the group, everybody is there');
     this.active = Date.now();
     this.changed(this.G.speak(this.g, s, text));
   }
@@ -142,6 +149,7 @@ export class Room {
   plan(busy = 0, keep = false) {
     clearTimeout(this.timer); clearTimeout(this.reactTimer);
     if (this.phase !== 'play') return;
+    if (this.G.live) return this.run();
     if (this.G.phased) return this.phases();
     const g = this.g, s = g.turn, seat = this.seats[s], now = Date.now();
     const forced = this.G.forced(g), human = seat.uid && !seat.auto;
@@ -171,6 +179,29 @@ export class Room {
     }
   }
 
+  // Games in real time: fifteen steps a second, and after each one every phone gets what its player can see.
+  run() {
+    if (this.beat) return;
+    let last = Date.now(), lost = 0;
+    this.beat = setInterval(() => {
+      const g = this.g, now = Date.now(), dt = Math.min(250, now - last);
+      last = now;
+      if (this.phase !== 'play' || !g) return this.still();
+      if (!this.humans().some((p) => this.online(p.uid))) return; // nobody is looking: the night waits
+      try {
+        const ev = this.G.tick(g, dt, rnd, this.seats.map((p, s) => (!p.uid || p.auto || p.left || !this.online(p.uid) ? s : -1)).filter((s) => s >= 0));
+        if (now - lost > 5000) { lost = now; this.active = now; }
+        if (ev.length) { if (g.over) this.finish(); this.changed(ev); }
+        if (this.phase === 'play') for (const c of this.watch) hooks.send(c, this.G.snap(g, this.seatOf(c.user.uid)));
+      } catch (e) { log('step failed', this.game, this.code, e.stack); this.close(); }
+    }, 66);
+  }
+  walk(uid, m) {
+    const s = this.seatOf(uid);
+    if (this.phase !== 'play' || !this.G.live || s < 0) return;
+    this.seats[s].miss = 0;
+    if (!this.G.walk(this.g, s, m.x, m.y, m.d, m.go, m)) this.g.warp[s]++; // the phone goes back to where the server has its player
+  }
   // Games where everybody acts at once: one clock for the phase, computer players somewhere in it.
   phases() {
     const g = this.g, now = Date.now(), step = g.step;
@@ -251,18 +282,19 @@ export class Room {
   }
   again() {
     if (this.phase !== 'end') return;
+    if (this.chat && [...rooms.values()].some((r) => r !== this && r.chat?.id === this.chat.id && r.game === this.game && r.phase !== 'end')) fail('Your group already has a new table for this game');
     this.seats = this.seats.filter((s) => s.bot || (!s.left && (s.chat || s.dm || this.online(s.uid))));
     Object.assign(this, { phase: 'lobby', g: null, result: null, pub: false, active: Date.now() });
     if (this.seatOf(this.host) < 0) this.host = this.humans()[0]?.uid || null;
     if (this.humans().length === 1 && this.seats.length >= (this.G.modes[this.mode].seats || this.G.modes[this.mode].least || this.G.min) && !this.chat) return this.start(); // alone with the computer: straight on
     this.changed();
   }
-  close() {
+  close(text) {
     clearTimeout(this.timer); clearTimeout(this.reactTimer); clearTimeout(this.autoTimer); this.still();
     for (const t of this.minds?.values() || []) clearTimeout(t);
     rooms.delete(this.code);
     this.closed = true;
-    for (const c of this.watch) { c.room = null; hooks.send(c, { t: 'closed' }); }
+    for (const c of this.watch) { c.room = null; hooks.send(c, { t: 'closed', text }); }
     this.watch.clear();
     hooks.changed(this);
   }
@@ -290,7 +322,8 @@ export function enter(conn, room) {
   conn.room = room;
   room.watch.add(conn);
   room.active = Date.now();
-  room.join(conn.user);
+  room.join(conn.user); room.seen(conn.user.uid);
+  if (!room.pub && room.away && room.seatOf(conn.user.uid) >= 0) { room.host = conn.user.uid; room.changed(); }
   const seat = room.seats[room.seatOf(conn.user.uid)];
   if (seat?.chat) { seat.chat = false; if (room.phase === 'play' && room.g.turn === room.seats.indexOf(seat)) room.plan(); }
   hooks.send(conn, room.view(conn.user));
@@ -299,7 +332,7 @@ export function enter(conn, room) {
 export function exit(conn, gone) {
   const room = conn.room;
   if (!room) return;
-  room.watch.delete(conn);
+  room.watch.delete(conn); room.seen(conn.user.uid);
   conn.room = null;
   if (gone) {
     for (const c of [...room.watch]) if (c.user.uid === conn.user.uid) { c.room = null; room.watch.delete(c); hooks.send(c, { t: 'closed' }); }
@@ -315,7 +348,12 @@ export function quick(game, mode) {
 
 export function lobby(room, user, m) {
   if (room.phase !== 'lobby') fail('The game has started');
-  if (room.host !== user.uid) fail('Only the host can do that');
+  if (room.host !== user.uid) {
+    if (!room.away) fail('Only the host or a group admin can do that. If the host is away for 2 minutes, anybody at the table can');
+    if (room.seatOf(user.uid) < 0) fail('Join the table first');
+    room.host = user.uid;
+  }
+  room.seen(user.uid); room.active = Date.now();
   if (m.t === 'bot') return room.addBot();
   if (m.t === 'start') return room.start();
   if (m.t === 'kick') {
@@ -341,7 +379,8 @@ export function lobby(room, user, m) {
 setInterval(() => {
   const now = Date.now();
   for (const r of rooms.values()) {
-    const idle = now - r.active;
+    const idle = now - r.active, next = !r.pub && r.away && r.humans().find((s) => r.online(s.uid));
+    if (next) { r.host = next.uid; r.changed(); }
     if (r.watch.size) { if (r.phase !== 'play' && idle > 2 * LOBBY_LIFE) r.close(); }
     else if (idle > (r.phase === 'lobby' && r.chat ? LOBBY_LIFE : EMPTY_LIFE)) r.close();
   }

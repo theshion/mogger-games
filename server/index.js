@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { WebSocketServer } from 'ws';
 import { cfg, log, ROOT } from './config.js';
 import { verify } from './auth.js';
@@ -13,12 +14,12 @@ import * as store from './store.js';
 import { ITEMS, DAILY, PACKS } from '../public/js/store.js';
 
 const PUBLIC = path.join(ROOT, 'public');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.bin': 'application/octet-stream', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const CSP = "default-src 'none'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors https://web.telegram.org https://*.telegram.org";
 const files = new Map(); // everything in public/, read once
 for (const f of fs.readdirSync(PUBLIC, { recursive: true })) {
   const full = path.join(PUBLIC, f), type = TYPES[path.extname(f)];
-  if (type && fs.statSync(full).isFile()) { const body = fs.readFileSync(full); files.set(`/${f}`, { body, type, tag: `"${crypto.createHash('sha1').update(body).digest('base64url')}"` }); }
+  if (type && fs.statSync(full).isFile()) { const body = fs.readFileSync(full), small = /text|svg|octet/.test(type) && body.length > 1500 ? zlib.gzipSync(body, { level: 9 }) : null; files.set(`/${f}`, { body, small, type, tag: `"${crypto.createHash('sha1').update(body).digest('base64url')}"` }); }
 }
 
 const server = http.createServer(async (req, res) => {
@@ -35,7 +36,10 @@ const server = http.createServer(async (req, res) => {
   if (!f) return send(404, 'Not found');
   const head = { 'content-type': f.type, etag: f.tag, 'cache-control': /^\/(fonts)\//.test(p) ? 'public, max-age=2592000' : 'no-cache' };
   if (f.type.startsWith('text/html')) head['content-security-policy'] = CSP;
-  return req.headers['if-none-match'] === f.tag ? send(304, '', head) : send(200, f.body, head);
+  if (req.headers['if-none-match'] === f.tag) return send(304, '', head);
+  if (f.small) head.vary = 'accept-encoding';
+  if (f.small && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) return send(200, f.small, { ...head, 'content-encoding': 'gzip' });
+  return send(200, f.body, head);
 });
 
 const conns = new Set();
@@ -65,7 +69,7 @@ const handlers = {
     const room = new R.Room({ game: m.game, mode });
     R.enter(c, room);
     if (m.kind === 'bots') {
-      const want = room.G.modes[mode].seats || Math.min(Math.max(+m.players || 2, room.G.modes[mode].least || room.G.min), room.cap);
+      const want = room.G.modes[mode].seats || Math.min(Math.max(+m.players || (room.G.crowd ? 1 : 2), room.G.modes[mode].least || room.G.min), room.cap);
       while (room.seats.length < want) room.addBot(true);
       room.start();
     }
@@ -77,6 +81,7 @@ const handlers = {
   },
   leave: (c) => R.exit(c, true),
   move(c, m) { if (c.room && m.m && typeof m.m === 'object') c.room.move(c.user.uid, m.m); },
+  p(c, m) { c.room?.walk(c.user.uid, m); }, // where a player walks, in games in real time
   chat(c, m) {
     if (!c.room || typeof m.text !== 'string' || Date.now() - (c.wrote || 0) < 700) return;
     c.wrote = Date.now();
@@ -132,10 +137,11 @@ wss.on('connection', (ws) => {
   ws.on('message', (raw) => {
     const now = Date.now();
     c.budget = Math.min(40, c.budget + (now - c.at) / 80); c.at = now; // about 12 messages a second
-    if (--c.budget < 0) return ws.close(4008);
     let m;
     try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== 'object') return;
+    c.budget -= m.t === 'p' ? 0.5 : 1; // steps are small and there are many of them
+    if (c.budget < 0) return ws.close(4008);
     try {
       if (!c.user) { if (m.t === 'hello') hello(c, m); return; }
       if (Object.hasOwn(handlers, m.t)) handlers[m.t](c, m);

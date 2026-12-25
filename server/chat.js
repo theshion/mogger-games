@@ -222,6 +222,10 @@ export async function sit(room, user) {
   if (!(await town.canWrite(user.uid))) throw Object.assign(new Error('Start the bot first, it tells you your role'), { url: town.botLink(`m_${room.code}`) });
   town.join(room, user);
 }
+export const isOwner = (uid) => !!cfg.owner && uid === cfg.owner; // OWNER_ID in .env, may close any table anywhere
+const isAdmin = async (chat, uid) => isOwner(uid) || ['creator', 'administrator'].includes((await api('getChatMember', { chat_id: chat, user_id: uid }).catch(() => null))?.status);
+// A group admin at the table does not have to wait for the host.
+async function adminTakes(room, user) { if (room.phase === 'lobby' && room.host !== user.uid && !room.away && room.seatOf(user.uid) >= 0 && await isAdmin(room.chat.id, user.uid)) room.host = user.uid; }
 const seated = (room, user) => { if (room.seatOf(user.uid) < 0) fail('Join the table first'); };
 function finishPick(room, user, more) {
   const p = room.pick;
@@ -235,7 +239,9 @@ export async function tap(q) {
   let text, url, bad = false;
   try {
     if (!room || !Object.hasOwn(acts, act) || room.chat?.id !== q.message?.chat.id) fail('This table is closed, send /play for a new one');
-    text = await acts[act](room, db.login(q.from), arg);
+    const user = db.login(q.from);
+    if (['start', 'bot', 'mode'].includes(act)) await adminTakes(room, user);
+    text = await acts[act](room, user, arg);
   } catch (e) { if (e.constructor !== Error) log(e.stack); bad = true; url = e.url; text = e.constructor === Error ? e.message : 'Something went wrong'; }
   return api('answerCallbackQuery', { callback_query_id: q.id, ...(url ? { url } : { text, show_alert: bad }) });
 }
@@ -246,6 +252,31 @@ const note = async (m, text) => { const r = await reply(m, esc(text)); setTimeou
 const openHere = (chat) => [...rooms.values()].filter((r) => r.chat?.id === chat && r.phase !== 'end').sort((a, b) => b.active - a.active);
 const called = new Map();
 
+const closeKeys = (list) => list.slice(0, 30).map((r) => [{ text: `Close ${TITLES[r.game]} ${r.code}`, callback_data: `x:${r.code}`, style: 'danger' }]);
+// Close a table with a button: its host, a group admin, or the owner of the bot.
+export async function closeTap(q) {
+  const room = rooms.get(q.data.slice(2)), uid = q.from.id, ok = room && (isOwner(uid) || room.host === uid || (room.chat?.id && room.chat.id === q.message?.chat.id && await isAdmin(room.chat.id, uid)));
+  if (ok) room.close('This table was closed');
+  await api('answerCallbackQuery', { callback_query_id: q.id, text: ok ? 'Table closed' : room ? 'Only the host or a group admin can close the table' : 'This table is closed already', show_alert: !ok });
+  if (ok && q.message && isOwner(uid) && q.message.chat.type === 'private') return owned(q.message.chat.id, q.message.message_id);
+  if (ok && q.message) return drop(q.message.chat.id, q.message.message_id);
+}
+// Everything that is open right now, only for the owner.
+export function owned(chat, msg) {
+  const list = [...rooms.values()].filter((r) => r.phase !== 'end').sort((a, b) => b.active - a.active);
+  const text = list.length ? `<b>Open tables</b> · ${list.length}\n<blockquote>${list.slice(0, 30).map((r) => `<b>${esc(TITLES[r.game])}</b> ${r.code} · ${r.phase === 'play' ? 'playing' : 'waiting'} · ${r.humans().length} ${r.humans().length === 1 ? 'player' : 'players'}\n${esc(r.chat ? r.chat.title || r.chat.name || 'In a group' : 'In the app')}`).join('\n')}</blockquote>` : 'No table is open right now';
+  const body = { chat_id: chat, parse_mode: 'HTML', text, reply_markup: { inline_keyboard: closeKeys(list) } };
+  return msg ? api('editMessageText', { ...body, message_id: msg }) : api('sendMessage', body);
+}
+export async function ownerCommand(name, arg, m) {
+  if (name === 'tables' && m.chat.type === 'private') { await owned(m.chat.id); return true; }
+  const room = name === 'close' && arg ? rooms.get(arg.toUpperCase()) : null;
+  if (!room) { if (name === 'close' && m.chat.type === 'private') { await owned(m.chat.id); return true; } return false; }
+  room.close('This table was closed');
+  await reply(m, `<b>${esc(TITLES[room.game])}</b> ${room.code} is closed`);
+  return true;
+}
+
 const commands = {
   async join(m, user, arg) {
     const code = arg.toUpperCase().replace(/[^A-Z0-9]/g, ''), room = code ? rooms.get(code) : openHere(m.chat.id).find((r) => r.phase === 'lobby');
@@ -254,9 +285,10 @@ const commands = {
     try { await sit(room, user); } catch (e) { if (!e.url) throw e; return reply(m, 'Your role comes by private message, so start the bot once', [[{ text: 'Start and join', url: e.url, style: 'primary' }]]); }
     return reply(m, `<b>${esc(user.name)}</b> is in · ${room.seats.length} of ${room.cap}`);
   },
-  start(m, user) {
+  async start(m, user) {
     const room = openHere(m.chat.id).find((r) => r.phase === 'lobby' && r.seatOf(user.uid) >= 0);
     if (!room) fail('Join a table first, or send /play to open one');
+    await adminTakes(room, user);
     lobby(room, user, { t: 'start' });
   },
   leave(m, user) {
@@ -274,12 +306,17 @@ const commands = {
     return sendTable(room, `\n\n<b>${esc(user.name)}</b> calls ${who.length ? who.join(', ') : 'everybody'}`);
   },
   skipturn(m, user) { const room = openHere(m.chat.id).find((r) => r.phase === 'play' && r.seatOf(user.uid) >= 0); if (!room) fail('You are not playing here'); room.skip(user.uid); },
-  async close(m, user) {
-    const list = openHere(m.chat.id);
-    let room = list.find((r) => r.host === user.uid);
-    if (!room && list.length && ['creator', 'administrator'].includes((await api('getChatMember', { chat_id: m.chat.id, user_id: user.uid })).status)) room = list[0];
+  async close(m, user, arg) {
+    let list = openHere(m.chat.id);
+    const want = arg.toLowerCase() === 'deadair' ? 'air' : arg.toLowerCase();
+    if (want) list = list.filter((r) => r.game === want || r.code.toLowerCase() === want);
+    let room = list.find((r) => r.host === user.uid) || list.find((r) => r.away && r.seatOf(user.uid) >= 0);
+    if (!room && list.length && await isAdmin(m.chat.id, user.uid)) {
+      if (list.length > 1) return reply(m, 'Which table should I close?', closeKeys(list));
+      room = list[0];
+    }
     if (!room) fail(list.length ? 'Only the host or a group admin can close the table' : 'No table is open here');
-    room.close();
+    room.close('This table was closed');
     return reply(m, 'The table is closed');
   },
 };

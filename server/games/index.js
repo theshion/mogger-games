@@ -9,7 +9,18 @@ export const GAMES = { paw, air, uno, ludo, snakes, mafia };
 export const TITLES = { paw: 'Paw Heist', air: 'Dead Air', uno: 'Uno', ludo: 'Ludo', snakes: 'Snakes & Ladders', mafia: 'Mafia' };
 export const TIME = { paw: 12, air: 60, uno: 20, ludo: 20, snakes: 15, mafia: 60 }; // seconds a turn
 
+// Hollow runs in real time.
+Object.assign(GAMES, { hollow });
+Object.assign(TITLES, { hollow: 'Hollow' });
+Object.assign(TIME, { hollow: 45 });
+// Last Alive, too, in 3D. Its time is the number of contestants.
+Object.assign(GAMES, { last });
+Object.assign(TITLES, { last: 'Last Alive' });
+Object.assign(TIME, { last: 30 });
+
 // What the app needs to draw menus.
 export const catalog = Object.fromEntries(Object.entries(GAMES).map(([key, g]) => [key, {
-  title: TITLES[key], min: g.min, max: g.max, time: TIME[key], modes: g.modes, rules: g.rules, powers: g.POWERS, times: g.times, timeName: g.timeName, phased: g.phased,
+  title: TITLES[key], min: g.min, max: g.max, time: TIME[key], modes: g.modes, rules: g.rules, powers: g.POWERS, times: g.times, timeName: g.timeName, phased: g.phased, live: g.live, crowd: g.crowd,
 }]));
+import * as hollow from './hollow.js';
+import * as last from './last.js';

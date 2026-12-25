@@ -7,4 +7,4 @@ export const ITEMS = {
 export const DAILY = 25;
 export const PACKS = [{ coins: 200, stars: 25 }, { coins: 500, stars: 50 }, { coins: 1200, stars: 100 }];
 // Coins for a finished game: only tables with at least two people pay properly.
-export const pay = (game, win, humans) => (humans < 2 ? (win ? 3 : 0) : (win ? 25 : 6) * (game === 'mafia' || game === 'air' ? 2 : 1));
+export const pay = (game, win, humans) => (humans < 2 ? (win ? 3 : 0) : (win ? 25 : 6) * (['mafia', 'air', 'hollow', 'last'].includes(game) ? 2 : 1));

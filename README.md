@@ -9,9 +9,11 @@ Paw Heist, Dead Air, Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini Ap
 | Paw Heist | 2 to 12 | Moon job, Ghost Ping, Quick grab, Gold rush |
 | Dead Air | 2 to 12 | Full night, Short night, Long night, Haunted, No ghost |
 | Uno | 2 to 8 | Classic, Stack, Chaos, Speed, Team 2v2 |
-| Ludo | 2 to 4 | Classic, Quick, Hunter, Team 2v2 |
-| Snakes & Ladders | 2 to 6 | Classic, Power-ups, Storm, Knockout |
+| Ludo | 2 to 12 | Classic, Quick, Hunter, Team 2v2 |
+| Snakes & Ladders | 2 to 12 | Classic, Power-ups, Storm, Knockout |
 | Mafia | 5 to 16 | Classic, Simple, Chaos, Speed, Secret |
+| Hollow | 4 to 12 | Night shift, Short night, No power, Infected |
+| Last Alive | 1 to 30 | Full show, Short show, One life, Points |
 
 - Quick match, private tables with a code and an invite link, or games against the computer
 - House rules and seconds a turn, chosen by the host
@@ -50,6 +52,18 @@ A game for people who sit in a voice chat together. You run a secret radio stati
 
 It can be played in the app, or right in the group chat with the buttons under the messages: roles, words and numbers open in a small window that only the person who tapped can see, so nobody has to start the bot first. If somebody at the table plays in the chat, everybody gets the rounds that work there. When a voice chat starts in a group that has played before, the bot suggests a game, at most once in 20 hours, and removes the message after a minute.
 
+## Hollow
+
+A night in an old hotel with 18 rooms, tunnels and long halls, in real time and only in the app: `/hollow` opens a table. Everybody walks around at once and does small jobs, but one guest (two from nine players on) is Hollow, with a ghost inside. It takes the others when nobody is looking, walks through mirrors, puts out the lights, locks doors and freezes the hotel. Whoever finds somebody on the floor reports it, then all talk and vote one person out. Whoever is taken goes on as a ghost: it flies through walls, finishes its work and knocks to warn the living. In Infected there are no votes, whoever is caught hunts too. After a taking the Hollow leaves black footprints for a few seconds. Computer players fill empty seats. The server knows where everybody stands and sends each phone only what its player can see, so a changed app does not help anybody.
+
+## Last Alive
+
+![Last Alive](public/img/last.jpg)
+
+A survival show in real 3D for up to 30 contestants, only in the app: `/last` opens a table. Ten arenas in one show: run while the searchlight is white and freeze when it turns red, cross a bridge of panels that may break, keep moving on tiles that fall, climb a silo while black water rises, pass on a mark before it goes off, jump over sweeping arms, remember signs, carry a key out of a dark maze with guards, pull a rope over a chasm on the beat, and be the last one on a roof that breaks apart in a storm. After each round some are out. They run on as ghosts, and the best of them come back to life.
+
+One person is enough to start: computer players fill the show up to 12, 20 or 30 contestants. A full show takes about 15 minutes, a short one about 9. The phone moves its own player at once and the server checks every step. The picture gets simpler by itself on slow phones.
+
 ### In a group
 
 `/play` opens a table with a code. People tap Join, send `/join`, or use the code in the app or in any other chat. `/invite` calls the people who played there before. Uno can be played with card stickers right in the chat, in the app, or both at the same table. Mafia can be played in the group too: roles and night moves come in private, the talking and the vote happen in the group, so everybody has to start the bot once first. Paw Heist, Ludo and Snakes & Ladders open in the app. If several bots are in the group, pick commands from the `/` list or make this bot an admin, otherwise Telegram may not pass a bare `/play` on to it.
@@ -62,6 +76,10 @@ It can be played in the app, or right in the group chat with the buttons under t
 | `./games.sh stop` | Stop everything, results are kept |
 
 Already have a web server on ports 80 and 443? Put `LOCAL_PORT=8080` and `DOMAIN=your.domain` in `.env` before the setup. Then only the app starts, on `127.0.0.1:8080`, and your web server has to pass your domain, WebSockets included, to it.
+
+## The owner
+
+`./games.sh owner YOUR_ID` makes you the owner (send `/id` to the bot for the number). The owner can close any table: `/tables` in the private chat lists them all with buttons, `/close` works in every group, also with a game or a code, like `/close ludo`. Group admins can close and start the tables of their own group.
 
 ### Selling coins for Telegram Stars
 
@@ -78,4 +96,4 @@ npm test
 
 `server/games/` holds the rules, one file a game. `server/rooms.js` runs the tables, `server/telegram.js` is the bot, `server/chat.js` is Uno in the group chat, `server/town.js` is Mafia there, `server/airchat.js` is Dead Air there, `server/store.js` is the store, `public/` is the app. The pictures are drawn by the files in `tools/art/`. `DEV=1` lets anyone in without Telegram: never use it on a server.
 
-Fonts: Onest, Syne, Anybody, Gasoek One, Pirata One, Big Shoulders, Space Mono, Doto and DSEG7, all under the SIL Open Font License. Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.
+Fonts: Onest, Syne, Anybody, Gasoek One, Pirata One, Big Shoulders, Space Mono, Doto, Instrument Serif and DSEG7, all under the SIL Open Font License. The people in Hollow were made from the base figure of [MakeHuman](https://github.com/makehumancommunity/makehuman), which is in the public domain (CC0), and so was the contestant of Last Alive. Its 3D is drawn with [three.js](https://threejs.org), under the MIT License; see `public/js/three.LICENSE.txt`. Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.
