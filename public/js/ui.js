@@ -92,7 +92,7 @@ export function tone(f, t, len, vol = 0.12, type = 'triangle', to = f) {
   g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
   o.connect(g).connect(ctx.destination); o.start(at); o.stop(at + len + 0.02);
 }
-function noise(t, len, vol, freq, q = 1) {
+export function noise(t, len, vol, freq, q = 1) {
   const n = Math.ceil(ctx.sampleRate * len), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
   const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();

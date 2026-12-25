@@ -1,6 +1,6 @@
 # How the pictures are made
 
-All art is drawn by these files. Only one thing comes from somewhere else: the bare body under the clothes in Hollow is the CC0 base figure of MakeHuman.
+All art is drawn by these files. Only one thing comes from somewhere else: the bare body under the clothes in Hollow and Last Alive is the CC0 base figure of MakeHuman.
 
 ```bash
 cd tools/art
@@ -36,6 +36,18 @@ python pack.py                                        # into public/img
 ```
 
 `Q=.14 SIZE=.5` in front of a command makes a quick, rough picture. `Q=.3 NOISE=.05` is good enough for the pictures with haze and takes a third of the time. The map is the same file the game walks on: after a change there, draw the hotel again.
+
+## Last Alive
+
+The arenas are made of the shapes in `public/js/lastmap.js` and get their look in `public/js/lastworld.js`. Only the suit of the contestants and three surfaces are files. The cover pictures are taken inside the game.
+
+```bash
+cd tools/art/last
+MH=../mh OUT=../out python contestant.py bake         # the suit, made for phones
+SUIT=../out python pack.py                            # suit and surfaces into public/img/last
+node photo.cjs ../out && python photo.py ../out       # cover, tile and background
+npx esbuild three-parts.js --bundle --minify --format=esm --target=es2020 --legal-comments=none --outfile=three.js # the parts of three.js the game uses, needs npm i three
+```
 
 The clock in the Dead Air cover uses `public/fonts/seg.woff2` (DSEG7).
 

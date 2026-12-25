@@ -7,10 +7,12 @@ import * as mafia from './mafia.js';
 import * as air from './air.js';
 import { ITEMS, DAILY, PACKS } from './store.js';
 import * as hollow from './hollow.js';
+import * as last from './last.js';
 
 const BOARDS = { air, uno, ludo, snakes, mafia };
 const app = $('#app'), query = new URLSearchParams(location.search);
 BOARDS.hollow = hollow;
+BOARDS.last = last;
 const S = { me: null, games: null, phrases: [], times: [], online: 0, link: '', tab: 'play', room: null, resume: null, top: { game: '', span: 'week', list: null }, mode: {} };
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -64,6 +66,7 @@ function on(m) {
 const BARS = { air: '#04100d', home: '#0b0b0c', uno: '#0a0228', ludo: '#1b2a99', snakes: '#0b0c0f', mafia: '#0d0d0e', day: '#e6e2d6' };
 const paintBars = (c) => { const t = tg(); try { t?.setHeaderColor?.(c); t?.setBackgroundColor?.(c); t?.setBottomBarColor?.(c); } catch { /* old Telegram */ } };
 BARS.hollow = '#060606';
+BARS.last = '#08090a';
 function light(day) { if ((document.body.dataset.at === 'day') === day) return; day ? document.body.dataset.at = 'day' : delete document.body.dataset.at; paintBars(BARS[day ? 'day' : 'mafia']); }
 function chrome() {
   const t = tg(), w = S.room?.game || 'home';
@@ -127,7 +130,7 @@ function pick(k) {
   const draw = () => {
     const go = (kind, n) => { closeSheet(); buzz(); send({ t: 'create', game: k, mode: S.mode[k], kind, players: n }); };
     const low = () => g.modes[S.mode[k]].least || g.min;
-    const bots = () => (g.modes[S.mode[k]].seats ? go('bots') : sheet([h('h2', null, 'How many players?'), h('div.nums', null, Array.from({ length: g.max - low() + 1 }, (_, i) => h('button.btn', { onclick: () => go('bots', low() + i) }, low() + i))), h('p.small', null, 'You and the computer')], { w: k }));
+    const bots = () => (g.modes[S.mode[k]].seats || g.crowd ? go('bots') : sheet([h('h2', null, 'How many players?'), h('div.nums', null, Array.from({ length: g.max - low() + 1 }, (_, i) => h('button.btn', { onclick: () => go('bots', low() + i) }, low() + i))), h('p.small', null, 'You and the computer')], { w: k }));
     fill(box,
       h('div.tile', { 'data-w': k }, h('b', null, g.title), h('button.how', { onclick: () => howTo(k) }, icon('rules'), 'How to play')),
       ...Object.entries(g.modes).map(([id, x]) => h('button.mode', { cls: id === S.mode[k] ? 'on' : '', onclick: () => { S.mode[k] = id; buzz('tick'); draw(); } }, h('i'), h('div.grow', null, h('b', null, x.name), h('span', null, x.about)))),
@@ -157,7 +160,7 @@ function storeTab() {
     })),
     S.stars && [h('h2.sec', null, 'Get coins'), h('div.packs', null, PACKS.map((p, i) => h('button.pack', { onclick: () => send({ t: 'pay', i }) }, h('img', { src: '/img/item-coin.webp', alt: '' }), h('b', null, p.coins), h('span', null, `${p.stars} Stars`)))), h('p.small.dim', { style: { 'margin-top': '10px' } }, 'Coins are only for this game and cannot be turned back into money. A question about a payment? Send /paysupport to the bot.')],
     h('h2.sec', null, 'How to get coins'),
-    h('div.list', null, [['Win Hollow, Dead Air or Mafia', '+50'], ['Win any other game', '+25'], ['Play a game to the end', '+6'], ['Come by every day', `+${DAILY}`]].map(([a, b]) => h('div.li', null, h('div.grow', null, a), h('b', null, b)))),
+    h('div.list', null, [['Win Last Alive, Hollow, Dead Air or Mafia', '+50'], ['Win any other game', '+25'], ['Play a game to the end', '+6'], ['Come by every day', `+${DAILY}`]].map(([a, b]) => h('div.li', null, h('div.grow', null, a), h('b', null, b)))),
     h('p.small.dim', { style: { margin: '10px 0' } }, 'Full coins need at least two people at the table.'),
   ];
 }
@@ -176,6 +179,12 @@ HOW.hollow = ['A night in an old hotel. Everybody walks around at the same time,
   ['Report', 'You found somebody on the floor? Press Report. Everybody comes together, talks and votes one person out.'], ['Bell', 'No body, but you saw something? Ring the bell in the lobby, once a night.'],
   ['When you are taken', 'You are a ghost now. Fly through walls, finish your work, and knock to warn the others.'], ['Lights out', 'Go to the Power room and turn all switches up.'], ['Freezing', 'Two valves, in the Kitchen and the Boiler room, have to be opened within 60 seconds, both at nearly the same time.'],
   ['Guests win', 'When all the work is done, every Hollow is out, or dawn comes.'], ['The Hollow wins', 'When it is as many as the guests, or the hotel freezes.'], ['Infected', 'No votes: whoever is caught hunts too. Slam doors and last until dawn.']];
+HOW.last = ['A show for up to 30 contestants in ten arenas. After each round some are out. The last one alive wins.',
+  ['Move', 'Left thumb walks, drag on the right side to look around.'], ['Jump and shove', 'Two buttons on the right. A shove throws whoever stands in front of you, best near an edge.'],
+  ['Every round is different', 'Name and rule are shown before it starts. The top left tells how many places are left.'],
+  ['Out is not the end', 'You run on as a ghost. The best ghosts of a round come back to life.'], ['The final', 'A roof in a storm that breaks apart. Push the others off and stay on.'],
+  ['Points', 'In this mode nobody is ever out. Every round gives up to 100 points, the final 200.'], ['One life', 'Every fall is final and no ghost comes back.'],
+  ['The crowd', 'You can start alone. Computer players fill the empty places and drop out like everybody else.'], ['On a computer', 'W, A, S and D walk, space jumps, E shoves, the mouse looks around.']];
 const howTo = (k) => sheet([h('h2', null, `How to play ${S.games[k].title}`), HOW[k].map((p) => h('p', null, Array.isArray(p) ? [h('b', null, `${p[0]}: `), p[1]] : p)), k === 'mafia' && mafia.allRoles(), h('button.btn', { onclick: closeSheet }, 'Got it')], { w: k });
 
 function loadTop() { S.top.list = null; send({ t: 'top', game: S.top.game, span: S.top.span }); }
@@ -223,7 +232,8 @@ function lobby(v) {
     h('div.scroll', null,
       v.pub ? h('p.note', { style: { 'text-align': 'center', margin: '14px 0' } }, 'Looking for players') : [tile(v.code.slice(0, 8)), h('div.two', null, h('button.btn.bone', { onclick: () => share(v.code) }, icon('share'), 'Invite'), h('button.btn', { onclick: () => copy(`${S.link}r_${v.code}`) }, icon('copy'), 'Copy link'))],
       v.game === 'air' && !v.pub && h('div.vc', null, h('img', { src: '/img/air-mic.webp', alt: '' }), h('div.grow', null, h('b', null, 'Get into the voice chat first'), h('p', null, v.simple ? 'You win by talking. Somebody here plays in the group chat, so you get the rounds that work there.' : 'You win by talking. Every phone shows something different.')), v.vc && h('button.btn', { onclick: () => { const t = tg(); t?.openTelegramLink ? t.openTelegramLink(v.vc) : open(v.vc); } }, 'Open')),
-      h('div.seats', null, v.seats.map(seat), Array.from({ length: Math.min(free, Math.max(8, Math.ceil((v.seats.length + 1) / 4) * 4) - v.seats.length) }, () => (v.host && !v.pub ? h('button.seat.none', { onclick: () => { buzz('tick'); send({ t: 'bot' }); } }, h('div.ava', { style: { '--s': '56px' } }, icon('plus')), h('div.tag', null, 'Add computer')) : h('div.seat.none', null, h('div.ava', { style: { '--s': '56px' } }), h('div.tag', null, 'Empty'))))),
+      h('div.seats', null, v.seats.map(seat), Array.from({ length: Math.min(free, Math.max(8, Math.ceil((v.seats.length + 1) / 4) * 4) - v.seats.length) }, () => (v.host && !v.pub && !g.crowd ? h('button.seat.none', { onclick: () => { buzz('tick'); send({ t: 'bot' }); } }, h('div.ava', { style: { '--s': '56px' } }, icon('plus')), h('div.tag', null, 'Add computer')) : h('div.seat.none', null, h('div.ava', { style: { '--s': '56px' } }), h('div.tag', null, 'Empty'))))),
+      g.crowd && h('p.note', { style: { 'text-align': 'center', margin: '2px 0 12px' } }, `Computer players fill up to ${v.time} contestants`),
       v.pub ? h('div.mode.on', null, h('i'), h('div.grow', null, h('b', null, m.name), h('span', null, m.about))) : [
         h('h2.sec', null, 'Mode'),
         v.host ? h('div.chips', null, Object.entries(g.modes).map(([k, x]) => h('button.chip', { cls: k === v.mode ? 'on' : '', onclick: () => opt({ mode: k }) }, x.name))) : h('div.chips', null, h('span.chip.on', { style: { 'line-height': '38px' } }, m.name)),

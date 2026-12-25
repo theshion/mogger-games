@@ -12,6 +12,7 @@ Dead Air, Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini App and right
 | Snakes & Ladders | 2 to 12 | Classic, Power-ups, Storm, Knockout |
 | Mafia | 5 to 16 | Classic, Simple, Chaos, Speed, Secret |
 | Hollow | 4 to 12 | Night shift, Short night, No power, Infected |
+| Last Alive | 1 to 30 | Full show, Short show, One life, Points |
 
 - Quick match, private tables with a code and an invite link, or games against the computer
 - House rules and seconds a turn, chosen by the host
@@ -43,6 +44,14 @@ It can be played in the app, or right in the group chat with the buttons under t
 ## Hollow
 
 A night in an old hotel with 18 rooms, tunnels and long halls, in real time and only in the app: `/hollow` opens a table. Everybody walks around at once and does small jobs, but one guest (two from nine players on) is Hollow, with a ghost inside. It takes the others when nobody is looking, walks through mirrors, puts out the lights, locks doors and freezes the hotel. Whoever finds somebody on the floor reports it, then all talk and vote one person out. Whoever is taken goes on as a ghost: it flies through walls, finishes its work and knocks to warn the living. In Infected there are no votes, whoever is caught hunts too. After a taking the Hollow leaves black footprints for a few seconds. Computer players fill empty seats. The server knows where everybody stands and sends each phone only what its player can see, so a changed app does not help anybody.
+
+## Last Alive
+
+![Last Alive](public/img/last.jpg)
+
+A survival show in real 3D for up to 30 contestants, only in the app: `/last` opens a table. Ten arenas in one show: run while the searchlight is white and freeze when it turns red, cross a bridge of panels that may break, keep moving on tiles that fall, climb a silo while black water rises, pass on a mark before it goes off, jump over sweeping arms, remember signs, carry a key out of a dark maze with guards, pull a rope over a chasm on the beat, and be the last one on a roof that breaks apart in a storm. After each round some are out. They run on as ghosts, and the best of them come back to life.
+
+One person is enough to start: computer players fill the show up to 12, 20 or 30 contestants. A full show takes about 15 minutes, a short one about 9. The phone moves its own player at once and the server checks every step. The picture gets simpler by itself on slow phones.
 
 ### In a group
 
@@ -76,4 +85,4 @@ npm test
 
 `server/games/` holds the rules, one file a game. `server/rooms.js` runs the tables, `server/telegram.js` is the bot, `server/chat.js` is Uno in the group chat, `server/town.js` is Mafia there, `server/airchat.js` is Dead Air there, `server/store.js` is the store, `public/` is the app. The pictures are drawn by the files in `tools/art/`. `DEV=1` lets anyone in without Telegram: never use it on a server.
 
-Fonts: Onest, Syne, Anybody, Gasoek One, Pirata One, Big Shoulders, Space Mono, Doto, Instrument Serif and DSEG7, all under the SIL Open Font License. The people in Hollow were made from the base figure of [MakeHuman](https://github.com/makehumancommunity/makehuman), which is in the public domain (CC0). Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.
+Fonts: Onest, Syne, Anybody, Gasoek One, Pirata One, Big Shoulders, Space Mono, Doto, Instrument Serif and DSEG7, all under the SIL Open Font License. The people in Hollow were made from the base figure of [MakeHuman](https://github.com/makehumancommunity/makehuman), which is in the public domain (CC0), and so was the contestant of Last Alive. Its 3D is drawn with [three.js](https://threejs.org), under the MIT License; see `public/js/three.LICENSE.txt`. Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.

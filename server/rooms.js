@@ -196,11 +196,11 @@ export class Room {
       } catch (e) { log('step failed', this.game, this.code, e.stack); this.close(); }
     }, 66);
   }
-  walk(uid, { x, y, d, go }) {
+  walk(uid, m) {
     const s = this.seatOf(uid);
     if (this.phase !== 'play' || !this.G.live || s < 0) return;
     this.seats[s].miss = 0;
-    if (!this.G.walk(this.g, s, x, y, d, go)) this.g.warp[s]++; // the phone goes back to where the server has its player
+    if (!this.G.walk(this.g, s, m.x, m.y, m.d, m.go, m)) this.g.warp[s]++; // the phone goes back to where the server has its player
   }
   // Games where everybody acts at once: one clock for the phase, computer players somewhere in it.
   phases() {
