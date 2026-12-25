@@ -40,7 +40,7 @@ export const link = (start) => (me.direct ? `https://t.me/${me.username}?startap
 const COMMANDS = [['play', 'Pick a game'], ['deadair', 'Open a Dead Air table, for voice chats'], ['uno', 'Open an Uno table'], ['ludo', 'Open a Ludo table'], ['snakes', 'Open a Snakes & Ladders table'], ['mafia', 'Open a Mafia table'], ['join', 'Join a table, add its code for a certain one'], ['modes', 'All games and modes'], ['roles', 'Who is who in Mafia'], ['top', 'This week\'s best players'], ['profile', 'Your level, coins and items'], ['store', 'Spend your coins'], ['help', 'How it works']];
 const IN_GROUP = [...COMMANDS.slice(0, 7), ['begin', 'Start the game, for the host'], ['invite', 'Call people to the table'], ['skipturn', 'Skip a player who takes too long'], ['leave', 'Leave the table'], ['close', 'Close the table'], ...COMMANDS.slice(7)];
 const commandList = (list, scope) => ({ commands: list.map(([command, description]) => ({ command, description })), ...(scope ? { scope } : {}) });
-for (const list of [COMMANDS, IN_GROUP]) list.splice(1, 0, ['hollow', 'Open a Hollow table, a night in a haunted hotel']);
+for (const list of [COMMANDS, IN_GROUP]) list.splice(1, 0, ['cutline', 'Open Cutline, a live 3D survival show'], ['hollow', 'Open a Hollow table, a night in a haunted hotel']);
 const open = (text, start = '') => ({ text, web_app: { url: `${cfg.url}/${start ? `?start=${start}` : ''}` }, style: 'primary' });
 const cover = (name) => path.join(ROOT, 'public', 'img', `${name}.jpg`);
 
@@ -56,6 +56,12 @@ export async function photo(chat, name, caption, keyboard, extra = {}) {
 export function tableText(room) {
   const names = room.seats.map((s) => (s.bot ? `${s.name} (computer)` : esc(s.name)));
   const head = `<b>${esc(TITLES[room.game])}</b> · ${room.G.modes[room.mode].name}`;
+  if (room.game === 'cutline') {
+    const runners = room.seats.filter(s => !s.bot).length;
+    if (room.phase === 'end') return head + '\n\nWinner · Runner ' + String(room.g.winner + 1).padStart(2, '0') + ' · ' + room.g.total[room.g.winner] + ' points';
+    if (room.phase === 'play') return head + '\n\nRound ' + (room.g.index + 1) + ' of ' + room.g.order.length + ' · ' + room.g.alive.filter(Boolean).length + ' in contention';
+    return head + '\n\n' + runners + ' of 30 seats taken. The computer fills empty seats when the host starts.\n\nTable code <code>' + room.code + '</code>';
+  }
   if (room.phase === 'end' && room.game === 'mafia' && room.chat) return `${head}\n\n${town.endText(room)}`;
   if (room.phase === 'end' && room.game === 'air') return `${head}\n\n<b>${headline(room.g)}</b>\n<blockquote>${names.map((n, s) => `<b>${n}</b>  ${score(room.g, s)}`).join('\n')}</blockquote>`;
   if (room.phase === 'end' && room.game === 'hollow') return `${head}\n\n<b>${night.headline(room.g)}</b>\n${night.why(room.g)}\n<blockquote>${names.map((n, s) => `<b>${n}</b>  ${night.score(room.g, s)}`).join('\n')}</blockquote>`;
@@ -134,7 +140,7 @@ const HOME_TEXT = '<b>Mogger Games</b>\n\nDead Air, Uno, Ludo, Snakes & Ladders 
 const GROUP_TEXT = '<b>Mogger Games</b>\n\n<blockquote>/play Pick a game\n/join Join the table\n/begin Start the game\n/invite Call people to the table\n/modes All games and modes\n/top Best in this group</blockquote>\n\nDead Air, Uno and Mafia run right here in the chat and in the app. Ludo and Snakes &amp; Ladders open in the app. In a voice chat? Play Dead Air: /deadair';
 const pickKeys = [['air'], ['uno', 'ludo'], ['snakes', 'mafia']].map((row) => row.map((g) => ({ text: g === 'snakes' ? 'Snakes' : TITLES[g], callback_data: `new:${g}:classic`, style: 'primary' })));
 
-pickKeys.unshift([{ text: 'Hollow', callback_data: 'new:hollow:classic', style: 'primary' }]);
+pickKeys.unshift([{ text: 'Cutline', callback_data: 'new:cutline:classic', style: 'primary' }, { text: 'Hollow', callback_data: 'new:hollow:classic', style: 'primary' }]);
 const withHollow = (text) => text.replace('Dead Air, Uno, Ludo', 'Hollow, Dead Air, Uno, Ludo').replace(/ open in the app\./, ' and Hollow open in the app.').replace(/Ludo and Snakes &amp; Ladders and Hollow/, 'Hollow, Ludo and Snakes &amp; Ladders');
 
 // A voice chat has just started. In a group that plays already, once a night at most; the message leaves after a minute.

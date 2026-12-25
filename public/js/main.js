@@ -6,11 +6,13 @@ import * as snakes from './snakes.js';
 import * as mafia from './mafia.js';
 import * as air from './air.js';
 import { ITEMS, DAILY, PACKS } from './store.js';
+import * as cutline from './show/client.js';
 import * as hollow from './hollow.js';
 
 const BOARDS = { air, uno, ludo, snakes, mafia };
 const app = $('#app'), query = new URLSearchParams(location.search);
 BOARDS.hollow = hollow;
+BOARDS.cutline = cutline;
 const S = { me: null, games: null, phrases: [], times: [], online: 0, link: '', tab: 'play', room: null, resume: null, top: { game: '', span: 'week', list: null }, mode: {} };
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -63,6 +65,7 @@ function on(m) {
 // ---------------------------------------------------------------- telegram around the app
 const BARS = { air: '#04100d', home: '#0b0b0c', uno: '#0a0228', ludo: '#1b2a99', snakes: '#0b0c0f', mafia: '#0d0d0e', day: '#e6e2d6' };
 const paintBars = (c) => { const t = tg(); try { t?.setHeaderColor?.(c); t?.setBackgroundColor?.(c); t?.setBottomBarColor?.(c); } catch { /* old Telegram */ } };
+BARS.cutline = '#090e13';
 BARS.hollow = '#060606';
 function light(day) { if ((document.body.dataset.at === 'day') === day) return; day ? document.body.dataset.at = 'day' : delete document.body.dataset.at; paintBars(BARS[day ? 'day' : 'mafia']); }
 function chrome() {
@@ -127,7 +130,7 @@ function pick(k) {
   const draw = () => {
     const go = (kind, n) => { closeSheet(); buzz(); send({ t: 'create', game: k, mode: S.mode[k], kind, players: n }); };
     const low = () => g.modes[S.mode[k]].least || g.min;
-    const bots = () => (g.modes[S.mode[k]].seats ? go('bots') : sheet([h('h2', null, 'How many players?'), h('div.nums', null, Array.from({ length: g.max - low() + 1 }, (_, i) => h('button.btn', { onclick: () => go('bots', low() + i) }, low() + i))), h('p.small', null, 'You and the computer')], { w: k }));
+    const bots = () => k === 'cutline' ? go('bots', 30) : (g.modes[S.mode[k]].seats ? go('bots') : sheet([h('h2', null, 'How many players?'), h('div.nums', null, Array.from({ length: g.max - low() + 1 }, (_, i) => h('button.btn', { onclick: () => go('bots', low() + i) }, low() + i))), h('p.small', null, 'You and the computer')], { w: k }));
     fill(box,
       h('div.tile', { 'data-w': k }, h('b', null, g.title), h('button.how', { onclick: () => howTo(k) }, icon('rules'), 'How to play')),
       ...Object.entries(g.modes).map(([id, x]) => h('button.mode', { cls: id === S.mode[k] ? 'on' : '', onclick: () => { S.mode[k] = id; buzz('tick'); draw(); } }, h('i'), h('div.grow', null, h('b', null, x.name), h('span', null, x.about)))),
@@ -169,6 +172,14 @@ const HOW = {
   ludo: ['Roll a six to bring a token out, then take it all the way around to the centre.', ['Another roll', 'You get one for a six, a capture and a token that reaches home. Three sixes in a row lose the turn.'], ['Capture', 'Land on a token of another colour and it goes back to its yard.'], ['Safe squares', 'Nobody can be captured on a star or a start square.'], ['Home', 'You need the exact number to finish.'], ['5 to 12 players', 'The board gets bigger, with a yard for each of you. Everybody has four tokens, and only a six brings one out. The game ends when three players are home, or after an hour. Then the player who got furthest wins. The house rule Short game and the mode Quick are faster.']],
   snakes: ['Roll, walk, and be the first on square 150. The map has five floors, from the pit up to the sky.', ['Ladders', 'Take you up.'], ['Snakes', 'Take you down.'], ['A six', 'You roll again. Three in a row lose the turn.'], ['The last square', 'Rolled too much? You bounce back.'], ['Whole map', 'The map follows whoever moves. Drag it to look around, or tap Whole map.'], ['Small board', 'A house rule for the old board with 100 squares, a shorter game.'], ['Power-ups', 'Walk onto one to keep it, up to three. Use one before you roll.']],
 };
+HOW.cutline = [
+  'Take a seat with up to 29 friends. Empty seats go to computer runners. Each round opens with a flyover and a countdown.',
+  ['Move', 'Use the left stick and drag the view to turn. On a computer, use WASD or arrows and drag with the mouse. Space jumps. E shoves a runner in front of you.'],
+  ['Score', 'Race as far as you can, then run another lap. On open floors, stay alive and collect amber flares. A mistake costs 12 points and sends you back.'],
+  ['Qualify', 'Finish above the cut. Three mistakes can knock you out early while there are spare runners. On the roof, early cuts start in the last 26 seconds.'],
+  ['Ghosts', 'Follow the pointer and collect blue flares. The best ghost with a flare returns for the next round. Ghosts cannot shove or change the floor.'],
+  ['One life', 'One mistake and you stay a ghost. The last runner wins.'], ['Points', 'No eliminations. Your points add up across all seven rounds.'],
+];
 HOW.hollow = ['A night in an old hotel. Everybody walks around at the same time, but one of you is Hollow: a ghost is inside.',
   ['Walk', 'Put your thumb anywhere on the screen and drag.'], ['Guests', 'The gold signs are your work. Stand there and press Work. When all the work is done, you win.'],
   ['The Hollow', 'Looks like everybody else. Alone with somebody it can take them. It can also walk through mirrors and curse the hotel.'],
@@ -223,15 +234,15 @@ function lobby(v) {
     h('div.scroll', null,
       v.pub ? h('p.note', { style: { 'text-align': 'center', margin: '14px 0' } }, 'Looking for players') : [tile(v.code.slice(0, 8)), h('div.two', null, h('button.btn.bone', { onclick: () => share(v.code) }, icon('share'), 'Invite'), h('button.btn', { onclick: () => copy(`${S.link}r_${v.code}`) }, icon('copy'), 'Copy link'))],
       v.game === 'air' && !v.pub && h('div.vc', null, h('img', { src: '/img/air-mic.webp', alt: '' }), h('div.grow', null, h('b', null, 'Get into the voice chat first'), h('p', null, v.simple ? 'You win by talking. Somebody here plays in the group chat, so you get the rounds that work there.' : 'You win by talking. Every phone shows something different.')), v.vc && h('button.btn', { onclick: () => { const t = tg(); t?.openTelegramLink ? t.openTelegramLink(v.vc) : open(v.vc); } }, 'Open')),
-      h('div.seats', null, v.seats.map(seat), Array.from({ length: Math.min(free, Math.max(8, Math.ceil((v.seats.length + 1) / 4) * 4) - v.seats.length) }, () => (v.host && !v.pub ? h('button.seat.none', { onclick: () => { buzz('tick'); send({ t: 'bot' }); } }, h('div.ava', { style: { '--s': '56px' } }, icon('plus')), h('div.tag', null, 'Add computer')) : h('div.seat.none', null, h('div.ava', { style: { '--s': '56px' } }), h('div.tag', null, 'Empty'))))),
+      v.game === 'cutline' ? cutline.seats(v, send) : h('div.seats', null, v.seats.map(seat), Array.from({ length: Math.min(free, Math.max(8, Math.ceil((v.seats.length + 1) / 4) * 4) - v.seats.length) }, () => (v.host && !v.pub ? h('button.seat.none', { onclick: () => { buzz('tick'); send({ t: 'bot' }); } }, h('div.ava', { style: { '--s': '56px' } }, icon('plus')), h('div.tag', null, 'Add computer')) : h('div.seat.none', null, h('div.ava', { style: { '--s': '56px' } }), h('div.tag', null, 'Empty'))))),
       v.pub ? h('div.mode.on', null, h('i'), h('div.grow', null, h('b', null, m.name), h('span', null, m.about))) : [
         h('h2.sec', null, 'Mode'),
         v.host ? h('div.chips', null, Object.entries(g.modes).map(([k, x]) => h('button.chip', { cls: k === v.mode ? 'on' : '', onclick: () => opt({ mode: k }) }, x.name))) : h('div.chips', null, h('span.chip.on', { style: { 'line-height': '38px' } }, m.name)),
         h('p.small.dim', { style: { margin: '8px 0 0' } }, m.about),
-        h('h2.sec', null, g.timeName || 'Seconds a turn'),
+        v.game !== 'cutline' && [h('h2.sec', null, g.timeName || 'Seconds a turn'),
         h('div.chips', null, (g.times || S.times).filter((t) => v.host || t === v.time).map((t) => h('button.chip', { cls: t === v.time ? 'on' : '', disabled: !v.host, onclick: () => opt({ time: t }) }, t))),
         h('h2.sec', null, 'House rules'),
-        h('div.list', null, Object.entries(g.rules).filter(([k]) => !(team && k === 'places') && (k !== 'quiet' || v.group)).map(([k, [a, b]]) => h('button.opt', { cls: v.opts[k] ? 'on' : '', disabled: !v.host, onclick: () => opt({ rule: k }) }, h('div.grow', null, h('b', null, a), h('div.small.dim', null, b)), h('i.sw')))),
+        h('div.list', null, Object.entries(g.rules).filter(([k]) => !(team && k === 'places') && (k !== 'quiet' || v.group)).map(([k, [a, b]]) => h('button.opt', { cls: v.opts[k] ? 'on' : '', disabled: !v.host, onclick: () => opt({ rule: k }) }, h('div.grow', null, h('b', null, a), h('div.small.dim', null, b)), h('i.sw'))))],
       ]),
     h('div.foot', null, v.pub ? h('button.btn', { disabled: true, id: 'soon' }, 'Starting soon')
       : v.host ? h('div.row', null, team && v.seats.length > 2 && h('button.btn', { style: { width: '64px', padding: 0 }, 'aria-label': 'Mix teams', onclick: () => send({ t: 'mix' }) }, icon('mix')), h('button.btn.red.grow', { disabled: !ready, onclick: () => { buzz('medium'); send({ t: 'start' }); } }, ready ? 'Start the game' : `Needs ${count(need - v.seats.length, 'more player')}`))
@@ -262,7 +273,8 @@ function openGame(v) {
   };
   const me = { code: v.code, round: v.round, queue: [], busy: false, view: v };
   const paint = (x) => {
-    fill(title, h('b', null, g.modes[x.mode].name), h('div.note', null, x.you < 0 ? 'Watching' : x.watching ? `${x.watching} watching` : g.title));
+    if (x.game === 'cutline') fill(title, cutline.title(x));
+    else fill(title, h('b', null, g.modes[x.mode].name), h('div.note', null, x.you < 0 ? 'Watching' : x.watching ? `${x.watching} watching` : g.title));
     me.board.render(x);
     $('.away', stage)?.remove();
     if (x.you >= 0 && x.seats[x.you].auto && x.phase === 'play') stage.append(h('div.away', null, h('div.grow', null, h('b', null, 'The computer plays for you')), h('button.btn.red', { onclick: () => send({ t: 'back' }) }, 'I am back')));
@@ -323,7 +335,7 @@ function result(v) {
       h('h1', null, B.headline ? B.headline(v.g) : won ? 'You won' : `${names.join(' + ')} won`),
       B.why && h('p', { style: { margin: '-2px 0 10px', color: 'var(--dim)' } }, B.why(v.g)),
       v.xp > 0 && h('div.pls', null, `+${v.xp} XP${v.coins ? ` · +${v.coins} coins` : ''}`),
-      h('div.list', null, r.flatMap((x) => x.seats.map((s) => h('div.li', { cls: s === v.you ? 'me' : '' }, B.headline ? '' : h('div.num', null, x.place), ava(v.seats[s], 38), h('div.grow', null, h('div.cut', null, h('b', null, v.seats[s].name)), h('div.small.dim', null, B.headline ? B.score(v.g, s) : v.seats[s].left ? 'Left' : v.seats[s].bot ? 'Computer' : B.score?.(v.g, s) || '')))))),
+      h('div.list', null, r.flatMap((x) => x.seats.map((s) => h('div.li', { cls: s === v.you ? 'me' : '' }, B.headline ? '' : h('div.num', null, x.place), B.badge ? B.badge(s) : ava(v.seats[s], 38), h('div.grow', null, h('div.cut', null, h('b', null, v.seats[s].name)), h('div.small.dim', null, B.badge ? B.score(v.g, s) : B.headline ? B.score(v.g, s) : v.seats[s].left ? 'Left' : v.seats[s].bot ? 'Computer' : B.score?.(v.g, s) || '')))))),
     ),
     h('div.foot', null, h('div.two', null, h('button.btn', { onclick: leave }, 'Home'), h('button.btn.red', { onclick: () => { buzz(); send({ t: 'again' }); } }, 'Play again'))),
   ));
@@ -344,7 +356,7 @@ function back() { // opened again
   fit(); refit = [150, 500, 1200].map((ms) => setTimeout(fit, ms));
 }
 (async () => {
-  for (let i = 0; i < 25 && !tg(); i++) await wait(100); // go on without telegram.org if it does not answer
+  for (let i = 0; i < 25 && !tg(); i++) await wait(100); // fall back if the host bridge is unavailable
   const t = tg();
   try {
     t?.ready(); t?.expand();

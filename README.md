@@ -12,10 +12,11 @@ Dead Air, Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini App and right
 | Snakes & Ladders | 2 to 12 | Classic, Power-ups, Storm, Knockout |
 | Mafia | 5 to 16 | Classic, Simple, Chaos, Speed, Secret |
 | Hollow | 4 to 12 | Night shift, Short night, No power, Infected |
+| Cutline | 1 to 30 | Full show, Short show, One life, Points |
 
 - Quick match, private tables with a code and an invite link, or games against the computer
 - House rules and seconds a turn, chosen by the host
-- In groups: `/deadair`, `/uno`, `/ludo`, `/snakes`, `/mafia` post a table that stays up to date, `/top` shows the best players of the group
+- In groups: `/cutline`, `/deadair`, `/uno`, `/ludo`, `/snakes`, `/mafia` post a table that stays up to date, `/top` shows the best players of the group
 - Coins for finished games and a small store with things to take along to a Mafia table
 - XP, levels, streaks, weekly and all-time ranks, last games
 - Lost connection? Your seat waits, and after two missed turns the computer plays for you until you are back
@@ -39,6 +40,68 @@ Then in @BotFather: `/mybots` > your bot > Bot Settings > Configure Mini App > E
 A game for people who sit in a voice chat together. You run a secret radio station at night, and every phone shows something different, so you win by talking. Each round is a small game: shout orders to each other, find your twin, line up secret numbers, guess who the others think of, press in the same second. One of you is secretly a ghost who wants the signal to die. Find out who, and vote.
 
 It can be played in the app, or right in the group chat with the buttons under the messages: roles, words and numbers open in a small window that only the person who tapped can see, so nobody has to start the bot first. If somebody at the table plays in the chat, everybody gets the rounds that work there. When a voice chat starts in a group that has played before, the bot suggests a game, at most once in 20 hours, and removes the message after a minute.
+
+## Cutline
+
+A live 3D survival show for one to 30 people. Empty places go to computer runners at the start. The room keeps the same 30 numbers throughout the show.
+
+### Play
+
+Use Node 22.13 or newer. WebGL 2 must be enabled in the browser or webview. For a local table, run the following from this branch.
+
+```bash
+npm ci
+DEV=1 HOST=127.0.0.1 npm start
+```
+
+Open [the first seat](http://127.0.0.1:8080/?guest=Runner) and choose Cutline. Pick **Computer** to start alone or **With friends** for a private table. Open [another seat](http://127.0.0.1:8080/?guest=Runner2) and enter the code before the host starts. Keep guest access on loopback only.
+
+With the bot running this version, send `/cutline` in a group. Use `/cutline quick`, `/cutline single` or `/cutline points` to pick a different format. Everyone opens the table link in the Mini App.
+
+| Format | Schedule | Winner |
+| --- | --- | --- |
+| Full show | Six different draws from eight arenas, then Landfall. About 17 minutes. | Top surviving finalist |
+| Short show | Two draws and Landfall. About four minutes. | Top surviving finalist |
+| One life | Up to seven rounds. A single fault makes a permanent ghost. | Last survivor or top finalist |
+| Points | Seven rounds with all 30 runners. | Highest total score |
+
+Drag the left stick to move and drag the scene to look around. Tap Jump to clear a gap or beam. Face a nearby runner and tap Shove to knock them back. On a computer, use WASD or the arrows, mouse drag, Space and E.
+
+Each round opens with a five-second flyover and a three-second countdown. Play lasts 130 seconds, or 65 in the short show. A seven-second board shows all numbers. The orange outline marks your runner. Light numbers on dark tiles are out, and blue marks the returning ghost.
+
+Race for distance on tracks and earn a bonus for finishing a lap. In the other arenas, survival time, amber flares and arena objectives score points. A fault costs up to 12 points and resets you. In the two standard formats, three faults can eliminate you while more runners remain than qualifying places. On Landfall this starts in the last 26 seconds. At the board, survival and round score decide the cut. Once out, follow the pointer to blue flares. The ghost who collects the most, with at least one flare, returns for the next round in the full and short shows.
+
+| Arena | Rule |
+| --- | --- |
+| Black sun | Freeze before the light turns red or shelter behind a barricade. |
+| Thin air | Cross 32 pairs of panes. A lit pane holds. Jump across gaps left by falls. |
+| Fault line | Keep moving over three collapsing decks. Panels recover after a delay. |
+| High water | Chain jumps up 48 ledges ahead of the rising flood. |
+| Heat sink | Pass the mark by contact before the ten-second pulse. |
+| Dead centre | Time jumps over two counter-rotating arms as they accelerate. |
+| Afterimage | Memorize four signs before the floor goes blank. Stand on the requested one. |
+| Cold storage | Search the vault for a key before each lock. There are fewer keys than runners. |
+| Landfall | Escape the red strike zones and move inward as the storm takes the roof apart. |
+
+### How it runs
+
+The room runs `server/games/cutline.js` at a fixed 60 simulation steps per second and sends roughly 15 snapshots per second. Both sides use `public/js/show/course.js` for geometry, movement and collision. The phone sends two direction axes and jump/shove bits. It predicts the local runner immediately and interpolates other runners with a short delay. The server controls the clock, movement limits, contact, damage, hazards, keys, scores, cuts and results. Glass answers stay in the room. Only observed pane states enter a snapshot.
+
+`server/games/cutline-bots.js` steers computer runners with timed decisions, hesitation, following, route finding, recall mistakes and shoves. Disconnected seats use the same controller until they return. If everyone disconnects the room clock waits. Rooms use the existing SQLite save every 15 seconds and on graceful shutdown. A sudden process loss can roll back to the last save. The existing results system awards XP, coins and ranks.
+
+Run `npm test` for the full suite or `node --test test/cutline.test.js` for the simulation, physics, arena, input, privacy, restart and reconnect checks. The link test connects 30 distinct guests and a spectator through the server. For device checks, play a short table in two webviews, try a jump while steering, disconnect and rejoin, then check the board, winner and rematch. Measure frame intervals during active play, separately from the server snapshot rate.
+
+### Cutline art and software sources
+
+| Files | Source |
+| --- | --- |
+| `public/js/show/cast.js` | Original procedural runners, clothing, boots, faces, hair, bib number atlas, contact shadows and articulated animation. |
+| `public/js/show/stage.js`, `course.js` | Original arena layouts, structures, signage, stage machinery, skyline, sky shader, metal and glass surfaces, water, rain, dust, beacons, flares, glow, key and the Fork, Orbit, Twin and Peak signs. Geometry and small textures are generated locally. |
+| `public/img/tile-cutline.jpg`, `cutline.jpg`, `cutline-t.jpg` | Original WebGL renders of the Cutline cast for the app tile, group post and thumbnail. |
+| `public/js/show/client.js`, `public/css/cutline.css` | Original HUD, direction pointer, jump icon, stick, board and winner styling. Existing single-colour app controls and synthesized sound effects come from `public/js/ui.js`. The shared menu uses the existing `public/img/grain.webp` texture. No recorded soundtrack. |
+| `public/fonts/onest.woff2`, `shoulders.woff2`, `mono.woff2`, `mono-bold.woff2` | Existing Onest, Big Shoulders and Space Mono fonts, SIL Open Font License. |
+| `public/js/vendor/three.module.min.js` | [Three.js 0.169.0](https://www.npmjs.com/package/three/v/0.169.0), unmodified module build, MIT. See `public/js/vendor/three.LICENSE`. |
+| `public/js/vendor/telegram-web-app.js` | Local copy of the [Telegram Mini App bridge](https://telegram.org/js/telegram-web-app.js) previously loaded by the shared shell. Scripts now load from this server only. Review this pinned copy when upgrading Telegram support. |
 
 ## Hollow
 
