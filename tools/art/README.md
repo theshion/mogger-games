@@ -18,7 +18,7 @@ node stickers.cjs                # the Uno cards for group chats
 
 ## Hollow
 
-The hotel, the people and everything one can touch in the small games are built and lit in Blender (`pip install bpy`, 5.2 or newer) by the files in `hollow/`. It takes about an hour on four cores.
+The hotel, the people and everything one can touch in the small games are built and lit in Blender (`pip install bpy`, 5.2 or newer) by the files in `hollow/`. It takes about an hour and a half on four cores.
 
 ```bash
 cd tools/art/hollow
@@ -27,7 +27,7 @@ B=https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuma
 for f in 3dobjs/base.obj rigs/default.mhskel rigs/default_weights.mhw targets/macrodetails/caucasian-{male,female}-young.target; do curl -sO $B/$f; done
 cd ../hollow
 node map.mjs                                          # the plan of the hotel, from public/js/hollowmap.js
-python hotel.py part 0,1,2,3,4,5 0,1,2,3,4,5 6 1.1 36 # the hotel from above, in 36 parts
+python hotel.py part 0,1,2,3,4,5,6,7 0,1,2,3,4,5,6,7 8 1 36 # the hotel from above, in 64 parts
 for k in 0 1 2 3; do python guest.py sheet $k; done   # four outfits, walking in five directions, with real cloth
 python foe.py sheet                                   # the Hollow
 python scenes.py cover tile tall busts bodies role_guest role_lamp role_medium role_hollow role_ghost taken

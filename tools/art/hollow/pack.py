@@ -12,12 +12,15 @@ def grade(a, dark=0., sat=.9, con=1.08, tint=(1.02, 1., .97)): # one look for al
     v = np.asarray(ImageEnhance.Color(a.convert('RGB')).enhance(sat)).astype(float) / 255; v = np.clip((v - .02 - dark) * con, 0, 1) * tint; return Image.fromarray((np.clip(v, 0, 1) * 255).astype('uint8'))
 def grade_a(a, **k): b = grade(a, **k).convert('RGBA'); b.putalpha(a.getchannel('A')); return b
 
-def map(n=6, k=1.1):
-    px = 64 * k; W, H = 57, 54; o = Image.new('RGB', (round(W * px), round(H * px)))
+def map(n=8, k=1.): # nine pieces of 26 x 24 tiles, each 4 pixels bigger on all sides, and a small picture of everything
+    px = 64 * k; W, H = 77, 71; o = Image.new('RGB', (round(W * px), round(H * px)))
     for i in range(n):
         for j in range(n):
-            pad = .35; a = pic(f'map-{i}-{j}', 'RGB', (round((W / n + 2 * pad) * px), round((H / n + 2 * pad) * px))); q = round(pad * px); o.paste(a.crop((q, q, q + round(W / n * px), q + round(H / n * px))), (round(i * W / n * px), round(j * H / n * px)))
-    save(grade(o.resize((W * 64, H * 64), BIG), sat=.88, con=1.1), 'hollow-map.webp', 76)
+            pad = .35; a = pic(f'map-{i}-{j}', 'RGB', (round((W / n + 2 * pad) * px), round((H / n + 2 * pad) * px))); q = round(pad * px); o.paste(a.crop((q, q, q + round(W / n * px) + 1, q + round(H / n * px) + 1)), (round(i * W / n * px), round(j * H / n * px)))
+    o = grade(o.resize((W * 64, H * 64), BIG), sat=.88, con=1.1); save(o.resize((W * 10, H * 10), BIG), 'hollow-map.webp', 60)
+    big = Image.new('RGB', (o.width + 8, o.height + 8)); big.paste(o, (4, 4))
+    for i in range(3):
+        for j in range(3): x, y = i * 26 * 64, j * 24 * 64; save(big.crop((x, y, min(big.width, x + 26 * 64 + 8), min(big.height, y + 24 * 64 + 8))), f'hollow-map{i}{j}.webp', 76)
 def sheet(name, w, h, rows=5, cols=9): o = Image.new('RGBA', (w * cols, h * rows)); [o.paste(pic(f'{name}-{r}-{c}', size=(w, h)), (c * w, r * h)) for r in range(rows) for c in range(cols)]; return o
 def deep(a, g=1.5): # darker folds, so that the coats sit in the dark of the hotel
     v = np.asarray(a).astype(float); v[..., :3] = 255 * (v[..., :3] / 255) ** g; return Image.fromarray(v.astype('uint8'), 'RGBA')

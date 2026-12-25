@@ -15,8 +15,8 @@ export const rules = {
   silent: ['Keep it secret', 'Nobody is told if the one you threw out was Hollow'],
   plain: ['No special guests', 'Without the Medium and the Lamplighter'],
 };
-export const SPEED = 4.1, GHOST = 5.8, HUNTER = 3.6;
-const TAKE = 1.7, REACH = 1.9, COLD = 45000, HOLD = 12000, NIGHT = 12 * 60e3, HUNT = 125e3, WET = 6500, DRY = 16000; // after a taking the Hollow leaves black footprints for a while
+export const SPEED = 4.1, GHOST = 5.8, HUNTER = 3.85;
+const TAKE = 1.7, REACH = 1.9, COLD = 60000, HOLD = 14000, NIGHT = 15 * 60e3, HUNT = 160e3, WET = 6500, DRY = 16000; // after a taking the Hollow leaves black footprints for a while
 const fail = (text) => { throw new Error(text); };
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), r2 = (n) => Math.round(n * 100) / 100;
 const list = (g) => g.roles.map((_, s) => s);
@@ -24,7 +24,7 @@ const bad = (g, s) => g.roles[s] === 'hollow';
 const living = (g) => list(g).filter((s) => g.alive[s]);
 const crew = (g) => living(g).filter((s) => !bad(g, s));
 const shut = (g) => Object.keys(g.shut).map(Number);
-const cooldown = (g) => (g.opts.hunt ? 2500 : (g.opts.short ? 17000 : 24000) - Math.max(0, g.n / g.first.length - 6) * 1500); // quicker when one Hollow has many guests against it
+const cooldown = (g) => (g.opts.hunt ? 2500 : (g.opts.short ? 14000 : 21000) - Math.max(0, g.n / g.first.length - 6) * 1500); // quicker when one Hollow has many guests against it
 
 export function create(n, opts, rnd) {
   const all = Array.from({ length: n }, (_, s) => s), mix = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -44,7 +44,7 @@ export function create(n, opts, rnd) {
 }
 
 // ---------------------------------------------------------------- who sees what
-export const light = (g, s) => (!g.alive[s] ? 99 : g.opts.hunt ? (bad(g, s) ? 4.8 : 6.4) : bad(g, s) || g.roles[s] === 'lamp' ? 7 : g.dark ? 1.9 : g.opts.dim ? 3.3 : 5.6);
+export const light = (g, s) => (!g.alive[s] ? 99 : g.opts.hunt ? (bad(g, s) ? 5.8 : 6.4) : bad(g, s) || g.roles[s] === 'lamp' ? 7 : g.dark ? 1.9 : g.opts.dim ? 3.3 : 5.6);
 const sees = (g, s, x, y, more = 0) => { if (!g.alive[s]) return true; const [a, b] = g.pos[s], d = Math.hypot(a - x, b - y); return d <= light(g, s) + more && (d < 1.1 || clear(a, b, x, y, shut(g))); };
 function spots(g, s, o, more) { // does s see player o?
   if (s < 0) return false;

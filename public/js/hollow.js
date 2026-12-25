@@ -4,7 +4,7 @@ import { W, H, ROOMS, DOORS, HALLS, THINGS, JOBS, MIRRORS, BELL, FUSES, VALVES, 
 import { work } from './hollowjobs.js';
 
 const PC = ['#a3262b', '#3c5fa8', '#c39237', '#70498c', '#2d8375', '#c27e8f', '#808b38', '#bb5d2a', '#7faac3', '#80593c', '#d5ccb8', '#636c79'];
-const PX = 64, RISE = 0.806, TAU = Math.PI * 2; // pixels of a tile in the picture, and how high walls stand
+const PX = 64, CUT = [26, 24], RISE = 0.806, TAU = Math.PI * 2; // pixels of a tile in the picture, how many tiles one piece of it holds, and how high walls stand
 const CW = 128, CH = 176, FEET = 148, ST = 92, STEPS = 8; // one frame of a figure: eight steps, then standing
 const FOE = { w: 176, h: 224, feet: 190 }, BODY = { w: 208, h: 144 }, KIND = (s) => s % 4; // four outfits, twelve colours: no two guests look the same
 const ROLE = {
@@ -47,7 +47,8 @@ for (let y = 1; y < H; y++) for (let x = 1; x < W; x++) { const a = wall[(y - 1)
 // Things that stand in front of whoever is behind them: walls and tall furniture.
 const FRONT = [];
 for (let y = 1; y < H; y++) for (let x = 0; x < W; x++) if (wall[y * W + x] && !wall[(y - 1) * W + x]) { let w = 1; while (x + w < W && w < 8 && wall[y * W + x + w] && !wall[(y - 1) * W + x + w]) w++; FRONT.push({ x, y: y - RISE, w, h: RISE + 0.12, z: y + 0.1 }); x += w - 1; }
-const TALLS = { shelf: 0.93, bottles: 0.93, pillar: 1.1, wardrobe: 1.03, fridge: 1.03, furnace: 1.04, bigclock: 1.06, tree: 0.7, plant: 0.55, palm: 0.65, bed: 0, generator: 0.55, piano: 0.6, washer: 0.6, tank: 1.05, pump: 0.75, planter: 0.55, counter: 0.54, island: 0.52, desk: 0.47, bell: 0.45 };
+const TALLS = { shelf: 0.93, bottles: 0.93, pillar: 1.1, wardrobe: 1.03, fridge: 1.03, furnace: 1.04, bigclock: 1.06, tree: 0.7, plant: 0.55, palm: 0.65, bed: 0, generator: 0.55, piano: 0.6, washer: 0.6, tank: 1.05, pump: 0.75, planter: 0.55, counter: 0.54, island: 0.52, desk: 0.47, bell: 0.45,
+  seats: 0.62, projector: 0.8, altar: 0.5, pew: 0.55, angel: 0.95, optable: 0.5, heart: 0.72, wheelchair: 0.55, rack: 0.77, tomb: 0.46, car: 0.8, tyres: 0.5, scope: 0.95, lightbox: 0.85 };
 for (const t of THINGS) if (TALLS[t.kind]) FRONT.push({ x: t.x, y: t.y - TALLS[t.kind], w: t.w, h: t.h + TALLS[t.kind], z: t.y + t.h * 0.6 });
 
 function ray(ox, oy, a, max, shut) { // how far one can look
@@ -105,6 +106,23 @@ export function mount(ctx, first) {
   addEventListener('keydown', down); addEventListener('keyup', up);
 
   // ---------------------------------------------------------------- picture
+  // The hotel is cut into nine pieces, so that a phone never holds all of it. They come when somebody walks near; until then a small, soft picture stands in.
+  const pieces = new Map(), piece = (i, j) => { // unpacked before it is drawn, so that nothing stops for a moment
+    const n = `map${i}${j}`; if (!pieces.has(n)) { pieces.set(n, null); load(n).then((m) => { if (m.naturalWidth) pieces.set(n, m); else setTimeout(() => { delete pics[n]; pieces.delete(n); }, 3000); }); }
+    return pieces.get(n);
+  };
+  function ahead(x0, y0, x1, y1) { for (let i = Math.max(0, Math.floor((x0 - 7) / CUT[0])); i * CUT[0] < Math.min(W, x1 + 7); i++) for (let j = Math.max(0, Math.floor((y0 - 7) / CUT[1])); j * CUT[1] < Math.min(H, y1 + 7); j++) piece(i, j); }
+  function floor(x, y, w, q, ox, oy) {
+    const at = (n) => Math.round((ox + n * S) * dpr), down = (n) => Math.round((oy + n * S) * dpr), k = PX / (S * dpr), L = at(x), T = down(y), R = at(x + w), B = down(y + q);
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+    for (let i = Math.floor(x / CUT[0]); i * CUT[0] < x + w; i++) for (let j = Math.floor(y / CUT[1]); j * CUT[1] < y + q; j++) {
+      const l = Math.max(L, at(i * CUT[0])), u = Math.max(T, down(j * CUT[1])), r = Math.min(R, at((i + 1) * CUT[0])), b = Math.min(B, down((j + 1) * CUT[1])); if (r <= l || b <= u) continue;
+      const sx = (l - ox * dpr) * k, sy = (u - oy * dpr) * k, sw = (r - l) * k, sh = (b - u) * k, m = piece(i, j);
+      if (m) c.drawImage(m, sx - i * CUT[0] * PX + 4, sy - j * CUT[1] * PX + 4, sw, sh, l, u, r - l, b - u);
+      else { const e = img('map'), z = e.naturalWidth / W / PX; if (z) c.drawImage(e, sx * z, sy * z, sw * z, sh * z, l, u, r - l, b - u); }
+    }
+    c.restore();
+  }
   function size() {
     const w = root.clientWidth, y = root.clientHeight; if (!w || !y) return;
     dpr = Math.min(devicePixelRatio || 1, slow > 1 ? 1 : slow ? 1.5 : 2); VW = w; VH = y; cv.width = Math.round(w * dpr); cv.height = Math.round(y * dpr); S = Math.max(w / 8.9, y / 17); coarse = slow ? 4 : 2; dark.width = Math.ceil(w / coarse); dark.height = Math.ceil(y / coarse); root.classList.toggle('slow', slow > 0);
@@ -154,8 +172,8 @@ export function mount(ctx, first) {
     const k = cam === null ? 1 : 1 - Math.exp(-dt / 110); cam = true; cx += (eye.x - cx) * k; cy += (eye.y - 0.7 - cy) * k; if (Math.hypot(eye.x - cx, eye.y - cy) > 9) { cx = eye.x; cy = eye.y - 0.7; }
     const sh = shake > 0 ? (shake -= dt, Math.sin(t / 18) * shake * 0.012) : 0, ox = VW / 2 - cx * S + sh, oy = VH * 0.5 - cy * S;
     c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#050505'; c.fillRect(0, 0, cv.width, cv.height); c.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
-    const m = img('map'), x0 = Math.max(0, -ox / S), y0 = Math.max(0, -oy / S), x1 = Math.min(W, (VW - ox) / S), y1 = Math.min(H, (VH - oy) / S), f = m.naturalWidth ? m.naturalWidth / W : PX;
-    if (m.naturalWidth) c.drawImage(m, x0 * f, y0 * f, (x1 - x0) * f, (y1 - y0) * f, x0 * S, y0 * S, (x1 - x0) * S, (y1 - y0) * S);
+    const x0 = Math.max(0, -ox / S), y0 = Math.max(0, -oy / S), x1 = Math.min(W, (VW - ox) / S), y1 = Math.min(H, (VH - oy) / S);
+    floor(x0, y0, x1 - x0, y1 - y0, ox, oy); ahead(x0, y0, x1, y1);
     for (const i of g.shut) { const d = DOORS[i], on = 0.75 + 0.25 * Math.sin(t / 90); c.fillStyle = '#140606'; c.fillRect(d.x * S, (d.y - 0.1) * S, d.w * S, d.h * S); c.strokeStyle = `rgba(214,40,46,${on})`; c.lineWidth = 3; for (let q = 0.25; q < d.w + d.h; q += 0.5) { c.beginPath(); c.moveTo((d.x + Math.min(q, d.w)) * S, (d.y - 0.1 + Math.max(0, q - d.w)) * S); c.lineTo((d.x + Math.max(0, q - d.h)) * S, (d.y - 0.1 + Math.min(q, d.h)) * S); c.stroke(); } c.strokeRect(d.x * S + 1.5, (d.y - 0.1) * S, d.w * S - 3, d.h * S); }
     for (const [px, py, d, left2] of prints) if (px > x0 - 1 && px < x1 + 1 && py > y0 - 1 && py < y1 + 1) { // black, wet footprints
       const a2 = (d / 255) * TAU, f2 = Math.min(1, left2 / 40); c.save(); c.translate(px * S, py * S); c.scale(1, 0.7); c.rotate(a2); c.fillStyle = `rgba(6,1,2,${0.86 * f2})`;
@@ -166,7 +184,7 @@ export function mount(ctx, first) {
     const see = (x, y) => x > x0 - 2 && x < x1 + 2 && y > y0 - 2 && y < y1 + 3;
     const sort = [...FRONT.filter((q) => q.x + q.w > x0 && q.x < x1 && q.y + q.h > y0 && q.y < y1).map((q) => [q.z, 0, q]), ...bodies.map((b) => [b.y - 0.3, 1, b]), ...all.map((o) => [o.dead ? 99 : o.y, 2, o])].sort((a, b) => a[0] - b[0]);
     for (const [, kind, o] of sort) {
-      if (kind === 0) { if (m.naturalWidth && all.some((p) => !p.dead && p.y < o.z && p.y > o.y - 0.6 && p.x > o.x - 0.7 && p.x < o.x + o.w + 0.7)) c.drawImage(m, o.x * f, o.y * f, o.w * f, o.h * f, o.x * S, o.y * S, o.w * S, o.h * S); }
+      if (kind === 0) { if (all.some((p) => !p.dead && p.y < o.z && p.y > o.y - 0.6 && p.x > o.x - 0.7 && p.x < o.x + o.w + 0.7)) floor(o.x, o.y, o.w, o.h, ox, oy); }
       else if (kind === 1) { const p = paint(`body${KIND(o.s)}`, PC[o.s]), z = S / ST; if (p) c.drawImage(p, o.x * S - (BODY.w / 2) * z, o.y * S - (BODY.h / 2) * z, BODY.w * z, BODY.h * z); }
       else if (see(o.x, o.y)) figure(o, t);
     }
@@ -286,12 +304,12 @@ export function mount(ctx, first) {
 
   // ---------------------------------------------------------------- the map of the hotel
   function plan(pickRoom) {
-    const s = svg(`${HALLS.map(([x, y, w, q]) => `<rect class="h" x="${x}" y="${y}" width="${w}" height="${q}"/>`).join('')}${DOORS.map((d) => `<rect class="h" x="${d.x}" y="${d.y}" width="${d.w}" height="${d.h}"/>`).join('')}${ROOMS.map((r, i) => `<g class="r" data-i="${i}"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx=".6"/></g>`).join('')}`, `0 1 ${W} ${H - 2}`); s.setAttribute('class', 'hw-plan');
-    const text = (x, y, str) => { const words = str.split(' '), e = document.createElementNS('http://www.w3.org/2000/svg', 'text'); e.setAttribute('x', x); e.setAttribute('y', y - (words.length - 1) * 0.95 + 0.6); words.forEach((q, i) => { const n = document.createElementNS('http://www.w3.org/2000/svg', 'tspan'); n.setAttribute('x', x); if (i) n.setAttribute('dy', 2.1); n.textContent = q; e.append(n); }); s.append(e); };
-    ROOMS.forEach((r) => text(r.x + r.w / 2, r.y + r.h - (r.name.includes(' ') ? 3 : 2.6), r.name));
-    const dot = (x, y, cls, r = 0.8) => s.insertAdjacentHTML('beforeend', cls === 'job' ? `<path class="job" d="M${x} ${y - 1.3}L${x + 1} ${y}L${x} ${y + 1.3}L${x - 1} ${y}z"/>` : `<circle class="${cls}" cx="${x}" cy="${y}" r="${r}"/>`);
+    const s = svg(`${HALLS.map(([x, y, w, q]) => `<rect class="h" x="${x}" y="${y}" width="${w}" height="${q}"/>`).join('')}${DOORS.map((d) => `<rect class="h" x="${d.x}" y="${d.y}" width="${d.w}" height="${d.h}"/>`).join('')}${ROOMS.map((r, i) => `<g class="r" data-i="${i}"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx=".6"/></g>`).join('')}`, `1.4 2.4 ${W - 2.8} ${H - 3.8}`); s.setAttribute('class', 'hw-plan');
+    const text = (x, y, str) => { const words = str.split(' '), e = document.createElementNS('http://www.w3.org/2000/svg', 'text'); e.setAttribute('x', x); e.setAttribute('y', y - (words.length - 1) * 1.1 + 0.6); words.forEach((q, i) => { const n = document.createElementNS('http://www.w3.org/2000/svg', 'tspan'); n.setAttribute('x', x); if (i) n.setAttribute('dy', 2.5); n.textContent = q; e.append(n); }); s.append(e); };
+    const dot = (x, y, cls, r = 0.8) => s.insertAdjacentHTML('beforeend', cls === 'job' ? `<path class="job" d="M${x} ${y - 1.9}L${x + 1.5} ${y}L${x} ${y + 1.9}L${x - 1.5} ${y}z"/>` : `<circle class="${cls}" cx="${x}" cy="${y}" r="${r}"/>`);
     if (!pickRoom) g.jobs.forEach((j) => { if (!j.ok) dot(JOBS[j.j].x, JOBS[j.j].y, 'job'); });
     if (g.dark) dot(FUSES.x, FUSES.y, 'fix', 1.2); if (g.cold) VALVES.forEach((q, i) => { if (!g.cold.ok[i]) dot(q.x, q.y, 'fix', 1.2); });
+    ROOMS.forEach((r) => text(r.x + r.w / 2, r.y + r.h - (r.name.includes(' ') ? 3 : 2.6), r.name));
     dot(me.x, me.y, 'me', 1.1);
     if (pickRoom) s.querySelectorAll('.r').forEach((r) => r.addEventListener('click', () => pickRoom(+r.dataset.i)));
     return s;

@@ -25,6 +25,12 @@ test('every place in the hotel can be reached', () => {
   for (const r of ROOMS) assert.ok(DOORS.some((d) => d.rooms.includes(r.id)), r.name);
 });
 
+test('the picture of the hotel is as big as the hotel', () => {
+  const size = (f) => { const b = fs.readFileSync(new URL(`../public/img/${f}.webp`, import.meta.url)); assert.equal(b.toString('latin1', 12, 16), 'VP8 ', f); return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff]; };
+  assert.deepEqual(size('hollow-map'), [W * 10, TALL * 10]);
+  for (let i = 0; i * 26 < W; i++) for (let j = 0; j * 24 < TALL; j++) assert.deepEqual(size(`hollow-map${i}${j}`), [Math.min(26, W - i * 26) * 64 + 8, Math.min(24, TALL - j * 24) * 64 + 8]);
+});
+
 test('nobody walks through walls, whatever the phone says', () => {
   const x = night(), { g, one: s } = x, from = [...g.pos[s]];
   assert.equal(H.walk(g, s, from[0] + 8, from[1], 0, true), false, 'too far in one step');

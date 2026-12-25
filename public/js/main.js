@@ -174,7 +174,7 @@ HOW.hollow = ['A night in an old hotel. Everybody walks around at the same time,
   ['The Hollow', 'Looks like everybody else. Alone with somebody it can take them. It can also walk through mirrors and curse the hotel.'],
   ['Footprints', 'After a taking, the Hollow leaves black footprints for a few seconds. They do not tell who it was, but they tell where it went.'],
   ['Report', 'You found somebody on the floor? Press Report. Everybody comes together, talks and votes one person out.'], ['Bell', 'No body, but you saw something? Ring the bell in the lobby, once a night.'],
-  ['When you are taken', 'You are a ghost now. Fly through walls, finish your work, and knock to warn the others.'], ['Lights out', 'Go to the Power room and turn all switches up.'], ['Freezing', 'Two valves, in the Kitchen and the Boiler room, have to be opened within 45 seconds, both at nearly the same time.'],
+  ['When you are taken', 'You are a ghost now. Fly through walls, finish your work, and knock to warn the others.'], ['Lights out', 'Go to the Power room and turn all switches up.'], ['Freezing', 'Two valves, in the Kitchen and the Boiler room, have to be opened within 60 seconds, both at nearly the same time.'],
   ['Guests win', 'When all the work is done, every Hollow is out, or dawn comes.'], ['The Hollow wins', 'When it is as many as the guests, or the hotel freezes.'], ['Infected', 'No votes: whoever is caught hunts too. Slam doors and last until dawn.']];
 const howTo = (k) => sheet([h('h2', null, `How to play ${S.games[k].title}`), HOW[k].map((p) => h('p', null, Array.isArray(p) ? [h('b', null, `${p[0]}: `), p[1]] : p)), k === 'mafia' && mafia.allRoles(), h('button.btn', { onclick: closeSheet }, 'Got it')], { w: k });
 
