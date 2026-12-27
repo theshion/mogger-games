@@ -284,3 +284,7 @@ h2.sec{font-size:calc(18px*var(--fs));margin:22px 0 10px}
 .a-mark{position:sticky;top:-12px;z-index:2;background:radial-gradient(#04211a 40%,#04100d00 72%)}.a-pick.tight{grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px;flex:none}.a-pick.tight button{padding:8px 3px 7px;font-size:13.5px}
 [data-w=air] .big-note{font-size:21px;padding:13px 18px;top:150px;bottom:auto;transform:none}
 @media (max-height:640px){.a-mark{min-height:130px;flex-basis:130px}.a-pick.tight .ava{--s:36px!important}.btn.jam{min-height:42px}.a-foot{padding-top:0}.a-wire p{font-size:13px;margin-bottom:2px}}
+/* On a computer every button of a live game shows its key. */
+@media (hover:hover) and (pointer:fine){.la-b[data-key],.hw-mapbtn[data-key]{position:relative}[data-key]:after{content:attr(data-key);flex:none;min-width:20px;height:20px;padding:0 5px;border-radius:4px;border:1px solid currentColor;opacity:.72;font:600 11px/18px Onest,sans-serif;text-align:center;letter-spacing:0}
+.hw-b[data-key]:after{margin-left:auto}.hw-mapbtn[data-key]:after{position:absolute;right:-5px;bottom:-7px;min-width:17px;height:17px;padding:0 3px;font-size:10px;line-height:15px;background:#0b0a0a;opacity:1}
+.la-b[data-key]:after,.la-ring[data-key]:after,.cl-jump[data-key]:after,.cl-push[data-key]:after{position:absolute;left:50%;top:-10px;transform:translateX(-50%);background:#0b0c0e;color:#ece7db;opacity:1;border-color:#ece7db80}}

@@ -22,6 +22,7 @@ Paw Heist, Dead Air, Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini Ap
 - Coins for finished games and a small store with things to take along to a Mafia table
 - XP, levels, streaks, weekly and all-time ranks, last games
 - Lost connection? Your seat waits, and after two missed turns the computer plays for you until you are back
+- On a computer everything works with the keyboard (arrows, Enter, Space, and the keys shown on the buttons) and with only a mouse
 - The server rolls the dice and deals the cards, so nobody can cheat from their phone. Games survive a restart
 
 ## Paw Heist

@@ -113,3 +113,22 @@ export function clear(x1, y1, x2, y2, shut = []) {
   for (let i = 1; i < n; i++) { const x = x1 + ((x2 - x1) * i) / n, y = y1 + ((y2 - y1) * i) / n; if (cellAt(x, y) === 1 || (shut.length && shutAt(shut, x, y))) return false; }
   return true;
 }
+
+// The way for somebody who clicks where they want to go: corner points from (x1, y1) to the free place nearest to (x2, y2), or null.
+const HOP = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]], mid = (c) => [((c % GW) + 0.5) / Q, (Math.floor(c / GW) + 0.5) / Q];
+export function route(x1, y1, x2, y2, shut = []) {
+  const known = new Map(), ok = (c) => { let r = known.get(c); if (r === undefined) { const [x, y] = mid(c); known.set(c, (r = open(x, y, shut))); } return r; };
+  const close = (x, y, far) => { // the free cell nearest to a point
+    let best = -1, low = far; const n = Math.ceil(far * Q), a = Math.floor(x * Q), b = Math.floor(y * Q);
+    for (let j = Math.max(0, b - n); j <= Math.min(GH - 1, b + n); j++) for (let i = Math.max(0, a - n); i <= Math.min(GW - 1, a + n); i++) { const c = j * GW + i, [p, q] = mid(c), d = Math.hypot(p - x, q - y); if (d < low && ok(c)) { low = d; best = c; } }
+    return best;
+  };
+  const from = close(x1, y1, 0.8), to = close(x2, y2, 1.8); if (from < 0 || to < 0) return null;
+  const back = new Map([[from, -1]]), line = [from];
+  for (let k = 0; k < line.length && !back.has(to); k++) { const c = line[k]; for (const [i, j] of HOP) { const n = c + i + j * GW; if (!back.has(n) && ok(n) && (!i || !j || (ok(c + i) && ok(c + j * GW)))) { back.set(n, c); line.push(n); } } }
+  if (!back.has(to)) return null;
+  const all = []; for (let c = to; c >= 0; c = back.get(c)) all.unshift(mid(c));
+  const free = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(d / 0.1); for (let i = 1; i <= n; i++) if (!open(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n, shut)) return false; return true; };
+  const out = []; let at = 0; while (at < all.length - 1) { let far = Math.min(all.length - 1, at + 60); while (far > at + 1 && !free(all[at], all[far])) far--; out.push(all[far]); at = far; }
+  return out.length ? out : [mid(to)];
+}

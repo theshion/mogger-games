@@ -1,4 +1,5 @@
 // Last Alive on the phone: the camera, the hands, the display. The own player moves at once, the server checks it.
+import { hold } from './keys.js';
 import { h, fill, icon, buzz, sfx, tone, noise, hum, ava } from './ui.js';
 import { World, step, body, struck, WARM } from './lastmap.js';
 import { ROUNDS, num, place } from './lasttext.js';
@@ -26,15 +27,15 @@ export function mount(ctx, first) {
   root.append(tags, edge, pad, knob, hud, feed, mid, acts, veil); ctx.root.append(root);
   let v = first, g = first.g, K = null, gl = null, scene = null, cam = null, W = null, stage = null, alive = true, seat = first.you, snapAt = 0, off = null, last = performance.now(), q = 0, st = null, stPrev = {}, ready = false, broken = '';
   let yaw = 0, pitch = 0.3, dist = 6, idle = 9, shake = 0, watch = -1, jumpAt = 0, sent = 0, warp = -1, stepped = 0, lastCount = -1, best = { q: 1.5, slow: 0, n: 0, t: 0, warm: 0 }, eyeY = 0, bump = 0, face = 0, pulled = -1, tugAt = {}, spin = 0;
-  const me = Object.assign(body(0, 0, 0), { d: 0 }), them = new Map(), move = { x: 0, y: 0 }, keys = new Set(), now = () => performance.now(), left = () => Math.max(0, g.left - (now() - v.at));
+  const me = Object.assign(body(0, 0, 0), { d: 0 }), them = new Map(), move = { x: 0, y: 0 }, now = () => performance.now(), left = () => Math.max(0, g.left - (now() - v.at));
   const act = (m) => ctx.send({ t: 'move', m }, true), nm = (i) => (i === seat ? 'You' : i < g.n ? v.seats[i]?.name || g.names[i] : `No. ${num(g.num[i])}`), hue = (i) => (i < g.n ? HUE[i % HUE.length] : GREY);
   const inGame = () => seat >= 0 && g.phase === 'play' && g.st[seat] !== 2 && !g.over, free = () => inGame() && g.key !== 'pull';
 
   // ---------------------------------------------------------------- hands: left thumb walks, the rest of the screen looks around
-  let walkT = null, lookT = null, keyed = false;
+  let walkT = null, lookT = null, keyed = false, typed = false;
   pad.addEventListener('pointerdown', (e) => {
-    const b = pad.getBoundingClientRect(), x = e.clientX - b.left; try { pad.setPointerCapture(e.pointerId); } catch { /* fine */ }
-    if (!walkT && x < b.width * 0.52 && e.pointerType !== 'mouse') { walkT = { id: e.pointerId, x: e.clientX, y: e.clientY }; knob.hidden = false; knob.style.transform = `translate(${x}px,${e.clientY - b.top}px)`; knob.firstChild.style.transform = ''; } else if (!lookT) lookT = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    if (e.button > 0) return; const b = pad.getBoundingClientRect(), x = e.clientX - b.left; try { pad.setPointerCapture(e.pointerId); } catch { /* fine */ }
+    if (!walkT && x < b.width * 0.52 && !(typed && e.pointerType === 'mouse')) { walkT = { id: e.pointerId, x: e.clientX, y: e.clientY }; knob.hidden = false; knob.style.transform = `translate(${x}px,${e.clientY - b.top}px)`; knob.firstChild.style.transform = ''; } else if (!lookT) lookT = { id: e.pointerId, x: e.clientX, y: e.clientY };
   });
   pad.addEventListener('pointermove', (e) => {
     if (walkT?.id === e.pointerId) {
@@ -44,11 +45,14 @@ export function mount(ctx, first) {
   });
   const lift = (e) => { if (walkT?.id === e.pointerId) { walkT = null; move.x = move.y = 0; knob.hidden = true; } if (lookT?.id === e.pointerId) lookT = null; };
   pad.addEventListener('pointerup', lift); pad.addEventListener('pointercancel', lift);
-  const KEY = { KeyW: 'u', ArrowUp: 'u', KeyS: 'd', ArrowDown: 'd', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r' };
-  const down = (e) => { if (!root.isConnected) return stop(); if (/INPUT/.test(document.activeElement?.tagName)) return; const k = KEY[e.code]; if (k) { keys.add(k); e.preventDefault(); } else if (e.repeat) return; else if (e.code === 'Space') { e.preventDefault(); jump(); } else if (e.code === 'KeyE' || e.code === 'KeyF') shove(); }, upk = (e) => { const k = KEY[e.code]; if (k) keys.delete(k); };
-  addEventListener('keydown', down); addEventListener('keyup', upk);
+  const { keys, off: unhold } = hold(root, () => { const ok = inGame(); if (ok) typed = true; return ok; }, (code) => {
+    if (!inGame()) return false;
+    if (code === 'Space') jump(); else if (code === 'KeyE' || code === 'KeyF') shove(); else return code === 'Enter'; return true;
+  });
+  // Only a mouse: the left half walks, like a thumb, and the right button jumps. With the keyboard in use the whole screen looks around.
+  root.addEventListener('contextmenu', (e) => e.preventDefault()); root.addEventListener('mousedown', (e) => { if (e.button === 2 && inGame()) jump(); });
   const jump = () => { if (g.key === 'pull') return tug(); jumpAt = now(); }, shove = () => { if (!free() || shoveBtn.disabled || !g.alive[seat]) return; act({ a: 'shove' }); own?.play('shove', 0.45); play('shove'); buzz('light'); shoveBtn.disabled = true; shoveBtn.classList.add('wait'); setTimeout(() => { shoveBtn.disabled = false; shoveBtn.classList.remove('wait'); }, 1400); };
-  const press = (f) => (e) => { e.preventDefault(); e.stopPropagation(); f(); }, jumpBtn = h('button.la-b.big', { 'aria-label': 'Jump', onpointerdown: press(jump) }, pic(P.jump), h('span', null, 'Jump')), shoveBtn = h('button.la-b', { 'aria-label': 'Shove', onpointerdown: press(shove) }, pic(P.shove), h('span', null, 'Shove')), ring = h('button.la-ring', { 'aria-label': 'Pull', onpointerdown: press(() => tug()) }, h('i'), h('b', null, 'Pull')), arrows = [-1, 1].map((k) => h('button.la-b.small', { 'aria-label': k < 0 ? 'Watch the one before' : 'Watch the next one', onpointerdown: press(() => { buzz('tick'); pick(k); }) }, pic(k < 0 ? P.prev : P.next)));
+  const press = (f) => (e) => { e.preventDefault(); e.stopPropagation(); f(); }, jumpBtn = h('button.la-b.big', { 'aria-label': 'Jump', 'data-key': 'Space', onpointerdown: press(jump) }, pic(P.jump), h('span', null, 'Jump')), shoveBtn = h('button.la-b', { 'aria-label': 'Shove', 'data-key': 'E', onpointerdown: press(shove) }, pic(P.shove), h('span', null, 'Shove')), ring = h('button.la-ring', { 'aria-label': 'Pull', 'data-key': 'Space', onpointerdown: press(() => tug()) }, h('i'), h('b', null, 'Pull')), arrows = [-1, 1].map((k) => h('button.la-b.small', { 'aria-label': k < 0 ? 'Watch the one before' : 'Watch the next one', onpointerdown: press(() => { buzz('tick'); pick(k); }) }, pic(k < 0 ? P.prev : P.next)));
   function pick(k) { const l = g.alive.map((a, i) => i).filter((i) => g.alive[i] && i !== seat && g.st[i] === 0 && them.has(i)); if (!l.length) { watch = -1; return; } const p = l.indexOf(watch); watch = p < 0 ? l[Math.floor(Math.random() * l.length)] : l[(p + k + l.length) % l.length]; }
 
   // ---------------------------------------------------------------- the rope: press on the beat
@@ -187,7 +191,7 @@ export function mount(ctx, first) {
     gl.render(scene, cam); pace(dt0);
   }
   let beatWas = -1, beatAt = 0;
-  function stop() { if (!alive) return; alive = false; removeEventListener('keydown', down); removeEventListener('keyup', upk); hum(0); for (const i of [...figs.keys()]) drop(i); stage?.free(); gl?.dispose(); gl?.forceContextLoss?.(); }
+  function stop() { if (!alive) return; alive = false; unhold(); hum(0); for (const i of [...figs.keys()]) drop(i); stage?.free(); gl?.dispose(); gl?.forceContextLoss?.(); }
 
   parts().then((k) => {
     if (!alive || !root.isConnected) return; K = k; const T = k.T; try { gl = new T.WebGLRenderer({ canvas: cv, antialias: (devicePixelRatio || 1) < 2.5, powerPreference: 'high-performance' }); } catch { broken = 'Update Telegram and the browser of your phone, then try again.'; cover(); return; }

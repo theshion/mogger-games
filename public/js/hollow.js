@@ -1,6 +1,7 @@
 // The hotel at night: walking, light and shadow, the buttons, the meeting. Rules and secrets stay on the server.
 import { h, fill, icon, ava, svg, sfx, hum, buzz, wait } from './ui.js';
-import { W, H, ROOMS, DOORS, HALLS, THINGS, JOBS, MIRRORS, BELL, FUSES, VALVES, cellAt, step, roomName } from './hollowmap.js';
+import { W, H, ROOMS, DOORS, HALLS, THINGS, JOBS, MIRRORS, BELL, FUSES, VALVES, cellAt, step, roomName, route } from './hollowmap.js';
+import { hold, desk } from './keys.js';
 import { work } from './hollowjobs.js';
 
 const PC = ['#a3262b', '#3c5fa8', '#c39237', '#70498c', '#2d8375', '#c27e8f', '#808b38', '#bb5d2a', '#7faac3', '#80593c', '#d5ccb8', '#636c79'];
@@ -13,6 +14,7 @@ const ROLE = {
   medium: ['Medium', 'You are a guest who can see the dead when they are close. They may show you something.', 'medium'],
   hollow: ['Hollow', 'You look like a guest, but nobody is left inside. Take the others one by one, and never in front of a witness.', 'hollow'],
 };
+const HAND = desk ? 'Walk with W A S D, or click where you want to go' : 'Put your thumb down and drag to walk';
 const pics = {}, img = (n) => (pics[n] ||= Object.assign(new Image(), { src: `/img/hollow-${n}.webp` }));
 const load = (n) => { const i = img(n); return i.decode ? i.decode().then(() => i, () => i) : new Promise((r) => { i.onload = () => r(i); }); };
 const paint = (kind, c) => { // a figure in the colour of its player
@@ -85,25 +87,35 @@ export function mount(ctx, first) {
   const walks = () => seat >= 0 && !card && !g.over && g.inside < 0 && (g.phase === 'roam' || (g.phase === 'hide' && g.role !== 'hollow'));
 
   // ---------------------------------------------------------------- hands
-  let touch = null; const keys = new Set();
-  const lift = (e) => { if (touch && e.pointerId === touch.id) { touch = null; vx = vy = 0; knob.hidden = true; } };
+  let touch = null, viewX = 0, viewY = 0;
+  const lift = (e) => { if (touch && e.pointerId === touch.id) { const click = touch.click && e.type === 'pointerup'; touch = null; vx = vy = 0; knob.hidden = true; if (click && walks()) { const b = pad.getBoundingClientRect(); walkTo(e.clientX - b.left, e.clientY - b.top); } } };
   pad.addEventListener('pointerdown', (e) => {
-    if (touch) return; const b = pad.getBoundingClientRect(); touch = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    if (touch || e.button > 0) return; const b = pad.getBoundingClientRect(); path = null; touch = { id: e.pointerId, x: e.clientX, y: e.clientY, click: e.pointerType === 'mouse' };
     try { pad.setPointerCapture(e.pointerId); } catch { /* fine */ }
-    knob.hidden = false; knob.style.transform = `translate(${e.clientX - b.left}px,${e.clientY - b.top}px)`; knob.firstChild.style.transform = ''; hint.classList.remove('walk');
+    knob.hidden = touch.click; knob.style.transform = `translate(${e.clientX - b.left}px,${e.clientY - b.top}px)`; knob.firstChild.style.transform = ''; hint.classList.remove('walk');
   });
   pad.addEventListener('pointermove', (e) => {
     if (!touch || e.pointerId !== touch.id) return;
     let dx = e.clientX - touch.x, dy = e.clientY - touch.y; const d = Math.hypot(dx, dy), R = 46;
+    if (touch.click) { if (d < 9) return; touch.click = false; knob.hidden = false; } // a mouse that moves is a stick, a mouse that clicks is a goal
     if (d > R * 1.5) { touch.x += dx * (1 - (R * 1.5) / d); touch.y += dy * (1 - (R * 1.5) / d); const b = pad.getBoundingClientRect(); knob.style.transform = `translate(${touch.x - b.left}px,${touch.y - b.top}px)`; dx = e.clientX - touch.x; dy = e.clientY - touch.y; } // the stick follows the thumb
     const k = Math.min(1, R / (Math.hypot(dx, dy) || 1)); knob.firstChild.style.transform = `translate(${dx * k}px,${dy * k}px)`;
     const l = Math.hypot(dx, dy); if (l < 9) vx = vy = 0; else { const f = Math.min(1, l / 34); vx = (dx / l) * f; vy = (dy / l) * f; }
   });
   pad.addEventListener('pointerup', lift); pad.addEventListener('pointercancel', lift);
-  const KEY = { ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r', ArrowUp: 'u', w: 'u', ArrowDown: 'd', s: 'd' };
-  const down = (e) => { if (!root.isConnected) { removeEventListener('keydown', down); removeEventListener('keyup', up); return; } if (/INPUT/.test(document.activeElement?.tagName)) return; const k = KEY[e.key]; if (k) { keys.add(k); e.preventDefault(); } else if (e.key === ' ' || e.key === 'e') acts.querySelector('.hw-b.main:not(:disabled)')?.click(); };
-  const up = (e) => { const k = KEY[e.key]; if (k) keys.delete(k); };
-  addEventListener('keydown', down); addEventListener('keyup', up);
+  // On a computer: WASD or arrows walk, E, Space and Enter press the big button, the other buttons show their key. A click walks there.
+  const { keys } = hold(root, walks, (code) => {
+    if (code === 'Escape' && (map || card)) { if (map) shutMap(); else card.shut(); return true; }
+    if (code === 'KeyM' && ['roam', 'hide'].includes(g.phase) && seat >= 0 && !card) { if (map) shutMap(); else atlas(false); return true; }
+    const main = ['Space', 'Enter', 'NumpadEnter'].includes(code); if (map || card || !['roam', 'hide'].includes(g.phase) || seat < 0) return false;
+    const b = acts.querySelector(`[data-key="${main ? 'E' : code.replace(/^(Key|Digit)/, '')}"]`); if (b && !b.disabled) b.click(); return main || !!b;
+  });
+  let path = null, idleAt = 0; // where a click sends the player
+  function walkTo(px, py) {
+    const x = (px - viewX) / S, y = (py - viewY) / S; idleAt = now();
+    path = g.dead ? [[Math.max(1.5, Math.min(W - 1.5, x)), Math.max(1.5, Math.min(H - 1.5, y))]] : route(me.x, me.y, x, y, g.shut); if (!path) say('No way there', 1200);
+  }
+  root.addEventListener('contextmenu', (e) => e.preventDefault());
 
   // ---------------------------------------------------------------- picture
   // The hotel is cut into nine pieces, so that a phone never holds all of it. They come when somebody walks near; until then a small, soft picture stands in.
@@ -170,7 +182,7 @@ export function mount(ctx, first) {
     walk(dt, t); follow(dt, t);
     const eye = seat >= 0 ? me : { x: 29, y: 28.6 }, watch = g.phase === 'meet' || g.phase === 'vote' || g.phase === 'out' || g.phase === 'role' || g.over;
     const k = cam === null ? 1 : 1 - Math.exp(-dt / 110); cam = true; cx += (eye.x - cx) * k; cy += (eye.y - 0.7 - cy) * k; if (Math.hypot(eye.x - cx, eye.y - cy) > 9) { cx = eye.x; cy = eye.y - 0.7; }
-    const sh = shake > 0 ? (shake -= dt, Math.sin(t / 18) * shake * 0.012) : 0, ox = VW / 2 - cx * S + sh, oy = VH * 0.5 - cy * S;
+    const sh = shake > 0 ? (shake -= dt, Math.sin(t / 18) * shake * 0.012) : 0, ox = VW / 2 - cx * S + sh, oy = VH * 0.5 - cy * S; viewX = ox; viewY = oy;
     c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#050505'; c.fillRect(0, 0, cv.width, cv.height); c.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
     const x0 = Math.max(0, -ox / S), y0 = Math.max(0, -oy / S), x1 = Math.min(W, (VW - ox) / S), y1 = Math.min(H, (VH - oy) / S);
     floor(x0, y0, x1 - x0, y1 - y0, ox, oy); ahead(x0, y0, x1, y1);
@@ -211,6 +223,7 @@ export function mount(ctx, first) {
     if (!slow) { c.save(); c.globalCompositeOperation = 'screen'; c.globalAlpha = g.cold ? 0.65 : 0.16; const F = 520, sx = ((((t / 60 - cx * S) % F) + F) % F) - F, sy = ((((t / 95 - cy * S) % F) + F) % F) - F; for (let a = sx; a < VW; a += F) for (let b = sy; b < VH; b += F) c.drawImage(fog, a, b, F, F); c.restore(); }
     c.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr); if (!watch) for (const o of all) if (see(o.x, o.y)) tag(o);
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (path) { const [x, y] = path.at(-1), k = 1 + Math.sin(t / 170) * 0.12; c.strokeStyle = 'rgba(216,176,108,.8)'; c.lineWidth = 2; c.beginPath(); c.ellipse(x * S + ox, y * S + oy, S * 0.3 * k, S * 0.21 * k, 0, 0, TAU); c.stroke(); }
     if (busyTime && seat >= 0) arrows(ox, oy, t);
     if (g.cold && !g.dead) { const a = 0.35 + 0.2 * Math.sin(t / 300), e = c.createRadialGradient(VW / 2, VH / 2, VH * 0.28, VW / 2, VH / 2, VH * 0.62); e.addColorStop(0, 'rgba(170,205,225,0)'); e.addColorStop(1, `rgba(190,220,236,${a})`); c.fillStyle = e; c.fillRect(0, 0, VW, VH); }
     if (busyTime && seat >= 0 && !g.dead) { // a storm outside
@@ -233,11 +246,14 @@ export function mount(ctx, first) {
   // ---------------------------------------------------------------- moving
   function walk(dt, t) {
     let x = vx, y = vy; if (keys.size) { x = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0); y = (keys.has('d') ? 1 : 0) - (keys.has('u') ? 1 : 0); const l = Math.hypot(x, y) || 1; x /= l; y /= l; }
+    let most = Infinity; if (x || y || !walks()) path = null;
+    while (path) { const [a, b] = path[0], d = Math.hypot(a - me.x, b - me.y); if (d < 0.06) { path.shift(); if (!path.length) path = null; continue; } x = (a - me.x) / d; y = (b - me.y) / d; most = d; break; }
     const can = walks() && (x || y); me.go = false;
     if (can) {
-      const s = ((g.speed || 4.1) * dt) / 1000, was = [me.x, me.y]; me.d = Math.round(((Math.atan2(y, x) / TAU + 1) % 1) * 255);
+      const s = Math.min(most, ((g.speed || 4.1) * dt) / 1000), was = [me.x, me.y]; me.d = Math.round(((Math.atan2(y, x) / TAU + 1) % 1) * 255);
       if (g.dead) { me.x = Math.max(1.5, Math.min(W - 1.5, me.x + x * s)); me.y = Math.max(1.5, Math.min(H - 1.5, me.y + y * s)); } else [me.x, me.y] = step([me.x, me.y], x * s, y * s, g.shut);
       const w = Math.hypot(me.x - was[0], me.y - was[1]); me.go = w > 0.001; const q = Math.floor(me.step * 2.6); me.step = (me.step + w * 0.55) % 1000; if (!g.dead && Math.floor(me.step * 2.6) !== q) sfx('foot');
+      if (me.go) idleAt = t; else if (path && t - idleAt > 350) path = null; // a door was locked in front of us
     }
     const key = `${me.x.toFixed(2)},${me.y.toFixed(2)},${me.go}`;
     if (seat >= 0 && t - me.sent > 82 && key !== me.was && (g.phase === 'roam' || g.phase === 'hide') && g.inside < 0 && me.warp >= 0) { me.sent = t; me.was = key; ctx.send({ t: 'p', x: +me.x.toFixed(2), y: +me.y.toFixed(2), d: me.d, go: me.go }, true); }
@@ -257,7 +273,7 @@ export function mount(ctx, first) {
     for (const [s, x, y, d, f] of m.p) { here.add(s); let o = them.get(s); if (!o) them.set(s, (o = { s, x: x / 100, y: y / 100, q: [], step: Math.random() * 9, a: 0 })); if (o.gone) { o.q = []; o.x = x / 100; o.y = y / 100; } o.gone = false; o.q.push({ t, x: x / 100, y: y / 100, d, f }); if (o.q.length > 12) o.q.shift(); }
     for (const [s, o] of them) if (!here.has(s)) o.gone = true;
     prints = (m.f || []).map((q) => [q[0] / 100, q[1] / 100, q[2], q[3]]); bodies = m.b.map(([s, x, y]) => ({ s, x: x / 100, y: y / 100 }));
-    if (m.me && m.me[2] !== me.warp) { me.x = m.me[0] / 100; me.y = m.me[1] / 100; me.warp = m.me[2]; me.was = ''; }
+    if (m.me && m.me[2] !== me.warp) { me.x = m.me[0] / 100; me.y = m.me[1] / 100; me.warp = m.me[2]; me.was = ''; path = null; }
   }
 
   // ---------------------------------------------------------------- buttons
@@ -274,22 +290,22 @@ export function mount(ctx, first) {
     if (!n.use && !(g.opts.hunt && g.role === 'hollow')) { let low = R; g.jobs.forEach((j, i) => { if (!j.ok && dist(JOBS[j.j]) < low) { low = dist(JOBS[j.j]); n.use = { k: 'job', i }; } }); }
     return n;
   }
-  const btn = (cls, pic, text, f, off) => h('button.hw-b', { cls, disabled: off, onclick: () => { buzz('medium'); f(); } }, icon(pic), h('span', null, text));
+  const btn = (cls, pic, text, f, off, key) => h('button.hw-b', { cls, disabled: off, 'data-key': key || null, onclick: () => { buzz('medium'); f(); } }, icon(pic), h('span', null, text));
   let shown = '', beat = 0;
   function buttons() {
     near = look(); const cool = Math.ceil(left(g.cool) / 1000), curse = Math.ceil(left(g.curse) / 1000), kn = Math.ceil(left(g.knock) / 1000), sl = Math.ceil(left(g.slam) / 1000), hot = g.phase === 'roam', free = !card && hot;
     const key = JSON.stringify([near, cool, curse, kn, sl, g.phase, g.dead, g.role, g.inside, !!card, g.bells, g.dark, !!g.cold]); if (key === shown) return; shown = key;
     if (seat < 0 || !['roam', 'hide'].includes(g.phase) || card) return fill(acts);
-    if (g.inside >= 0) return fill(acts, btn('main hot', 'mirror', 'Step out', () => act({ a: 'mirror', to: -1 })), ...MIRRORS.map((q, i) => [q, i]).filter(([q, i]) => i !== g.inside && q.set === MIRRORS[g.inside].set).map(([q, i]) => btn('wide', 'mirror', ROOMS.find((r) => r.id === q.room).name, () => act({ a: 'mirror', to: i }))));
+    if (g.inside >= 0) return fill(acts, btn('main hot', 'mirror', 'Step out', () => act({ a: 'mirror', to: -1 }), false, 'E'), ...MIRRORS.map((q, i) => [q, i]).filter(([q, i]) => i !== g.inside && q.set === MIRRORS[g.inside].set).map(([q, i], k) => btn('wide', 'mirror', ROOMS.find((r) => r.id === q.room).name, () => act({ a: 'mirror', to: i }), false, String(k + 1))));
     const list = [], use = near.use, foe = g.role === 'hollow' && !g.dead, label = !use ? 'Use' : use.k === 'dark' ? 'Turn on' : use.k === 'cold' ? 'Open valve' : foe ? 'Pretend' : 'Work';
-    if (foe) list.push(btn(`main hot${near.prey != null && !cool && hot ? ' go' : ''}`, 'claw', cool ? `${cool}` : 'Take', () => { if (near.prey != null) act({ a: 'take', to: near.prey }); }, !free || cool > 0 || near.prey == null));
-    if (!(foe && g.opts.hunt)) list.push(btn(`${foe ? '' : 'main'}${use ? ' go' : ''}`, 'hand', label, () => begin(use), !use));
-    if (near.body) list.push(btn('hot go', 'call', 'Report', () => act({ a: 'report' })));
-    if (near.bell && g.bells && !g.dark && !g.cold && !near.body) list.push(btn('', 'bell', 'Ring bell', () => act({ a: 'bell' })));
-    if (near.glass != null) list.push(btn('', 'mirror', 'Mirror', () => act({ a: 'mirror' })));
-    if (foe && !g.opts.hunt) list.push(btn('', 'bolt', curse ? `${curse}` : 'Curse', () => atlas(true), curse > 0 || g.dark || !!g.cold));
-    if (g.dead) list.push(btn('', 'knock', kn ? `${kn}` : 'Knock', () => act({ a: 'knock' }), kn > 0));
-    if (g.opts.hunt && !foe && !g.dead) list.push(btn('', 'lock', sl ? `${sl}` : 'Slam door', () => act({ a: 'slam' }), sl > 0));
+    if (foe) list.push(btn(`main hot${near.prey != null && !cool && hot ? ' go' : ''}`, 'claw', cool ? `${cool}` : 'Take', () => { if (near.prey != null) act({ a: 'take', to: near.prey }); }, !free || cool > 0 || near.prey == null, 'E'));
+    if (!(foe && g.opts.hunt)) list.push(btn(`${foe ? '' : 'main'}${use ? ' go' : ''}`, 'hand', label, () => begin(use), !use, foe ? 'F' : 'E'));
+    if (near.body) list.push(btn('hot go', 'call', 'Report', () => act({ a: 'report' }), false, 'R'));
+    if (near.bell && g.bells && !g.dark && !g.cold && !near.body) list.push(btn('', 'bell', 'Ring bell', () => act({ a: 'bell' }), false, 'B'));
+    if (near.glass != null) list.push(btn('', 'mirror', 'Mirror', () => act({ a: 'mirror' }), false, 'X'));
+    if (foe && !g.opts.hunt) list.push(btn('', 'bolt', curse ? `${curse}` : 'Curse', () => atlas(true), curse > 0 || g.dark || !!g.cold, 'Q'));
+    if (g.dead) list.push(btn('', 'knock', kn ? `${kn}` : 'Knock', () => act({ a: 'knock' }), kn > 0, 'Q'));
+    if (g.opts.hunt && !foe && !g.dead) list.push(btn('', 'lock', sl ? `${sl}` : 'Slam door', () => act({ a: 'slam' }), sl > 0, 'Q'));
     fill(acts, list);
   }
   function begin(u) {
@@ -326,7 +342,7 @@ export function mount(ctx, first) {
   // ---------------------------------------------------------------- texts on the screen
   let hintAt;
   function say(text, ms = 2600, cls = '') { clearTimeout(hintAt); hint.className = `hw-hint on ${cls}`; hint.textContent = text; if (ms) hintAt = setTimeout(() => { hint.className = 'hw-hint'; }, ms); }
-  const bar = h('i'), pct = h('span'), time = h('b.hw-time'), mapBtn = h('button.hw-mapbtn', { 'aria-label': 'Map', onclick: () => atlas(false) }, icon('map'));
+  const bar = h('i'), pct = h('span'), time = h('b.hw-time'), mapBtn = h('button.hw-mapbtn', { 'aria-label': 'Map', 'data-key': 'M', onclick: () => atlas(false) }, icon('map'));
   top.append(h('div.hw-bar', null, bar, pct), time, mapBtn);
   function jobs() {
     const hunt = g.opts.hunt, foe = g.role === 'hollow'; bar.style.width = `${g.done * 100}%`; pct.textContent = hunt ? `${g.roles.filter((r) => r !== 'hollow').length} still human` : `Work ${Math.round(g.done * 100)}%`;
@@ -393,13 +409,13 @@ export function mount(ctx, first) {
     root.classList.toggle('dead', g.dead); jobs(); shown = '';
     if (g.phase === 'role') { if (!veil.classList.contains('role')) role(); } else if (g.phase === 'meet' || g.phase === 'vote') meeting(); else if (g.phase === 'out') { if (was.phase !== 'out' || !veil.classList.contains('out')) verdict(); } else if (!veil.classList.contains('taken')) { veil.className = 'hw-over'; if (veil.firstChild) fill(veil); field = null; }
     for (const e of x.ev) news(e);
-    if (x === first && g.phase === 'roam' && seat >= 0) say('Put your thumb down and drag to walk', 4000, 'walk');
+    if (x === first && g.phase === 'roam' && seat >= 0) say(HAND, 4000, 'walk');
   }
   function news(e) {
     const it = e.e, foe = g.role === 'hollow';
     if (it === 'start') sfx('night');
-    else if (it === 'roam') { sfx('roam'); if (seat >= 0) say(g.opts.hunt ? (foe ? 'Catch them' : 'They are coming') : g.dead ? 'Finish your work, ghosts count too' : foe ? 'Get somebody alone, then take them' : 'Put your thumb down and drag to walk. Follow the gold arrow', 5200, 'walk'); }
-    else if (it === 'hide') { sfx('roam'); if (seat >= 0 && !foe) say('Drag your thumb to walk. Hide', 5000, 'walk'); }
+    else if (it === 'roam') { sfx('roam'); if (seat >= 0) say(g.opts.hunt ? (foe ? 'Catch them' : 'They are coming') : g.dead ? 'Finish your work, ghosts count too' : foe ? 'Get somebody alone, then take them' : `${HAND}. Follow the gold arrow`, 5200, 'walk'); }
+    else if (it === 'hide') { sfx('roam'); if (seat >= 0 && !foe) say(`${HAND}. Hide`, 5000, 'walk'); }
     else if (it === 'take') { if (e.to === seat) { sfx('take'); buzz('error'); card?.shut(); shutMap(); taken(e); } else if (e.s === seat) { sfx('take'); buzz('heavy'); flash = 260; say(`${v.seats[e.to].name} is taken. Walk away`); } else { sfx('take'); buzz('error'); flash = 300; shake = 400; say(`${v.seats[e.s].name} took ${v.seats[e.to].name}. Report it`, 5000, 'bad'); } }
     else if (it === 'turn') { sfx(e.to === seat || e.s === seat ? 'take' : 'curse'); if (e.to === seat) { flash = 500; shake = 500; buzz('error'); card?.shut(); say('You are Hollow now. Hunt with them', 4000, 'bad'); } else say(`${v.seats[e.to].name} is caught`, 2200, 'bad'); }
     else if (it === 'meet') { sfx(e.body != null ? 'body' : 'bell'); buzz('warning'); flash = 200; }

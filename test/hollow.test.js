@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import WebSocket from 'ws';
 import * as H from '../server/games/hollow.js';
 import { JOBS, MIRRORS, BELL, FUSES, VALVES, SEATS, DOORS, ROOMS, W, H as TALL, open, step, clear, cellAt } from '../public/js/hollowmap.js';
+import * as M from '../public/js/hollowmap.js';
 import { headline, why, score } from '../public/js/hollowtext.js';
 
 const rng = (a) => (n) => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) % n; };
@@ -163,4 +164,14 @@ test('a night on the server: walking, being put back, talking, coming back after
   a.send({ t: 'chat', text: 'hello' }); await until(() => a.got.some((m) => m.t === 'err' && /together/.test(m.text)));
   const role = a.room.g.role, jobs = JSON.stringify(a.room.g.jobs.map((j) => j.j)); await halt(); await boot(); a = await join('Meher', `r_${code}`); await until(() => a.room?.phase === 'play' && a.w);
   assert.equal(a.room.g.role, role); assert.equal(JSON.stringify(a.room.g.jobs.map((j) => j.j)), jobs);
+});
+
+test('a click finds a way that can be walked, round furniture and through doors, never through a locked one', () => {
+  for (const j of M.JOBS) {
+    const way = M.route(29, 33, j.x, j.y); assert.ok(way, `no way to ${j.name}`); let p = [29, 33];
+    for (const [x, y] of way) for (let k = 0; k < 4000 && Math.hypot(x - p[0], y - p[1]) > 0.06; k++) { const d = Math.hypot(x - p[0], y - p[1]), s = Math.min(d, 0.07); p = M.step(p, ((x - p[0]) / d) * s, ((y - p[1]) / d) * s); }
+    assert.ok(Math.hypot(p[0] - j.x, p[1] - j.y) < 1.7, `stuck on the way to ${j.name} at ${p}`);
+  }
+  const all = M.DOORS.map((_, i) => i); assert.equal(M.route(29, 33, M.JOBS.find((j) => j.room !== 'lobby').x, M.JOBS.find((j) => j.room !== 'lobby').y, all), null);
+  assert.equal(M.route(29, 33, -5, -5), null);
 });

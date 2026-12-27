@@ -10,6 +10,7 @@ import { ITEMS, DAILY, PACKS } from './store.js';
 import * as cutline from './show/client.js';
 import * as hollow from './hollow.js';
 import * as last from './last.js';
+import { steer, focusOn } from './keys.js';
 
 const BOARDS = { paw, air, uno, ludo, snakes, mafia };
 const app = $('#app'), query = new URLSearchParams(location.search);
@@ -179,21 +180,21 @@ const HOW = {
 };
 HOW.cutline = [
   'Take a seat with up to 29 friends. Empty seats go to computer runners. Each round opens with a flyover and a countdown.',
-  ['Move', 'Use the left stick and drag the view to turn. On a computer, use WASD or arrows and drag with the mouse. Space jumps. E shoves a runner in front of you.'],
+  ['Move', 'Use the left stick and drag the view to turn. On a computer, use WASD or arrows and drag with the mouse. Space jumps. E shoves a runner in front of you. Only a mouse? Hold the stick and jump with the right button.'],
   ['Score', 'Race as far as you can, then run another lap. On open floors, stay alive and collect amber flares. A mistake costs 12 points and sends you back.'],
   ['Qualify', 'Finish above the cut. Three mistakes can knock you out early while there are spare runners. On the roof, early cuts start in the last 26 seconds.'],
   ['Ghosts', 'Follow the pointer and collect blue flares. The best ghost with a flare returns for the next round. Ghosts cannot shove or change the floor.'],
   ['One life', 'One mistake and you stay a ghost. The last runner wins.'], ['Points', 'No eliminations. Your points add up across all seven rounds.'],
 ];
 HOW.hollow = ['A night in an old hotel. Everybody walks around at the same time, but one of you is Hollow: a ghost is inside.',
-  ['Walk', 'Put your thumb anywhere on the screen and drag.'], ['Guests', 'The gold signs are your work. Stand there and press Work. When all the work is done, you win.'],
+  ['Walk', 'Put your thumb anywhere on the screen and drag. On a computer, use WASD or arrows, or click where you want to go. The keys for the buttons are on the buttons, M opens the map.'], ['Guests', 'The gold signs are your work. Stand there and press Work. When all the work is done, you win.'],
   ['The Hollow', 'Looks like everybody else. Alone with somebody it can take them. It can also walk through mirrors and curse the hotel.'],
   ['Footprints', 'After a taking, the Hollow leaves black footprints for a few seconds. They do not tell who it was, but they tell where it went.'],
   ['Report', 'You found somebody on the floor? Press Report. Everybody comes together, talks and votes one person out.'], ['Bell', 'No body, but you saw something? Ring the bell in the lobby, once a night.'],
   ['When you are taken', 'You are a ghost now. Fly through walls, finish your work, and knock to warn the others.'], ['Lights out', 'Go to the Power room and turn all switches up.'], ['Freezing', 'Two valves, in the Kitchen and the Boiler room, have to be opened within 60 seconds, both at nearly the same time.'],
   ['Guests win', 'When all the work is done, every Hollow is out, or dawn comes.'], ['The Hollow wins', 'When it is as many as the guests, or the hotel freezes.'], ['Infected', 'No votes: whoever is caught hunts too. Slam doors and last until dawn.']];
 HOW.last = ['A show for up to 30 contestants in ten arenas. After each round some are out. The last one alive wins.',
-  ['Move', 'Left thumb walks, drag on the right side to look around.'], ['Jump and shove', 'Two buttons on the right. A shove throws whoever stands in front of you, best near an edge.'],
+  ['Move', 'Left thumb walks, drag on the right side to look around. On a computer, use WASD or arrows and drag with the mouse. Space jumps, E shoves. Only a mouse? Drag on the left side to walk and jump with the right button.'], ['Jump and shove', 'Two buttons on the right. A shove throws whoever stands in front of you, best near an edge.'],
   ['Every round is different', 'Name and rule are shown before it starts. The top left tells how many places are left.'],
   ['Out is not the end', 'You run on as a ghost. The best ghosts of a round come back to life.'], ['The final', 'A roof in a storm that breaks apart. Push the others off and stay on.'],
   ['Points', 'In this mode nobody is ever out. Every round gives up to 100 points, the final 200.'], ['One life', 'Every fall is final and no ghost comes back.'],
@@ -379,3 +380,4 @@ function back() { // opened again
   fit(); connect();
 })();
 addEventListener('keydown', (e) => e.key === 'Escape' && goBack());
+focusOn(app); steer();
