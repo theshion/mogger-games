@@ -9,7 +9,7 @@ const [HIPS, SPINE, CHEST, HEAD, UAL, LAL, HAL, UAR, LAR, HAR, ULL, LLL, FOL, UL
 export const BLUE = [0.05, 0.66, 1], RED = [1, 0.045, 0.10], SAND = [0.62, 0.42, 0.25];
 // Cloth and trousers of the twelve seats, dusty colours that leave the scarf alone.
 const WEAR = [[0.16, 0.17, 0.20, 0.10, 0.10, 0.12], [0.33, 0.39, 0.28, 0.17, 0.16, 0.13], [0.21, 0.24, 0.15, 0.12, 0.12, 0.10], [0.27, 0.14, 0.29, 0.13, 0.12, 0.15], [0.12, 0.16, 0.33, 0.30, 0.27, 0.23], [0.45, 0.45, 0.44, 0.14, 0.15, 0.18], [0.25, 0.30, 0.38, 0.10, 0.10, 0.12], [0.72, 0.70, 0.65, 0.34, 0.29, 0.22], [0.09, 0.19, 0.14, 0.38, 0.33, 0.26], [0.10, 0.22, 0.24, 0.14, 0.14, 0.14], [0.62, 0.43, 0.06, 0.12, 0.13, 0.17], [0.09, 0.09, 0.10, 0.34, 0.31, 0.27]];
-const LAMP = { warm: [1, 0.62, 0.30, 3], bulb: [1, 0.70, 0.40, 5.4], garden: [1, 0.72, 0.42, 9], fire: [1, 0.46, 0.16, 5], pool: [0.25, 0.85, 0.80, 3.4], neon: [1, 0.24, 0.52, 1.6] };
+const LAMP = { warm: [1, 0.62, 0.30, 3], bulb: [1, 0.70, 0.40, 5.4], garden: [1, 0.72, 0.42, 9], fire: [1, 0.46, 0.16, 5], pool: [0.25, 0.85, 0.80, 3.4], neon: [1, 0.24, 0.52, 1.6], film: [0.84, 0.90, 1, 5] };
 
 export const LIT = `uniform vec3 uTeam, uCoat, uLegs, uLc, uLd, uSunC, uSkyC, uLow; uniform vec4 uSee, uF0, uF1; uniform vec3 uF0c, uF1c; uniform float uRim;
 float grain(){ return fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); }

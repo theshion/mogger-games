@@ -4,29 +4,32 @@ import os, sys; H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(
 import ctypes, glob, numpy as np
 from PIL import Image
 OUT = os.environ.get('OUT', H + '/../out/respawn/') + '/'; TO = os.environ.get('TO', H + '/../../../public/img/respawn') + '/'; GAIN = dict(golden=4., dusk=2.2, night=1.1)
+MIX = dict(golden=(('golden', 1.), ('roofs', 1.9)), dusk=(('dusk', 1.), ('lamps', 1.)), night=(('night', 1.), ('lamps', .95))) # the sky and so much of the lamps
 def denoise(a): # Intel's filter for light maps, which Blender brings along
     p = glob.glob(sys.prefix + '/lib/python*/site-packages/bpy/lib/libOpenImageDenoise.so*')
     if not p: print('no denoiser found'); return a
     [ctypes.CDLL(f, mode=ctypes.RTLD_GLOBAL) for f in sorted(glob.glob(os.path.dirname(p[0]) + '/libtbb.so*'))[:1]]; o = ctypes.CDLL(sorted(p)[0]); P_ = ctypes.c_void_p; S_ = ctypes.c_size_t
-    for f, r, q in (('oidnNewDevice', P_, [ctypes.c_int]), ('oidnCommitDevice', None, [P_]), ('oidnNewFilter', P_, [P_, ctypes.c_char_p]), ('oidnSetSharedFilterImage', None, [P_, ctypes.c_char_p, P_, ctypes.c_int, S_, S_, S_, S_, S_]), ('oidnSetFilterBool', None, [P_, ctypes.c_char_p, ctypes.c_bool]), ('oidnCommitFilter', None, [P_]), ('oidnExecuteFilter', None, [P_]), ('oidnGetDeviceError', ctypes.c_int, [P_, ctypes.POINTER(ctypes.c_char_p)])): getattr(o, f).restype = r; getattr(o, f).argtypes = q
+    for f, r, q in (('oidnReleaseFilter', None, [P_]), ('oidnReleaseDevice', None, [P_]), ('oidnNewDevice', P_, [ctypes.c_int]), ('oidnCommitDevice', None, [P_]), ('oidnNewFilter', P_, [P_, ctypes.c_char_p]), ('oidnSetSharedFilterImage', None, [P_, ctypes.c_char_p, P_, ctypes.c_int, S_, S_, S_, S_, S_]), ('oidnSetFilterBool', None, [P_, ctypes.c_char_p, ctypes.c_bool]), ('oidnCommitFilter', None, [P_]), ('oidnExecuteFilter', None, [P_]), ('oidnGetDeviceError', ctypes.c_int, [P_, ctypes.POINTER(ctypes.c_char_p)])): getattr(o, f).restype = r; getattr(o, f).argtypes = q
     dv = o.oidnNewDevice(1); o.oidnCommitDevice(dv); f = o.oidnNewFilter(dv, b'RT'); a = np.ascontiguousarray(a, np.float32); out = np.zeros_like(a); h, w = a.shape[:2]
     for n_, b in ((b'color', a), (b'output', out)): o.oidnSetSharedFilterImage(f, n_, b.ctypes.data, 3, w, h, 0, 0, 0)
-    o.oidnSetFilterBool(f, b'hdr', True); o.oidnCommitFilter(f); o.oidnExecuteFilter(f); m = ctypes.c_char_p(); e = o.oidnGetDeviceError(dv, ctypes.byref(m)); print('denoised' if not e else ('denoiser says', m.value)); return a if e else out
-def fill(a): # points behind a frame, a step or a crate get no light at all. Their neighbours lend them some, or dark blotches would grow around every arch
+    o.oidnSetFilterBool(f, b'hdr', True); o.oidnCommitFilter(f); o.oidnExecuteFilter(f); m = ctypes.c_char_p(); e = o.oidnGetDeviceError(dv, ctypes.byref(m)); print('denoised' if not e else ('denoiser says', m.value)); o.oidnReleaseFilter(f); o.oidnReleaseDevice(dv); return a if e else out
+def seen(a): # points behind a frame, a step or a crate get no light at all, not from the sky and not from the lamps
     def near(m, f): # the smallest or the biggest of a point and its eight neighbours
         for ax in (0, 1): m = f(f(m, np.roll(m, 1, ax)), np.roll(m, -1, ax))
         return m
     k = a.max(-1); hole = near(near(k <= np.median(k)*FLOOR, np.minimum), np.maximum); half = near(hole, np.maximum) & ~hole # the points at the edge of a hole are half dark: they go as well
-    w = np.where(hole | half, 0., 1.).astype(np.float32); c = a*w[..., None]; up = [(c, w)] # weighted halves, down to a few points, and back up again
+    print('points without light', f'{hole.mean():.3f}', 'their edges', f'{half.mean():.3f}'); return np.where(hole | half, 0., 1.).astype(np.float32)
+def fill(a, w): # their neighbours lend them some, or dark blotches would grow around every arch
+    c = a*w[..., None]; up = [(c, w)] # weighted halves, down to a few points, and back up again
     while min(up[-1][1].shape) > 4:
         c, w = up[-1]; h, l = w.shape; h2, l2 = (h + 1)//2, (l + 1)//2; c = np.pad(c, ((0, h2*2 - h), (0, l2*2 - l), (0, 0))); w = np.pad(w, ((0, h2*2 - h), (0, l2*2 - l))); up.append((c.reshape(h2, 2, l2, 2, 3).sum((1, 3)), w.reshape(h2, 2, l2, 2).sum((1, 3))))
     c, w = up[-1]; v = c/np.maximum(w, 1e-6)[..., None]
     for c, w in up[-2::-1]: v = v.repeat(2, 0).repeat(2, 1)[:w.shape[0], :w.shape[1]]; v = np.where(w[..., None] > 0, c/np.maximum(w, 1e-6)[..., None], v)
-    print('points without light', f'{hole.mean():.3f}', 'their edges', f'{half.mean():.3f}'); return v.astype(np.float32)
+    return v.astype(np.float32)
 FLOOR = .001
 def smooth(t, k): # one part: holes filled, noise gone
-    f = OUT + f'smooth-{t}-{k}.npy'; r = OUT + f'raw-{t}-{k}.npy'
-    if not os.path.exists(f) or os.path.getmtime(f) < os.path.getmtime(r): np.save(f, denoise(fill(np.load(r).astype(np.float32))).astype(np.float16))
+    f = OUT + f'smooth-{t}-{k}.npy'; r = [OUT + f'raw-{n}-{k}.npy' for n, _ in MIX[t]]
+    if not os.path.exists(f) or os.path.getmtime(f) < max(map(os.path.getmtime, r)): a = [np.load(p).astype(np.float32)*g for p, (_, g) in zip(r, MIX[t])]; w = seen(sum(a)); np.save(f, sum(denoise(fill(b, w)) for b in a).astype(np.float16))
     return np.load(f).astype(np.float32)
 def coarse(D, L_): # every point of the coarse picture is the mean of the fine points it stands for
     at, turn, size, cat, cturn, cs = [D[k] for k in ('at', 'turn', 'size', 'cat', 'cturn', 'cs')]; sec = D['sec'].astype(int); out = np.zeros((int(D['chigh']), 2048, 3), np.float32); prox = D['proxy']; isp = np.zeros(len(at), bool); isp[prox[:, 0]] = True; mean = np.zeros((len(at), 3), np.float32)
@@ -45,6 +48,6 @@ def save(a, g, to, q=82): Image.fromarray((np.sqrt(np.clip(a/g, 0, 1))*255 + .5)
 if __name__ == '__main__':
     D = dict(np.load(OUT + 'city.npz')); os.makedirs(TO, exist_ok=True)
     for t in [a for a in sys.argv[1:] if a in GAIN] or GAIN:
-        parts = [k for k in range(17) if os.path.exists(OUT + f'raw-{t}-{k}.sum')]; L_ = {k: smooth(t, k) for k in parts}
+        parts = [k for k in range(17) if all(os.path.exists(OUT + f'raw-{n}-{k}.sum') for n, _ in MIX[t])]; L_ = {k: smooth(t, k) for k in parts}
         for k, a in L_.items(): save(a, GAIN[t], TO + f'light-{t}-{k}.webp')
         f = coarse(D, L_); save(f, GAIN[t], TO + f'far-{t}.webp', 84); s = [os.path.getsize(TO + f'light-{t}-{k}.webp') for k in parts]; print(t, 'parts', len(parts), 'bytes', sum(s), 'biggest', max(s), 'far', os.path.getsize(TO + f'far-{t}.webp'), 'above the scale', round(float(np.mean([(a.max(-1) > GAIN[t]).mean() for a in L_.values()]))*100, 2), '%')

@@ -212,6 +212,7 @@ HOW.respawn = ['A shooter in a desert city with one life a round. The last team 
   ['Down', 'In a team you are not out at once. For 22 seconds a teammate can pick you up by standing close to you.'],
   ['The city', 'Eighteen places, from the old stepwell to a railway station, a fort, a lake and a fair. Every round is somewhere else. Cloth roofs throw you up when you jump on them.'],
   ['The storm', 'After half a minute the sand closes in. Stay inside the circle on your map.'],
+  ['The supply crate', 'A big lantern lowers a crate into the city, a yellow sign shows where. Whoever reaches it first gets 50 extra health, a full magazine and the tool back.'],
   ['The modes', 'Team elimination: first to five rounds. Short match: first to three. Last one standing: everybody alone in the whole city. Squads: teams of three. Winner stays: one against one while the others watch.'],
   ['Few people?', 'You can start alone. Computer players fill the teams.']];
 const howTo = (k) => sheet([h('h2', null, `How to play ${S.games[k].title}`), HOW[k].map((p) => h('p', null, Array.isArray(p) ? [h('b', null, `${p[0]}: `), p[1]] : p)), k === 'mafia' && mafia.allRoles(), h('button.btn', { onclick: closeSheet }, 'Got it')], { w: k });

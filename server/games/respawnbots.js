@@ -1,7 +1,7 @@
 // No Respawn: the computer players. They see what a person would see, need a moment to react, miss, hide, help their mates and run from the storm.
 import * as N from './respawnnav.js';
 import { World, step, tall, eye, meets, way, arm, health, have, weaker, GUNS, TOOLS, RUN } from '../../public/js/respawn/play.js';
-import { PLACES } from '../../public/js/respawn/map.js';
+import { PLACES, DECOR, POOLS } from '../../public/js/respawn/map.js';
 import { all, foes, harm, reload, use, stormAt, speed, far } from './respawn.js';
 
 const IDEAL = { rifle: [10, 30], smg: [4, 13], shotgun: [1.5, 7], long: [26, 70], burst: [12, 36], heavy: [9, 28], hand: [7, 22], boom: [9, 24] }, turn = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -9,6 +9,14 @@ const W0 = new World();
 export const prepare = () => N.build(), warm = () => N.warm();
 // A place to stand near a point.
 export function spot(x, y, z) { N.build(); const f = W0.floor(x, y + 0.6, z); if (f && Math.abs(f.y - y) < 0.7 && W0.fits(x, f.y + 0.02, z)) return [x, f.y, z]; const n = N.node(x, y, z); return n < 0 ? [x, y, z] : [N.X[n], N.Y[n], N.Z[n]]; }
+// Where a crate can come down: flat ground or a roof under the open sky that somebody can reach. ends: the starts of the two teams, it should be about as far from both.
+const CROWNS = DECOR.filter((d) => d.n === 'tree');
+const free = (n) => { const x = N.X[n], y = N.Y[n], z = N.Z[n]; if (y < -0.6 || CROWNS.some((t) => Math.hypot(t.x - x, t.z - z) < 4.4) || POOLS.some((p) => p.y > y - 0.1 && (p.r ? Math.hypot(p.x - x, p.z - z) < p.r + 0.8 : x > p.x0 - 0.8 && x < p.x1 + 0.8 && z > p.z0 - 0.8 && z < p.z1 + 0.8))) return false; for (const [a, b] of [[0, 0], [0.8, 0.8], [0.8, -0.8], [-0.8, 0.8], [-0.8, -0.8]]) { const f = W0.floor(x + a, y + 0.25, z + b); if (!f || Math.abs(f.y - y) > 0.14 || W0.ray(x + a, y + 0.3, z + b, 0, 1, 0, 40)) return false; } return true; };
+export function sky(x, z, r0, r, ends = null) {
+  N.build(); let best = -1, d0 = 1e9; const from = ends?.map((p) => N.node(...p)), len = (p) => { let l = 0; for (let k = 1; k < p.length; k++) l += Math.hypot(N.X[p[k]] - N.X[p[k - 1]], N.Y[p[k]] - N.Y[p[k - 1]], N.Z[p[k]] - N.Z[p[k - 1]]); return l; };
+  for (let k = 0, tries = 0; k < 90 && tries < 5; k++) { const n = N.around(x, z, r0 * (1 + k / 90), r); if (n < 0 || !free(n)) continue; if (!from) { best = n; break; } tries++; const [a, b] = from.map((f) => N.path(f, n)); if (!a || !b) continue; const d = Math.abs(len(a) - len(b)); if (d < d0) { d0 = d; best = n; } if (d < 7) break; }
+  return best < 0 ? null : [N.X[best], N.Y[best], N.Z[best]].map((v) => Math.round(v * 100) / 100);
+}
 export function told(g, i, j) { const m = g.mind[i], b = g.b[j]; (m.see ||= {})[j] = { at: g.q, x: b.x, y: b.y, z: b.z }; }
 export function felt(g, i, s) { const m = g.mind[i]; told(g, i, s); if (m.tgt == null || g.q - (m.see?.[m.tgt]?.at ?? -9) > 0.6) { m.tgt = s; m.tgtAt = g.q - 0.1; } m.plan = Math.min(m.plan ?? 0, g.q + 0.15); m.hit = g.q; }
 
@@ -30,7 +38,7 @@ const goTo = (g, i, n, w) => { // find a way to a node, around the storm if ther
 function cover(g, i, t, w, r, wide = 13) { const b = g.b[i], o = [t.x, t.y + 1.5, t.z]; let best = -1, d0 = 1e9; for (let k = 0; k < 16; k++) { const n = N.around(b.x, b.z, wide, r, b.y, 4); if (n < 0) continue; const d = Math.hypot(N.X[n] - b.x, N.Z[n] - b.z) + Math.abs(N.Y[n] - b.y) * 2; if (d < d0 && !w.open(o, [N.X[n], N.Y[n] + 1.2, N.Z[n]])) { d0 = d; best = n; } } return best; }
 
 function plan(g, i, w, r) {
-  const m = g.mind[i], b = g.b[i], q = g.q, see = m.see || {}, [x1, z1, r1] = stormAt(g.storm, q + 9), hurt = g.hp[i] < health(g.cards[i]) * (0.3 + g.skill[i] * 0.3); m.plan = q + 0.7 + r() * 0.6; m.why = '';
+  const m = g.mind[i], b = g.b[i], q = g.q, see = m.see || {}, [x1, z1, r1] = stormAt(g.storm, q + 9), hurt = g.hp[i] < health(g.cards[i]) * (0.3 + g.skill[i] * 0.3); m.plan = q + 0.7 + r() * 0.6; m.why = ''; m.brave ??= r();
   if (Math.hypot(b.x - x1, b.z - z1) > r1 - 2) { const n = N.around(x1, z1, Math.max(3, r1 * 0.55), r, r1 < 14 ? null : null); if (n >= 0 && goTo(g, i, n, w)) { m.why = 'storm'; m.plan = q + 2; return; } }
   const vis = m.tgt != null && see[m.tgt] && q - see[m.tgt].at < 0.4 ? m.tgt : null;
   if (hurt && !m.hid && (vis != null || q - g.hurt[i] < 1.5)) { const t = vis != null ? g.b[vis] : see[m.tgt]; if (t) { const n = cover(g, i, t, w, r); if (n >= 0 && goTo(g, i, n, w)) { m.why = 'hide'; m.hid = q; m.plan = q + 2.6; return; } } }
@@ -42,9 +50,12 @@ function plan(g, i, w, r) {
   if (vis != null && !m.shy) m.shy = q + 1.1 + r() * 2.2; if (vis == null && q - (m.hid2 || 0) > 2) m.shy = 0;
   if (vis != null && q > m.shy && GUNS[g.gun[i]].k !== 'shotgun' && far(b, g.b[vis]) > 5) { m.shy = 0; if (r() < 0.45 + g.skill[i] * 0.4) { const n = cover(g, i, g.b[vis], w, r, 8); if (n >= 0 && goTo(g, i, n, w)) { m.why = 'peek'; m.hid2 = q; m.plan = q + 1.2 + r() * 1.8; return; } } }
   if (vis != null) { const [near, wide] = IDEAL[GUNS[g.gun[i]].k], d = far(b, g.b[vis]); if (d > wide && r() < 0.5) { const e = g.b[vis]; if (goTo(g, i, N.node(e.x, e.y, e.z), w)) { m.why = 'close'; return; } } m.path = null; m.why = 'fight'; if (d < near) m.back = q + 0.8; return; }
+  if (m.brave > 0.35 || hurt) for (const o of g.box || []) { // a crate is coming down, or lies there
+    const d = Math.hypot(o.x - b.x, o.z - b.z); if (!o.up || o.got >= 0 || d > 55 || Math.hypot(o.x - x1, o.z - z1) > r1 - 2) continue; if (q < o.at - 2 && d < 9) { m.path = null; m.why = 'hold'; return; } if (goTo(g, i, N.node(o.x, o.y, o.z), w)) { m.why = 'box'; m.plan = q + 1.4 + r() * 0.8; return; }
+  }
   // Where was somebody last? Own eyes first, then what the mates saw.
   let best = null, v0 = 1e9; for (const [k, from] of [[see, 0], [(g.know || {})[g.team[i]] || {}, 5]]) for (const j in k) { if (g.st[j] !== 0) continue; const o = k[j], old = q - o.at; if (old > 12) continue; const v = Math.hypot(o.x - b.x, o.z - b.z) + old * 3 + from; if (v < v0) { v0 = v; best = o; } }
-  m.brave ??= r(); if (best && v0 < (m.brave > 0.62 ? 62 : 30) && q > (m.wary || 0)) { if (r() < 0.3) m.wary = q + 3 + r() * 4; const n = N.around(best.x, best.z, 5, r, best.y); if (n >= 0 && goTo(g, i, n, w)) { m.why = 'chase'; m.plan = q + 1.6 + r(); return; } }
+  if (best && v0 < (m.brave > 0.62 ? 62 : 30) && q > (m.wary || 0)) { if (r() < 0.3) m.wary = q + 3 + r() * 4; const n = N.around(best.x, best.z, 5, r, best.y); if (n >= 0 && goTo(g, i, n, w)) { m.why = 'chase'; m.plan = q + 1.6 + r(); return; } }
   if (m.path && m.k < m.path.length && q < (m.keep || 0)) { m.why = 'roam'; return; }
   if (q < (m.hold || 0)) { m.why = 'hold'; m.path = null; return; }
   const [sx, sz, sr] = stormAt(g.storm, q + 14); let n = -1;

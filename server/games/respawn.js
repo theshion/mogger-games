@@ -37,7 +37,7 @@ export function create(n, opts, rnd) {
   const g = { n, N, K, opts, team, names: [], bots: mix(NAMES), r: -1, of: opts.rounds || opts.need * 2 - 1, places: route(mix), place: null, zone: null, been: [], flip: 0, seed: rnd(1e9), now: 0, q: 0, phase: 'board', until: BOARD, in: [], storm: null, score: Array(K).fill(0),
     b: ids.map(() => body(0, 0, 0)), yaw: ids.map(() => 0), pitch: ids.map(() => 0), warp: ids.map(() => 1), auto: ids.map((i) => i >= n), st: ids.map(() => 2), hp: ids.map(() => 100), hurt: ids.map(() => -9), flag: ids.map(() => 0),
     gun: ids.map(() => rnd(GUNS.length)), tool: ids.map(() => rnd(TOOLS.length)), cards: ids.map(() => []), offer: ids.map(() => null), took: ids.map(() => false), mag: ids.map(() => 0), load: ids.map(() => 0), heat: ids.map(() => 0), uses: ids.map(() => 0), wait: ids.map(() => 0), heal: ids.map(() => 0), rush: ids.map(() => 0), help: ids.map(() => null), life: ids.map(() => 0), by: ids.map(() => ({})), room: ids.map(() => 3), rise: ids.map(() => 3), hist: ids.map(() => []),
-    skill: ids.map(() => Math.min(0.98, 0.25 + r() * 0.5 + (opts.tough ? 0.3 : 0))), mind: ids.map(() => ({})), walls: [], smoke: [], shells: [], serial: 1, fx: [], fxq: [], rdy: [], over: false, winner: null, won: null, when: ids.map(() => 0), queue: opts.duel ? mix(ids) : null, pair: null,
+    skill: ids.map(() => Math.min(0.98, 0.25 + r() * 0.5 + (opts.tough ? 0.3 : 0))), mind: ids.map(() => ({})), walls: [], smoke: [], shells: [], box: [], serial: 1, fx: [], fxq: [], rdy: [], over: false, winner: null, won: null, when: ids.map(() => 0), queue: opts.duel ? mix(ids) : null, pair: null,
     stat: ids.map(() => ({ out: 0, down: 0, dmg: 0, help: 0, up: 0, died: 0, head: 0, pts: 0, wins: 0 })), round: ids.map(() => 0), last: null, order: [], log: [], notes: [] };
   if (wide(g)) g.zone = zone(g, r); return g;
 }
@@ -64,7 +64,7 @@ export function snap(g, s) {
 const helped = (g, s) => { for (const i of all(g)) if (g.help[i]?.to === s) return Math.round((g.help[i].t / (HELP * (have(g.cards[i], 'medic') ? 0.5 : 1))) * 100); return g.help[s] ? Math.round((g.help[s].t / (HELP * (have(g.cards[s], 'medic') ? 0.5 : 1))) * 100) : 0; };
 export function view(g, you) {
   return { you, n: g.n, N: g.N, K: g.K, opts: g.opts, phase: g.phase, left: Math.max(0, Math.round(g.until - g.now)), r: g.r, of: g.of, team: g.team, names: all(g).map((i) => nameOf(g, i)), place: g.place, next: nextPlace(g), zone: g.zone, storm: g.storm, score: g.score, st: g.st, gun: g.gun, tool: g.tool, cards: g.cards, offer: you >= 0 ? g.offer[you] : null, took: you >= 0 && g.took[you],
-    rdy: g.rdy, late: late(g), walls: g.walls.map((w) => [w.id, w.x, w.y0, w.z, w.a, w.hp]), smoke: g.smoke.map((s) => [s.x, s.y, s.z, s.r, Math.round((s.until - g.q) * 10) / 10]), pair: g.pair, queue: g.queue, stat: g.stat, last: g.last, over: g.over, winner: g.winner, won: g.won, order: g.order, log: g.log };
+    rdy: g.rdy, late: late(g), walls: g.walls.map((w) => [w.id, w.x, w.y0, w.z, w.a, w.hp]), smoke: g.smoke.map((s) => [s.x, s.y, s.z, s.r, Math.round((s.until - g.q) * 10) / 10]), box: (g.box || []).filter((q) => q.up).map((q) => [q.n, q.at, q.x, q.y, q.z, q.got]), pair: g.pair, queue: g.queue, stat: g.stat, last: g.last, over: g.over, winner: g.winner, won: g.won, order: g.order, log: g.log };
 }
 const nextPlace = (g) => (wide(g) ? 'city' : g.places[(g.phase === 'board' || g.phase === 'pick' ? g.r + 1 : g.r) % g.places.length]);
 export const seen = (e) => e;
@@ -180,6 +180,22 @@ function makeStorm(g, r) {
   const p = placeOf(g), [x, z] = drift(p.x, p.z, p.r * 0.26), [x2, z2] = drift(x, z, p.r * 0.16), t = (g.opts.duel ? 0.72 : 1) * (p.r > 44 ? 1.14 : 1); const open = g.opts.duel ? p.r : Math.round(p.r * 1.5); /* at first the streets around the place are open too */ return [[0, p.x, p.z, open], [38 * t, p.x, p.z, open], [70 * t, x, z, p.r * 0.56], [82 * t, x, z, p.r * 0.56], [108 * t, x2, z2, 9], [116 * t, x2, z2, 9], [132 * t, x2, z2, 0]];
 }
 
+// ---------------------------------------------------------------- a crate comes down from the sky, hanging under a big lantern: the first one there has all the health and 50 on top, a full magazine and the tool back
+export const FALL = 9, REACH = 1.7;
+function crates(g, r) {
+  if (g.opts.duel) return []; const l = [], add = (at, p) => { if (p) l.push({ n: l.length, at, x: p[0], y: p[1], z: p[2], up: false, got: -1 }); };
+  if (wide(g)) for (const at of [38, 104]) { const [x, z, R] = stormAt(g.storm, at + 32); add(at, bots.sky(x, z, R * 0.6, r)); } // where it will still be safe for a while
+  else { const p = placeOf(g), [x, z] = stormAt(g.storm, 70); add(24, bots.sky(x, z, p.r * 0.42, r, [[p.a[0], p.a[2] || 0, p.a[1]], [p.b[0], p.b[2] || 0, p.b[1]]])); } // about as far from one team as from the other
+  return l;
+}
+function drop(g, ev) {
+  for (const q of g.box || []) {
+    if (q.got >= 0) continue; if (!q.up && g.q >= q.at - FALL) { q.up = true; ev.push({ e: 'box' }); } if (g.q < q.at) continue; let who = -1, d0 = REACH;
+    for (const i of all(g)) if (stands(g, i)) { const b = g.b[i], d = Math.hypot(b.x - q.x, b.z - q.z); if (d < d0 && Math.abs(b.y - q.y) < 1.5) { d0 = d; who = i; } } if (who < 0) continue;
+    const k = g.cards[who]; q.got = who; g.hp[who] = Math.max(g.hp[who], health(k) + 50); g.mag[who] = arm(g.gun[who], k).mag; g.load[who] = 0; g.uses[who] = uses(g.tool[who], k).n; g.wait[who] = 0; g.heal[who] = 0; g.fxq.push(['got', who, q.n]); ev.push({ e: 'box' });
+  }
+}
+
 // ---------------------------------------------------------------- the match goes on
 export function tick(g, dt, rnd, auto = []) {
   const ev = []; g.now += dt; g.fx = g.fxq; g.fxq = []; g.loose ||= all(g).map(() => 0);
@@ -213,7 +229,7 @@ function gaze(w, x, y, z, yaw) { let best = yaw, top = -99; for (let k = 0; k < 
 function stand(w, x, y, z, tx, tz, used, near = 1) { let best = null; for (const d of [0, 1.3, 2.6, 3.6]) { const a = Math.atan2(tx - x, tz - z), s = bots.spot(x + Math.sin(a) * d, y, z + Math.cos(a) * d); if ((d && Math.abs(s[1] - y) > 0.6) || used.some((u) => Math.hypot(u[0] - s[0], u[2] - s[2]) < near)) continue; const [dir, v] = gaze(w, s[0], y, s[2], Math.atan2(tx - s[0], tz - s[2])); if (!best || v - d * 4 > best[3]) best = [s, dir, v, v - d * 4]; } if (!best) return stand(w, x, y, z, tx, tz, used, near - 0.35); used.push(best[0]); return best; }
 function open(g, rnd) { // the next round: everybody to their place, all bags full
   const r = () => rnd(1e6) / 1e6; g.r++; g.q = 0; g.phase = 'ready'; g.until = g.now + READY; g.walls = []; g.smoke = []; g.shells = []; g.fxq = []; g.last = null; g.sum = false; g.flip = rnd(2); g.seed = rnd(1e9); g.loose = all(g).map(() => 0);
-  const w = world(g), city = wide(g); if (city) { g.been ||= []; g.zone ||= zone(g, r); g.been.push(g.zone.k); } g.place = city ? 'city' : g.places[g.r % g.places.length]; g.storm = makeStorm(g, r);
+  const w = world(g), city = wide(g); if (city) { g.been ||= []; g.zone ||= zone(g, r); g.been.push(g.zone.k); } g.place = city ? 'city' : g.places[g.r % g.places.length]; g.storm = makeStorm(g, r); g.box = crates(g, r);
   let play = all(g); if (g.opts.duel) { g.pair = [g.queue[0], g.queue[1]]; play = g.pair; }
   for (const i of all(g)) { const on = play.includes(i); g.st[i] = on ? 0 : 2; g.hp[i] = health(g.cards[i]); g.hurt[i] = -9; g.heal[i] = 0; g.rush[i] = 0; g.help[i] = null; g.by[i] = {}; g.when[i] = 0; g.round[i] = 0; const a = arm(g.gun[i], g.cards[i]); g.mag[i] = a.mag; g.load[i] = 0; g.heat[i] = 2; const u = uses(g.tool[i], g.cards[i]); g.uses[i] = u.n; g.wait[i] = 0; }
   if (city) { // far away from each other
@@ -244,7 +260,7 @@ function play(g, dt, rnd, ev) {
     if (o.k !== 'boom') gone = o.t > (o.k === 'frag' ? 2.1 : 2.4) || (o.k === 'smoke' && o.hit && o.t - o.hit > 0.5); if (!gone) continue; g.shells = g.shells.filter((q) => q !== o);
     if (o.k === 'smoke') { g.smoke.push({ x: o.x, y: o.y + 1.2, z: o.z, r: 4.2, until: g.q + 9 }); g.fxq.push(['smoke', o.x, o.y + 1.2, o.z, 4.2, 9]); } else burst(g, o);
   }
-  if (g.smoke.length) g.smoke = g.smoke.filter((s) => s.until > g.q); for (const q of [...g.walls]) if (q.until < g.q) crack(g, q, 1e9);
+  if (g.smoke.length) g.smoke = g.smoke.filter((s) => s.until > g.q); for (const q of [...g.walls]) if (q.until < g.q) crack(g, q, 1e9); drop(g, ev);
   if (g.sum) { g.sum = false; ev.push({ e: 'sum' }); done(g, ev); } else if (g.q > g.storm.at(-1)[0] + 20) { for (const i of all(g)) if (inn(g, i)) out(g, i, -1, { why: 'storm' }); done(g, ev); }
 }
 // Is the round over? Then who gets what.

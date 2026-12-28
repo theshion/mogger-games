@@ -89,6 +89,19 @@ test('cards: three to choose from, four for those who lost, and they work', () =
   const p = match(2, 'classic', { plain: true }), h = field(p); for (const i of R.all(h)) if (R.foes(h, 0, i)) { R.harm(h, i, 900, 0); R.harm(h, i, 900, 0); } p.tick(); p.till('pick'); assert.equal(h.offer[0], null); const s = match(2, 'classic', { same: true }); s.till('pick'); assert.equal(new Set(s.g.gun).size, 1); R.act(s.g, 0, { a: 'gun', c: (s.g.gun[0] + 1) % 8 }); assert.equal(new Set(s.g.gun).size, 1);
 });
 
+test('the supply crate comes down under the open sky, about as far from one team as from the other', () => {
+  const w = new World(), len = (p) => p.reduce((l, n, k) => l + (k ? Math.hypot(nav.X[n] - nav.X[p[k - 1]], nav.Z[n] - nav.Z[p[k - 1]]) : 0), 0); let odd = 0;
+  for (const [i, p] of PLACES.entries()) { const x = match(2, 'classic', {}, 40 + i), { g } = x; g.places = g.places.map(() => p.k); x.till('ready'); assert.equal(g.box.length, 1, p.k); const [q] = g.box, n = nav.node(q.x, q.y, q.z), way = [p.a, p.b].map((e) => len(nav.path(nav.node(e[0], e[2] || 0, e[1]), n))); assert.ok(Math.hypot(nav.X[n] - q.x, nav.Y[n] - q.y, nav.Z[n] - q.z) < 0.1, `${p.k}: somebody can get there`); assert.equal(w.ray(q.x, q.y + 0.3, q.z, 0, 1, 0, 40), null, `${p.k}: open sky`); assert.ok(Math.hypot(q.x - p.x, q.z - p.z) < p.r, `${p.k}: in the middle of things`); if (Math.abs(way[0] - way[1]) > 16) odd++; } assert.ok(odd <= 3, `${odd} places where one team has it much closer`);
+  assert.equal(match(2, 'duel').g.box.length, 0); const d = match(2, 'duel'); d.till('play'); assert.equal(d.g.box.length, 0, 'one against one is decided without it'); const l = match(2, 'last', { talk: 12 }); l.till('play'); assert.equal(l.g.box.length, 2); for (const q of l.g.box) { const [X, Z, r] = stormAt(l.g.storm, q.at + 20); assert.ok(Math.hypot(q.x - X, q.z - Z) < r, 'the storm is not there yet'); }
+});
+
+test('whoever reaches the supply crate first has more health, a full magazine and the tool back', () => {
+  const x = match(2), g = field(x), m = mate(g), j = foe(g); g.box = [{ n: 0, at: g.q + R.FALL + 0.5, x: g.b[0].x, y: 0, z: g.b[0].z - 6, up: false, got: -1 }]; const [q] = g.box; x.tick(); assert.deepEqual(R.view(g, 0).box, [], 'nobody knows of it before it can be seen'); x.tick(12); assert.deepEqual(R.view(g, 0).box, [[0, q.at, q.x, 0, q.z, -1]]);
+  Object.assign(g.b[0], { x: q.x, z: q.z }); g.hp[0] = 30; g.hurt[0] = g.q; g.mag[0] = 2; g.uses[0] = 0; g.wait[0] = g.q + 20; x.tick(60); assert.equal(q.got, -1, 'still in the air'); g.st[j] = 1; g.life[j] = g.q + 99; Object.assign(g.b[j], { x: q.x, z: q.z }); while (g.q < q.at) { g.hurt[0] = g.q; x.tick(); } assert.equal(q.got, 0, 'not for somebody on the ground');
+  assert.equal(g.hp[0], health(g.cards[0]) + 50); assert.equal(g.mag[0], arm(g.gun[0], g.cards[0]).mag); assert.equal(g.uses[0], uses(g.tool[0], g.cards[0]).n); assert.ok(g.wait[0] <= g.q); assert.ok([...g.fx, ...g.fxq].some((e) => e[0] === 'got' && e[1] === 0)); assert.equal(R.view(g, 0).box[0][5], 0);
+  Object.assign(g.b[m], { x: q.x, z: q.z }); x.tick(4); assert.equal(g.hp[m], 100, 'once and no more'); assert.ok(g.hp[0] > 140, 'it stays on top');
+});
+
 test('the storm closes and hurts everybody outside', () => {
   for (const mode of ['classic', 'last', 'duel']) { const x = match(2, mode, { talk: 12 }); x.till('play'); const l = x.g.storm; assert.equal(l.at(-1)[3], 0, 'at the end nothing is safe'); for (let i = 1; i < l.length; i++) { assert.ok(l[i][0] > l[i - 1][0]); assert.ok(l[i][3] <= l[i - 1][3]); assert.ok(Math.hypot(l[i][1] - l[i - 1][1], l[i][2] - l[i - 1][2]) <= l[i - 1][3] + 0.01, 'the next circle lies in the last one'); } }
   const x = match(2), g = field(x); g.storm = [[0, 60, 60, 5], [999, 60, 60, 5]]; const a = g.hp[0]; x.tick(40); assert.ok(g.hp[0] < a - 4); assert.deepEqual(stormAt([[0, 0, 0, 10], [10, 10, 0, 0]], 5), [5, 0, 5]);
