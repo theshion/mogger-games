@@ -19,7 +19,7 @@ export const rules = {
   same: ['Same weapon for all', 'Every round everybody gets the same one, drawn by lot'],
 };
 const NAMES = ['Rey', 'Mika', 'Tano', 'Ira', 'Ivo', 'Nila', 'Oren', 'Juno', 'Kian', 'Sable', 'Dara', 'Enzo', 'Rhea', 'Taj', 'Lior', 'Vesh'];
-const BOARD = 8000, PICK = 15000, READY = 3600, AFTER = 6200, CROWN = 9000, DOWN = 22, HELP = 3.2, BACK = 1.2;
+const BOARD = 8000, LOAD = 45000, LOOK = 5000, PICK = 15000, READY = 3600, AFTER = 6200, CROWN = 9000, DOWN = 22, HELP = 3.2, BACK = 1.2;
 const fail = (t) => { throw new Error(t); };
 export const all = (g) => g.team.map((_, i) => i), far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 export const foes = (g, i, j) => i !== j && g.team[i] !== g.team[j], inn = (g, i) => g.st[i] === 0 || g.st[i] === 1, stands = (g, i) => g.st[i] === 0;
@@ -34,7 +34,7 @@ export function create(n, opts, rnd) {
   // Real people are spread over the teams first, computer players fill the rest.
   const K = opts.solo || opts.duel ? N : opts.squad ? N / opts.squad : 2, team = Array(N), order = [...mix(ids.slice(0, n)), ...ids.slice(n)], free = opts.together ? null : 1;
   order.forEach((i, k) => { team[i] = K === N ? i : free ? k % K : 0; });
-  const g = { n, N, K, opts, team, names: [], bots: mix(NAMES), r: -1, of: opts.rounds || opts.need * 2 - 1, places: route(mix), place: null, zone: null, been: [], flip: 0, seed: rnd(1e9), now: 0, q: 0, phase: 'board', until: BOARD, storm: null, score: Array(K).fill(0),
+  const g = { n, N, K, opts, team, names: [], bots: mix(NAMES), r: -1, of: opts.rounds || opts.need * 2 - 1, places: route(mix), place: null, zone: null, been: [], flip: 0, seed: rnd(1e9), now: 0, q: 0, phase: 'board', until: BOARD, in: [], storm: null, score: Array(K).fill(0),
     b: ids.map(() => body(0, 0, 0)), yaw: ids.map(() => 0), pitch: ids.map(() => 0), warp: ids.map(() => 1), auto: ids.map((i) => i >= n), st: ids.map(() => 2), hp: ids.map(() => 100), hurt: ids.map(() => -9), flag: ids.map(() => 0),
     gun: ids.map(() => rnd(GUNS.length)), tool: ids.map(() => rnd(TOOLS.length)), cards: ids.map(() => []), offer: ids.map(() => null), took: ids.map(() => false), mag: ids.map(() => 0), load: ids.map(() => 0), heat: ids.map(() => 0), uses: ids.map(() => 0), wait: ids.map(() => 0), heal: ids.map(() => 0), rush: ids.map(() => 0), help: ids.map(() => null), life: ids.map(() => 0), by: ids.map(() => ({})), room: ids.map(() => 3), rise: ids.map(() => 3), hist: ids.map(() => []),
     skill: ids.map(() => Math.min(0.98, 0.25 + r() * 0.5 + (opts.tough ? 0.3 : 0))), mind: ids.map(() => ({})), walls: [], smoke: [], shells: [], serial: 1, fx: [], fxq: [], rdy: [], over: false, winner: null, won: null, when: ids.map(() => 0), queue: opts.duel ? mix(ids) : null, pair: null,
@@ -64,7 +64,7 @@ export function snap(g, s) {
 const helped = (g, s) => { for (const i of all(g)) if (g.help[i]?.to === s) return Math.round((g.help[i].t / (HELP * (have(g.cards[i], 'medic') ? 0.5 : 1))) * 100); return g.help[s] ? Math.round((g.help[s].t / (HELP * (have(g.cards[s], 'medic') ? 0.5 : 1))) * 100) : 0; };
 export function view(g, you) {
   return { you, n: g.n, N: g.N, K: g.K, opts: g.opts, phase: g.phase, left: Math.max(0, Math.round(g.until - g.now)), r: g.r, of: g.of, team: g.team, names: all(g).map((i) => nameOf(g, i)), place: g.place, next: nextPlace(g), zone: g.zone, storm: g.storm, score: g.score, st: g.st, gun: g.gun, tool: g.tool, cards: g.cards, offer: you >= 0 ? g.offer[you] : null, took: you >= 0 && g.took[you],
-    rdy: g.rdy, walls: g.walls.map((w) => [w.id, w.x, w.y0, w.z, w.a, w.hp]), smoke: g.smoke.map((s) => [s.x, s.y, s.z, s.r, Math.round((s.until - g.q) * 10) / 10]), pair: g.pair, queue: g.queue, stat: g.stat, last: g.last, over: g.over, winner: g.winner, won: g.won, order: g.order, log: g.log };
+    rdy: g.rdy, late: late(g), walls: g.walls.map((w) => [w.id, w.x, w.y0, w.z, w.a, w.hp]), smoke: g.smoke.map((s) => [s.x, s.y, s.z, s.r, Math.round((s.until - g.q) * 10) / 10]), pair: g.pair, queue: g.queue, stat: g.stat, last: g.last, over: g.over, winner: g.winner, won: g.won, order: g.order, log: g.log };
 }
 const nextPlace = (g) => (wide(g) ? 'city' : g.places[(g.phase === 'board' || g.phase === 'pick' ? g.r + 1 : g.r) % g.places.length]);
 export const seen = (e) => e;
@@ -99,7 +99,10 @@ export function walk(g, s, x, y, d, go, m = {}) {
   const h = Number.isInteger(m.h) ? m.h : -1; if (h >= 0 && h < g.N) { if (g.help[s]?.to !== h) g.help[s] = { to: h, t: 0 }; g.help[s].at = g.q; } else g.help[s] = null;
   return true;
 }
+// The first round waits for phones that are still loading the city, but not forever.
+const late = (g) => (g.phase === 'board' ? all(g).filter((i) => i < g.n && !g.auto[i] && !g.in?.includes(i) && !g.rdy.includes(i)) : []);
 export function act(g, s, m) {
+  if (m.a === 'in') { g.in ||= []; if (g.in.includes(s)) return []; g.in.push(s); if (g.phase === 'board') g.until = Math.max(g.until, g.now + LOOK); return [{ e: 'rdy' }]; }
   if (g.phase !== 'pick' && g.phase !== 'board') return [];
   if (m.a === 'gun' && Number.isInteger(m.c) && GUNS[m.c] && !g.opts.same) { g.gun[s] = m.c; return [{ e: 'pick' }]; }
   if (m.a === 'tool' && Number.isInteger(m.c) && TOOLS[m.c]) { g.tool[s] = m.c; return [{ e: 'pick' }]; }
@@ -185,6 +188,7 @@ export function tick(g, dt, rnd, auto = []) {
   if (g.phase === 'after' || g.phase === 'crown') g.q += dt / 1000;
   if ((g.phase === 'board' || g.phase === 'pick') && g.until - g.now > 1200 && g.rdy.length) { const p = all(g).filter((i) => i < g.n && !g.auto[i]); if (p.length && p.every((i) => g.rdy.includes(i))) g.until = g.now + 1200; }
   if (g.now < g.until) return ev;
+  if (g.now < LOAD && late(g).length) { g.until = g.now + 500; return ev; }
   if (g.phase === 'board') { offers(g, rnd); g.phase = 'pick'; g.until = g.now + PICK; g.rdy = []; ev.push({ e: 'pick' }); }
   else if (g.phase === 'pick') { for (const i of all(g)) if (g.offer[i] && !g.took[i]) take(g, i, rnd(g.offer[i].length)); open(g, rnd); ev.push({ e: 'round' }); }
   else if (g.phase === 'ready') { g.phase = 'play'; g.q = 0; g.until = g.now + 9e5; ev.push({ e: 'go' }); }

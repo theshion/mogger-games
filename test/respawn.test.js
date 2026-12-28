@@ -13,6 +13,7 @@ import { World, body, step, eye, tall, way, meets, barrier, stormAt, arm, health
 import { PLACES, STARTS, S, HALF } from '../public/js/respawn/map.js';
 import { WHERE, ABOUT, headline, why, score, now } from '../public/js/respawn/text.js';
 import { unpack } from '../public/js/respawn/unpack.js';
+import { BEDS, row } from '../public/js/respawn/around.js';
 
 const rng = (a) => (n) => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) % n; };
 const match = (n = 2, mode = 'classic', opts = {}, seed = 1) => { const rnd = rng(seed), g = R.create(n, { ...R.modes[mode].opts, talk: 6, ...opts }, rnd); g.names = ['Meher', 'Zoya', 'Kabir', 'Arjun'].slice(0, n); const auto = []; return { g, rnd, auto, tick: (k = 1) => { for (; k > 0; k--) R.tick(g, 50, rnd, auto); }, till: (p) => { for (let i = 0; i < 9000 && g.phase !== p && !g.over; i++) R.tick(g, 50, rnd, auto); assert.equal(g.phase, p); } }; };
@@ -127,12 +128,21 @@ test('the list of what can be seen from where: the ground under everybody is alw
   assert.ok(looked > 120, `${looked} places`); assert.ok(seen / looked < boxes.length * 0.6, `${Math.round(seen / looked)} of ${boxes.length} pieces`);
 });
 
+test('the first round waits for a phone that is still loading the city, but not forever', () => {
+  let x = match(2), { g } = x; x.tick(400); assert.equal(g.phase, 'board'); assert.deepEqual(R.view(g, 0).late, [0, 1]); assert.equal(R.act(g, 0, { a: 'in' }).length, 1); assert.equal(R.act(g, 0, { a: 'in' }).length, 0); x.tick(200); assert.equal(g.phase, 'board'); assert.deepEqual(R.view(g, 1).late, [1]);
+  R.act(g, 1, { a: 'in' }); x.tick(90); assert.equal(g.phase, 'board', 'whoever comes last can look around for a moment'); x.tick(20); assert.equal(g.phase, 'pick'); assert.deepEqual(R.view(g, 1).late, []);
+  x = match(2); x.till('pick'); assert.ok(x.g.now >= 45000 && x.g.now < 46000, `${x.g.now}`); // nobody answers
+  x = match(2); x.auto.push(1); R.act(x.g, 0, { a: 'in' }); x.till('pick'); assert.ok(x.g.now < 9000, 'nobody waits for a seat without a phone'); x = match(1); x.g.in = undefined; R.act(x.g, 0, { a: 'ready' }); x.till('pick'); assert.ok(x.g.now < 2000);
+});
 test('a phone asks for every file once, and again only when it did not arrive', async (t) => {
   const asked = [], real = globalThis.fetch; let ok = false; t.after(() => { globalThis.fetch = real; }); globalThis.fetch = async (u) => { asked.push(u); return { ok, blob: async () => new Blob([u]) }; };
   const { file, buffer } = await import('../public/js/respawn/files.js'); await assert.rejects(file('a.bin')); ok = true;
   const [p, q] = await Promise.all([file('a.bin'), file('a.bin', { priority: 'low' })]); assert.equal(p, q); assert.equal((await buffer('a.bin')).byteLength, 18); assert.deepEqual(asked, ['/img/respawn/a.bin', '/img/respawn/a.bin']);
-  const list = fs.readFileSync(new URL('../public/js/respawn.js', import.meta.url), 'utf8').match(/for \(const f of \[(.*?)\.\.\./)[1].match(/[\w.-]+(?=')/g).filter((x) => x.includes('.')), dir = new URL('../public/img/respawn/', import.meta.url); assert.ok(list.length > 9);
+  const list = fs.readFileSync(new URL('../public/js/respawn.js', import.meta.url), 'utf8').match(/const list = \[(.*?)\.\.\./)[1].match(/[\w.-]+(?=')/g).filter((x) => x.includes('.')), dir = new URL('../public/img/respawn/', import.meta.url); assert.ok(list.length > 9);
   for (const f of list) assert.ok(fs.existsSync(new URL(f, dir)) || fs.existsSync(new URL(`${f}.br`, dir)), f); // what the lobby fetches early is there
+});
+test('the sounds of the places: made in small steps, not too loud, and no seam where a ring closes', () => {
+  for (const n of Object.keys(BEDS)) { const it = row(n); let r, k = 0, top = 0, most = 0; while (!(r = it.next()).done) k++; const a = r.value; for (let i = 0; i < a.length; i++) { assert.ok(Number.isFinite(a[i]), n); top = Math.max(top, Math.abs(a[i])); if (i) most = Math.max(most, Math.abs(a[i] - a[i - 1])); } assert.ok(k > 0 && a.length === Math.round(BEDS[n][0] * 16000), n); assert.ok(Math.abs(top - BEDS[n][1]) < 1e-3, `${n} ${top}`); assert.ok(Math.abs(a[0] - a[a.length - 1]) <= most, n); }
 });
 test('two people on the server: play, are stopped when they cheat, and keep their place after a restart', async (t) => {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'respawn-')), until = async (f, ms = 14000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 15))) { const x = f(); if (x) return x; } throw new Error(`timed out: ${f}`); };

@@ -1,5 +1,6 @@
 // No Respawn: every sound is worked out on the phone, number by number. Nothing is downloaded and nothing is recorded.
 import { audio } from '../ui.js';
+import { Around } from './around.js';
 
 const RATE = 32000, TAU = Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), N = (s) => Math.ceil(s * RATE), rnd = () => Math.random() * 2 - 1;
 // small tools: each of them adds something to the row of numbers a
@@ -42,11 +43,12 @@ export async function prepare() { if (raw) return; raw = {}; for (const k of Obj
 
 // The ears: where the camera is, and everything that plays.
 export class Ears {
-  constructor() { this.b = {}; this.pool = []; this.on = 0; this.x = this.y = this.z = 0; this.yaw = 0; this.loops = {}; this.last = {}; }
-  ctx() { const c = audio(); if (!c || !ready) return null; if (this.c !== c) { this.c = c; this.out = c.createDynamicsCompressor(); Object.entries({ threshold: -16, knee: 12, ratio: 5, attack: 0.002, release: 0.16 }).forEach(([k, v]) => { this.out[k].value = v; }); this.gain = c.createGain(); this.gain.gain.value = 0.8; this.out.connect(this.gain).connect(c.destination); this.b = {}; this.loops = {}; this.pool = []; } return c; }
+  constructor() { this.around = new Around(this); this.look = () => this.hush(); document.addEventListener('visibilitychange', this.look); this.b = {}; this.pool = []; this.on = 0; this.x = this.y = this.z = 0; this.yaw = 0; this.loops = {}; this.last = {}; }
+  ctx() { const c = audio(); if (!c || !ready) return null; if (this.c !== c) { this.c = c; this.out = c.createDynamicsCompressor(); Object.entries({ threshold: -16, knee: 12, ratio: 5, attack: 0.002, release: 0.16 }).forEach(([k, v]) => { this.out[k].value = v; }); this.gain = c.createGain(); this.gain.gain.value = this.full = 0.8; this.out.connect(this.gain).connect(c.destination); this.b = {}; this.loops = {}; this.pool = []; } return c; }
   way() { const c = this.c, f = c.createBiquadFilter(), v = c.createGain(), q = c.createStereoPanner?.(); f.type = 'lowpass'; (q ? f.connect(q) : f).connect(v).connect(this.out); return { f, q, v }; } // one way out for a sound, used again and again
   buf(n) { return (this.b[n] ||= (() => { const d = raw[n], b = this.c.createBuffer(1, d.length, RATE); b.getChannelData(0).set(d); return b; })()); }
-  hear(x, y, z, yaw) { this.x = x; this.y = y; this.z = z; this.yaw = yaw; }
+  hear(x, y, z, yaw) { this.x = x; this.y = y; this.z = z; this.yaw = yaw; this.hush(); }
+  hush() { const v = audio() && !document.hidden ? 0.8 : 0; if (this.gain && this.full !== v) { this.full = v; this.gain.gain.value = v; } } // sound switched off, or the app is in the background: what goes round falls silent as well
   // vol, rate, at: [x, y, z] where it happens, far: metres until it is half as loud, dull: behind walls
   play(n, { vol = 1, rate = 1, at = null, far = 9, dull = false, gap = 0 } = {}) {
     if (document.hidden) return; const c = this.ctx(); if (!c || !raw[n]) return; const t = c.currentTime; if (gap && t - (this.last[n] || -9) < gap) return; this.last[n] = t; if (this.on > 26) return; let g = vol, p = 0, cut = 20000;
@@ -56,5 +58,5 @@ export class Ears {
   loop(n, vol, ease = 0.6) { // a sound that goes round until its loudness is 0
     const c = this.ctx(); if (!c || !raw[n]) return; if (document.hidden) vol = 0; let l = this.loops[n]; if (!l) { if (!vol) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = this.buf(n); s.loop = true; g.gain.value = 0; s.connect(g).connect(this.out); s.start(); l = this.loops[n] = { s, g, vol: -1 }; } if (Math.abs(l.vol - vol) < 0.004) return; l.vol = vol; l.g.gain.setTargetAtTime(vol, c.currentTime, ease); if (!vol) { delete this.loops[n]; setTimeout(() => { try { l.s.stop(); l.g.disconnect(); } catch { /* has stopped */ } }, ease * 5000); }
   }
-  stop() { for (const n of Object.keys(this.loops)) this.loop(n, 0, 0.12); }
+  stop() { document.removeEventListener('visibilitychange', this.look); this.around.stop(); const t = this.c?.currentTime || 0; for (const l of Object.values(this.loops)) { l.g.gain.setTargetAtTime(0, t, 0.12); try { l.s.stop(t + 0.7); } catch { /* has stopped */ } } this.loops = {}; }
 }
