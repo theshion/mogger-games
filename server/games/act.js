@@ -151,7 +151,7 @@ export function photo(g, s, yaw, pitch, id) {
   if (g.phase !== 'seek' && !(g.phase === 'hide' && g.toy)) return; if (g.role[s] !== 1 || g.hold[s] > g.q || g.rest[s] > g.q + 0.08 || g.film[s] < 1 || ![yaw, pitch].every(Number.isFinite)) return; const w = world(g), b = g.b[s], o = [b.x, eye(b), b.z], d = way(yaw, clamp(pitch, -1.55, 1.55));
   if (g.phase === 'seek') { g.film[s]--; } g.rest[s] = g.q + REST; const hit = (t, more = 0.5) => t && Math.hypot(t.x - o[0], t.z - o[2]) < REACH + 2 && meets(o, d, t, more) != null && w.sees(o, t, t.thing ? t : null) > 0; let got = 0;
   if (g.phase === 'hide') { const t = find(g, g.toy); if (id === g.toy && hit(t)) { got = 2; g.pts[s] += 10; lift(g, g.toy); g.toy = 0; g.toyAt = g.q + 2; } g.cxq.push(['s', s, a8(yaw), Math.round(pitch * 60), got, got ? 0 : id]); return; }
-  const who = id < 0 ? -id - 1 : g.as.findIndex((a) => a?.id === id), like = (i) => { const e = g.b[i], a = g.as[i]; return a ? make(a) : { x: e.x, y: e.y, z: e.z, a: 0, w: 0.8, d: 0.8, h: tall(e) }; };
+  const who = id < 0 ? -id - 1 : g.as.findIndex((a) => a?.id === id), like = (i) => { const e = g.b[i], a = g.as[i]; return a ? own(g, i) || make(a) : { x: e.x, y: e.y, z: e.z, a: 0, w: 0.8, d: 0.8, h: tall(e) }; };
   const fake = id < -32 ? all(g).find((i) => g.coat[i]?.[1] === -id - 33 && hides(g, i) && hit(like(i), 0.9)) : null;
   if (fake != null) { expose(g, fake, s); got = 1; }
   else if (who >= 0 && who < g.N && hides(g, who) && hit(like(who), g.as[who]?.on ? 0.5 : 0.8 + (g.fast[who] > g.q ? 0.6 : 0.3))) { if (!g.bare[who]) { expose(g, who, s); got = 1; } else if (g.safe[who] <= g.q) { caught(g, who, s); got = 2; } }

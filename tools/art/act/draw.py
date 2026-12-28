@@ -1,13 +1,13 @@
-"""The tools every part of the city is drawn with: solids to ask about, points, faces and charts (rectangles on the map of light)."""
+"""The tools every part of the lot is drawn with: solids to ask about, points, faces and charts (rectangles on the map of light)."""
 import json, math, os, sys; H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
 import numpy as np
 from look import *
 OUT = os.environ.get('OUT', H + '/../out/respawn/') + '/'
 M = json.load(open(OUT + 'map.json')); S = M['S']; F = M['F']
 rng = np.random.default_rng(7); cl = lambda x, a, b: max(a, min(b, x))
-SOFT = 'sacks bale cot hay loom tyres tankwagon coalwagon flatwagon wagon engine bogie under flywheel pump seats trough solar stall fence bumper horse ship lantern tent iron crash drum cone fire scope vent'.split() # drawn smaller than the box they are: what stands behind or under them stays whole
-for i, s in enumerate(S): s['i'] = i; s['soft'] = any(s.get(k) not in (None, 0, False) for k in SOFT)
-SOLID = [s for s in S if not s.get('ghostArt') and s['m'] != 'none']
+SOFT = 'bars fence wagon cover forge ruler mug lampfoot tent tray bridge rim boulder leg lander ladder tube booth column trunk ropebridge stall awning lift marquee stand mast gang lighthouse mesh rail pillar diningtable fire basin bath bench paintbench gatesign arm towerleg vanity truckbed ramp buffet firering post thinly clear grate judges tank bed till deli fridge kitchen round basinrim booth'.split() # drawn smaller than the box they are: what stands behind or under them stays whole
+for i, s in enumerate(S): s['i'] = i; s['soft'] = s.get('art') == 0 or any(s.get(k) not in (None, 0, False) for k in SOFT)
+SOLID = [s for s in S if s['m'] not in ('none', 'glass')]
 CELL = 4.; GRID = {}
 for s in SOLID:
     for a in range(int((s['x0'] + 199.9)//CELL), int((s['x1'] + 200.1)//CELL) + 1):
@@ -37,23 +37,13 @@ def floor(x, y, z): # the floor below a point
     for s in GRID.get((int((x + 200)//CELL), int((z + 200)//CELL)), ()):
         if s['x0'] <= x <= s['x1'] and s['z0'] <= z <= s['z1'] and (s['k'] != 'c' or (x - s['x'])**2 + (z - s['z'])**2 <= s['r']**2) and (not s.get('a') or inside(s, x, s['y1'], z)): t = top(s, x, z); b = max(b, t) if t <= y else b
     return b
-ROOMS = [d for d in M['DECOR'] if d['n'] == 'room']; HAV = (-25.4, 25.4, -81.4, -38.6); RG = {}
-for d in ROOMS:
-    for a in range(int((d['x0'] + 200)//8), int((d['x1'] + 200)//8) + 1):
-        for b in range(int((d['z0'] + 200)//8), int((d['z1'] + 200)//8) + 1): RG.setdefault((a, b), []).append(d)
-def indoors(x, y, z): # inside a building? Then what its walls are made of in there
-    if HAV[0] < x < HAV[1] and HAV[2] < z < HAV[3] and 0 < y < 2*F - .3 and not (-10 < x < 10 and -70 < z < -50): return 'haveli'
-    for d in RG.get((int((x + 200)//8), int((z + 200)//8)), ()):
-        if d['x0'] - .02 < x < d['x1'] + .02 and d['z0'] - .02 < z < d['z1'] + .02 and d['y0'] <= y < d['y1'] - .1:
-            if d['x0'] + .3 < x < d['x1'] - .3 and d['z0'] + .3 < z < d['z1'] - .3: return d.get('m') or 'cream'
-    return None
 
 # ---------------------------------------------------------------- the mesh. A chart is a rectangle on the light map, in metres
 P, UV, ST, CH, TI, LA, GL, IX = [], [], [], [], [], [], [], []; CHART = [] # [width, height, points per metre]
-PROXY = []; SZ, FAR, CS, NOW = [], [], [], [None, 0, 99.] # of every triangle: how big it is to the eye in metres, and 1 if it only stands in for something finer far away. NOW: size, stand-in, not bigger than
+PROXY = []; SZ, FAR, CS, NOW = [], [], [], [None, 0, 99., 0] # of every triangle: how big it is to the eye in metres, and 1 if it only stands in for something finer far away. NOW: size, stand-in, not bigger than, how shiny (0: as its layer is)
 LEAF, WIRES, CLOTHS, NICHE = [], [], [], [] # cards of leaves (centre, two half sides, light 0..1, kind), cables, cloth, little lamps
 def chart(w, h, d=6., big=None): CHART.append([max(w, .02), max(h, .02), d]); CS.append(min(w, h) if big is None else big); return len(CHART) - 1
-def pt(p, uv, st, c, t, l, g=0): P.append(p); UV.append(uv); ST.append(st); CH.append(c); TI.append(t); LA.append(l); GL.append(g); return len(P) - 1
+def pt(p, uv, st, c, t, l, g=0): P.append(p); UV.append(uv); ST.append(st); CH.append(c); TI.append(t); LA.append(l | NOW[3] << 6); GL.append(g); return len(P) - 1
 def quad(p, uv, st, c, t, l, g=0): # four corners, counter-clockwise from outside. t: one colour or four
     if NOW[1] and NOW[2] < 9: return
     k = [pt(p[i], uv[i], st[i], c, t[i] if isinstance(t, list) else t, l, g) for i in range(4)]; IX.append((k[0], k[1], k[2])); IX.append((k[0], k[2], k[3])); q = min(CS[c] if NOW[0] is None else NOW[0], NOW[2]); SZ.extend((q, q)); FAR.extend((NOW[1], NOW[1]))
@@ -64,6 +54,10 @@ class size: # everything drawn inside counts as this big
     def __init__(self, s, far=None): self.s, self.f = s, far
     def __enter__(self): self.o = list(NOW); NOW[0] = self.s; NOW[1] = NOW[1] if self.f is None else self.f
     def __exit__(self, *a): NOW[:] = self.o
+class shiny: # 1 satin, 2 lacquer, 3 like a wet street
+    def __init__(self, k): self.k = k
+    def __enter__(self): self.o = NOW[3]; NOW[3] = self.k
+    def __exit__(self, *a): NOW[3] = self.o
 class fine: # not drawn far away; there a plain box takes its place: (x0, x1, y0, y1, z0, z1, layer, colour)
     def __init__(self, *b, most=.2): self.b, self.m = b, most
     def __enter__(self): self.o = list(NOW); NOW[2] = min(NOW[2], self.m); self.c = len(CHART)

@@ -138,6 +138,7 @@ for i in range(8):
     def _(p, i=i): p.rect(0, 0, 84, 112, (32, 35, 42)); p.text(42, 60, str(i + 1), 'archivo', 116, (232, 228, 214), w=900, x_=112); p.im = Image.blend(p.im, Image.fromarray((np.asarray(p.im)*(.72 + .28*np.clip(np.random.default_rng(i).normal(1, .25, (p.im.size[1]//16, p.im.size[0]//16, 1)).repeat(16, 0).repeat(16, 1)[:p.im.size[1], :p.im.size[0]], 0, 1))).astype(np.uint8)), .5)
 def lit_(p, t, bg, c, f='archivo', s=20, **o): p.ramp(bg, tuple(int(q*.6) for q in bg)); p.g.rectangle([0, 0, 9999, 9999], fill=150); p.text(p.w/2, p.h/2 + 1, t, f, s, c, 255, fit=p.w - 10, **o)
 PICS['exit'] = (72, 30, lambda p: lit_(p, 'Exit', (20, 130, 70), W_, w=900, x_=115)); PICS['onair'] = (84, 30, lambda p: lit_(p, 'On air', (190, 30, 30), W_, w=900, x_=115))
+PICS['crewn'] = (150, 30, lambda p: (p.rect(0, 0, 150, 30, (16, 20, 18)), p.rect(2, 2, 148, 28, (120, 255, 170), 3, 200, o=1, w=1.6), p.text(75, 16, 'Night crew', 'archivo', 18, (150, 255, 190), 255, w=900, x_=115, fit=134)))
 def neon(p, parts, bg=(16, 16, 22), r=7, k=1.35): # tubes on a dark board
     p.rect(0, 0, p.w, p.h, bg)
     for f in parts: f(p)
@@ -198,6 +199,37 @@ def goods(Pic, N): # four rows of things for sale, as somebody sees them in a sh
                 x += w
             x += r.random()*5
     a = np.asarray(p.im.resize((N, N), Image.LANCZOS), np.float32)/255; y = (np.arange(N) % 128)/128; return a*(.55 + .45*np.clip(y*2.6, 0, 1))[:, None, None], 0.
+def books(Pic, N): # four boards full of old books
+    p = Pic(N, N, (30, 22, 18)); r = rnd(22); cols = [(124, 40, 36), (44, 66, 92), (52, 84, 62), (156, 116, 62), (88, 56, 40), (196, 178, 140), (70, 44, 74), (40, 44, 50), (150, 78, 40)]
+    for row in range(4):
+        y1 = (row + 1)*128 - 8; x = 0; p.rect(0, y1, 512, y1 + 8, (104, 70, 44)); p.rect(0, y1, 512, y1 + 1.5, (150, 106, 68))
+        while x < 511:
+            if r.random() < .05: x += r.integers(5, 16)
+            c = cols[r.integers(9)]; h0 = 84 + 26*r.random()
+            for _ in range(r.integers(1, 7)):
+                w = 7 + 13*r.random(); h = h0*(.93 + .1*r.random()); s_ = .75 + .4*r.random(); q = tuple(int(min(255, e*s_)) for e in c)
+                if x + w > 511: x = 600; break
+                p.rect(x, y1 - h, x + w - .8, y1, q, 1.2); p.rect(x + w*.3, y1 - h, x + w*.55, y1, tuple(int(min(255, e*1.16 + 5)) for e in q)); g = (214, 176, 96) if r.random() < .7 else (230, 222, 204)
+                if r.random() < .8: p.rect(x + .6, y1 - h + 9, x + w - 1.4, y1 - h + 11, g); p.rect(x + .6, y1 - 15, x + w - 1.4, y1 - 13, g)
+                if w > 10 and r.random() < .7: p.rect(x + w*.22, y1 - h*.68, x + w*.74, y1 - h*.40, g if r.random() < .5 else (36, 28, 26), 1)
+                x += w
+    a = np.asarray(p.im.resize((N, N), Image.LANCZOS), np.float32)/255; y = (np.arange(N) % 128)/128; return a*(.42 + .58*np.clip(y*2.2, 0, 1))[:, None, None], 0.
+def space(N, fbm, smooth, mix): # stars and clouds of gas on black cloth. Wraps around both ways
+    a, b, d = fbm(2.3, 721, 1.6), fbm(2.0, 722, 3.), fbm(1.6, 723, 7.); c = np.ones((N, N, 3), np.float32)*np.array([.016, .018, .038], np.float32); k = smooth(.48, .80, a)*smooth(.30, .72, b); c = c + k[..., None]*np.array([.20, .10, .34], np.float32) + (smooth(.52, .82, 1 - a)*smooth(.4, .8, d))[..., None]*np.array([.03, .16, .22], np.float32); g = k*.30
+    r = rnd(724); yy, xx = np.mgrid[-6:7, -6:7]
+    for i in range(1500):
+        x, y = r.integers(0, N, 2); m = r.random()**7; q = .35 + .65*m; col = np.array([(1, .93, .84), (.84, .92, 1), (1, 1, 1)][r.integers(3)], np.float32); w = .42 + 1.5*m; f = np.exp(-(xx*xx + yy*yy)/(2*w*w))*q
+        if m > .5: f = f + (np.exp(-np.abs(xx)*.9 - np.abs(yy)*4) + np.exp(-np.abs(yy)*.9 - np.abs(xx)*4))*.4*m
+        ix = np.ix_((y + np.arange(-6, 7)) % N, (x + np.arange(-6, 7)) % N); c[ix] += f[..., None]*col; g[ix] += f
+    return np.clip(c, 0, 1), np.clip(g*.9 + .06, 0, 1)
+def jungle(Pic, N): # layers of big leaves in the mist, the front ones dark. Wraps around from side to side
+    p = Pic(N, N, (92, 128, 100)); r = rnd(731); p.ramp((150, 180, 138), (40, 70, 52))
+    for d, (n, c, y0, y1, L0) in enumerate(((60, (96, 138, 104), 60, 420, 90), (64, (62, 106, 70), 120, 470, 120), (60, (36, 78, 46), 210, 512, 150), (46, (18, 48, 30), 330, 560, 190))):
+        for i in range(n):
+            x, y, a, ln = r.random()*N, y0 + (y1 - y0)*r.random(), -math.pi/2 + (r.random() - .5)*2.7, L0*(.55 + .7*r.random()); w = ln*(.09 + .16*r.random()); cv = (r.random() - .5)*1.5; s_ = .84 + .34*r.random(); q = tuple(int(min(255, e*s_)) for e in c); hi = tuple(int(min(255, e*1.28 + 8)) for e in q)
+            for ox in (-N, 0, N):
+                mid = [(x + ox + math.cos(a + cv*t)*ln*t, y + math.sin(a + cv*t)*ln*t) for t in np.linspace(0, 1, 9)]; wd = [w*math.sin(math.pi*min(1, t*.92 + .08))**.8 for t in np.linspace(0, 1, 9)]; nx, ny = -math.sin(a + cv*.5), math.cos(a + cv*.5); p.poly([(u + nx*k, v + ny*k) for (u, v), k in zip(mid, wd)] + [(u - nx*k, v - ny*k) for (u, v), k in zip(mid[::-1], wd[::-1])], q); p.poly([(u + nx*k*.9, v + ny*k*.9) for (u, v), k in zip(mid, wd)] + mid[::-1], hi); p.line(mid, tuple(int(e*.72) for e in q), 1.4)
+    return np.asarray(p.im.resize((N, N), Image.LANCZOS), np.float32)/255, 0.
 def sky(N, fbm, smooth, mix, U, V): # four painted skies, each half as wide: noon in the desert, a storm, evening, the city from far away. They wrap around from side to side
     h = N//2; out = np.zeros((N, N, 3), np.float32); u, v = np.meshgrid((np.arange(h) + .5)/h, 1 - (np.arange(h) + .5)/h); f = lambda b, s, sx, sy: fbm(b, s, 1, 1e9, sx, sy)[::2, ::2]; br = fbm(1.1, 709, 8, 1e9, .5, 2.)[::2, ::2]
     def put(x, y, c): out[y*h:y*h + h, x*h:x*h + h] = c*(.95 + .1*br[..., None])

@@ -36,7 +36,7 @@ const turn = (m, way) => { if (!T || !m.includes('/')) return m; const n = way =
 const door = (way, at, h) => { const [a, b, , , kind] = h, w = b - a; if (!'deo'.includes(kind) || w > 1.7 || !T) return h; const c = (a + b) / 2, p = way === 'x' ? (T[0] ? Z(c, at) : X(c, at)) : T[0] ? X(at, c) : Z(at, c), s = way === 'x' ? (T[0] ? T[3] : T[1]) : T[0] ? T[1] : T[3], off = p - (Math.floor(p) + 0.5), free = w / 2 - 0.36, d = off > free ? free - off : off < -free ? -free - off : 0; return d ? [a + d * s, b + d * s, ...h.slice(2)] : h; };
 export function wall(way, at, from, to, y0, y1, gaps = [], m = 'ply', t = 0.22, o) {
   const holes = gaps.map((h) => door(way, at, h));
-  const mm = turn(m, way), put = (a, b, c, d, q) => (way === 'x' ? B(a, b, at - t / 2, at + t / 2, c, d, mm, { wall: 1, ...o, ...q }) : B(at - t / 2, at + t / 2, a, b, c, d, mm, { wall: 1, ...o, ...q }));
+  const mm = turn(m, way), run = (way === 'x') !== !!(T && T[0]) ? 'x' : 'z', put = (a, b, c, d, q) => (way === 'x' ? B(a, b, at - t / 2, at + t / 2, c, d, mm, { wall: 1, way: run, ...o, ...q }) : B(at - t / 2, at + t / 2, a, b, c, d, mm, { wall: 1, way: run, ...o, ...q }));
   let p = from;
   for (const [a, b, c, d, kind, q] of [...holes].sort((q, r) => q[0] - r[0])) {
     put(p, a, y0, y1); put(a, b, y0, y0 + c); put(a, b, y0 + d, y1); if (kind === 'w' || kind === 's') put(a, b, y0 + c, y0 + d, { m: 'glass', clear: 1, wall: 0 }); p = b;

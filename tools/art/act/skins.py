@@ -30,7 +30,7 @@ def card(): # corrugated cardboard
 def concrete(): # poured in panels of two metres, with the holes of the ties
     h = fbm(1.9, 471, 3); s = .86*(.86 + .22*big)*(.93 + .08*g1)*lit(h*1.1, .8); x, y = np.abs(((U*2) % 1) - .5), np.abs(((V*2) % 1) - .5); j = np.maximum(smooth(.4935, .4975, x), smooth(.4935, .4975, y)); s *= 1 - .45*j; t = np.hypot(((U*2) % 1) - .5, 0*V); hole = np.hypot(np.abs(((U*4) % 1) - .5), np.abs(((V*4) % 1) - .5)); s *= 1 - .45*smooth(.03, .02, hole); st = smooth(.55, .85, fbm(1.8, 473, 1, 1e9, .4, 3.)); s *= 1 - .18*st; put('concrete', rgb(s, (1, .99, .965)), .95)
 def asphalt(): # wet: the fourth channel is where the water stands
-    a, b, w = points(1400, 481); st = np.random.default_rng(482).random(1400)[w]; gr = cl((b - a)/5.); s = .34*(.86 + .3*big)*(.86 + .22*g1)*(.86 + .3*st*gr); ck = np.exp(-(np.abs(fbm(2., 483, 4) - .5)/.0045)**2)*smooth(.5, .7, big2); s *= 1 - .5*ck; x, y = np.minimum(np.abs(U - .30), 1 - np.abs(U - .30)), np.abs(V - .62); pt_ = np.maximum(x/.13, y/.085); s = np.where(pt_ < 1, s*.78, s)*(1 - .3*smooth(.045, .0, np.abs(pt_ - 1))); wet = smooth(.44, .60, fbm(2.3, 485, 1.6)*.75 + .25*mid); s *= 1 - .30*wet; put('asphalt', rgb(s, (.95, .98, 1.05)), .25 + .75*wet)
+    a, b, w = points(1400, 481); st = np.random.default_rng(482).random(1400)[w]; gr = cl((b - a)/5.); s = .52*(.86 + .3*big)*(.86 + .22*g1)*(.86 + .3*st*gr); ck = np.exp(-(np.abs(fbm(2., 483, 4) - .5)/.0045)**2)*smooth(.5, .7, big2); s *= 1 - .5*ck; x, y = np.minimum(np.abs(U - .30), 1 - np.abs(U - .30)), np.abs(V - .62); pt_ = np.maximum(x/.13, y/.085); s = np.where(pt_ < 1, s*.78, s)*(1 - .3*smooth(.045, .0, np.abs(pt_ - 1))); wet = smooth(.44, .60, fbm(2.3, 485, 1.6)*.75 + .25*mid); s *= 1 - .24*wet; put('asphalt', rgb(s, (.95, .98, 1.05)), .25 + .75*wet)
 def brick(): take('brick', 'brick'); a = T['brick']; a[..., :3] = cl(a[..., :3].mean(-1, keepdims=True)*.6 + a[..., :3]*.75); a[..., 3] = .8
 def block(): # painted blocks
     d, i, k = courses(12, 5, 491, .1); e = cl((d - .8)/2.2); s = tone(i, k, 492, .05)*(.90 + .1*big)*(.95 + .08*g1)*lit(e*1.5 + fbm(1., 493, 20)*.7, .8); put('block', rgb(s*.95*(.62 + .38*e), (1, 1, .985)))
@@ -161,6 +161,9 @@ def pictures(): # all of them on as few layers as possible
     json.dump(CELLS, open(OUT + 'cells.json', 'w')); print('pictures', len(q), 'rows end at', [sum(s[1] for s in shelf[i]) for i in range(len(art))])
 def goods(): from pictures import goods as f; put('goods', *f(Pic, N))
 def sky(): from pictures import sky as f; put('sky', *f(N, fbm, smooth, mix, U, V))
+def books(): from pictures import books as f; put('books', *f(Pic, N))
+def space(): from pictures import space as f; put('space', *f(N, fbm, smooth, mix))
+def jungle(): from pictures import jungle as f; put('jungle', *f(Pic, N))
 def one(n): T.clear(); globals()[n](); return dict(T)
 if __name__ == '__main__':
     import multiprocessing as mp

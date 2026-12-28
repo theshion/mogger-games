@@ -8,10 +8,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), flat = (a, b) => Math.hy
 // How good they are, from easy to unbeatable. look: seconds between two looks, eye: how fast something becomes suspicious, hit: how often they get a running one into the picture, wide: how far to the side they see, react: seconds before the photo, spin: how fast they turn, itch: seconds between two photos of nothing in particular,
 // ear: how exactly they hear where a whistle comes from (metres off at 30 m), mem: seconds they remember it. odd: how often they hide where nothing like that belongs, calm: how long they stand it when somebody looks at them, wit: how well they use their trick, stop: how often they stand still the moment somebody could see them walk. far: from how far they notice that a thing moves
 export const GRADES = [
-  { look: 0.4, eye: 0.8, hit: 0.4, far: 11, wide: 0.75, react: [1, 0.9], spin: 2.6, itch: 9, ear: 13, mem: 9, odd: 0.62, calm: 2.2, wit: 0.2, stop: 0, tries: 2 },
-  { look: 0.28, eye: 1.9, hit: 0.6, far: 15, wide: 0.95, react: [0.6, 0.6], spin: 4.2, itch: 7, ear: 8, mem: 15, odd: 0.25, calm: 7, wit: 0.5, stop: 0.3, tries: 5 },
-  { look: 0.2, eye: 2.9, hit: 0.8, far: 21, wide: 1.1, react: [0.35, 0.35], spin: 7, itch: 6, ear: 4.5, mem: 27, odd: 0.06, calm: 30, wit: 0.85, stop: 0.85, tries: 10 },
-  { look: 0.14, eye: 6, hit: 0.95, far: 28, wide: 1.35, react: [0.12, 0.12], spin: 13, itch: 5, ear: 1.8, mem: 45, odd: 0, calm: 99, wit: 1, stop: 1, tries: 18 },
+  { look: 0.4, eye: 0.13, hit: 0.4, far: 11, wide: 0.75, react: [1, 0.9], spin: 2.6, itch: 9, ear: 13, mem: 9, odd: 0.62, calm: 2.2, wit: 0.2, stop: 0, tries: 2 },
+  { look: 0.28, eye: 0.26, hit: 0.6, far: 15, wide: 0.95, react: [0.6, 0.6], spin: 4.2, itch: 7, ear: 8, mem: 15, odd: 0.25, calm: 7, wit: 0.5, stop: 0.3, tries: 5 },
+  { look: 0.2, eye: 0.32, hit: 0.8, far: 21, wide: 1.1, react: [0.35, 0.35], spin: 7, itch: 6, ear: 5.5, mem: 24, odd: 0.06, calm: 30, wit: 0.85, stop: 0.85, tries: 10 },
+  { look: 0.14, eye: 0.7, hit: 0.95, far: 28, wide: 1.35, react: [0.12, 0.12], spin: 13, itch: 5, ear: 1.8, mem: 45, odd: 0, calm: 99, wit: 1, stop: 1, tries: 18 },
 ];
 const grade = (g, i) => GRADES[g.lvl[i]];
 export const warm = () => N.warm();
