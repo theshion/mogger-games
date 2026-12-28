@@ -182,7 +182,7 @@ export class Room {
     }
   }
 
-  // Games in real time: fifteen steps a second, and after each one every phone gets what its player can see.
+  // Games in real time: fifteen steps a second or as many as the game wants, and after each one every phone gets what its player can see.
   run() {
     if (this.beat) return;
     let last = Date.now(), lost = 0;
@@ -197,7 +197,7 @@ export class Room {
         if (ev.length) { if (g.over) this.finish(); this.changed(ev); }
         if (this.phase === 'play') for (const c of this.watch) hooks.send(c, this.G.snap(g, this.seatOf(c.user.uid)));
       } catch (e) { log('step failed', this.game, this.code, e.stack); this.close(); }
-    }, 66);
+    }, this.G.pace || 66);
   }
   walk(uid, m) {
     const s = this.seatOf(uid);
