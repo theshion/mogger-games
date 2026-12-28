@@ -44,9 +44,9 @@ export function create(n, opts, rnd) {
 // The places of a match: it opens at one of the great ones, then old town and new town take turns.
 function route(mix) { const first = mix(['well', 'station', 'fort', 'palace', 'fair'])[0], rest = PLACES.filter((p) => p.k !== first), old = mix(rest.filter((p) => Math.max(Math.abs(p.x), Math.abs(p.z)) < 90).map((p) => p.k)), out = mix(rest.filter((p) => Math.max(Math.abs(p.x), Math.abs(p.z)) >= 90).map((p) => p.k)), l = [first]; let o = first === 'well'; while (old.length || out.length) { const from = (o && out.length) || !old.length ? out : old; l.push(from.pop()); o = from === old; } return l; }
 // Everybody alone, and squads: every round in another part of the city, as big as the crowd needs. The last round takes all of it.
-export const wide = (g) => !!(g.opts.solo || g.opts.squad);
+export const wide = (g) => !!(g.opts.solo || g.opts.squad); const ALL = { x: 0, z: 0, r: 250, k: 'city' };
 function zone(g, r) {
-  if (g.r + 2 >= g.of) return { x: 0, z: 0, r: 250, k: 'city' }; const R = Math.round(Math.min(132, 78 + 4.5 * g.N)), m = HALF - R * 0.78, free = PLACES.filter((p) => !g.been.includes(p.k)); let best = null, d0 = -1;
+  if (g.r + 2 >= g.of) return { ...ALL }; const R = Math.round(Math.min(132, 78 + 4.5 * g.N)), m = HALF - R * 0.78, free = PLACES.filter((p) => !g.been.includes(p.k)); let best = null, d0 = -1;
   for (let k = 0; k < 5; k++) { const p = free[Math.floor(r() * free.length)], d = Math.min(200, ...g.been.map((q) => { const o = PLACES.find((e) => e.k === q); return Math.hypot(o.x - p.x, o.z - p.z); })) + r(); if (d > d0) { d0 = d; best = p; } }
   const at = (v) => Math.round(Math.max(-m, Math.min(m, v + (r() - 0.5) * 30))); return { x: at(best.x), z: at(best.z), r: R, k: best.k };
 }
@@ -63,7 +63,7 @@ export function snap(g, s) {
 }
 const helped = (g, s) => { for (const i of all(g)) if (g.help[i]?.to === s) return Math.round((g.help[i].t / (HELP * (have(g.cards[i], 'medic') ? 0.5 : 1))) * 100); return g.help[s] ? Math.round((g.help[s].t / (HELP * (have(g.cards[s], 'medic') ? 0.5 : 1))) * 100) : 0; };
 export function view(g, you) {
-  return { you, n: g.n, N: g.N, K: g.K, opts: g.opts, phase: g.phase, left: Math.max(0, Math.round(g.until - g.now)), r: g.r, of: g.of, team: g.team, names: all(g).map((i) => nameOf(g, i)), place: g.place, next: nextPlace(g), zone: g.zone, storm: g.storm, score: g.score, st: g.st, gun: g.gun, tool: g.tool, cards: g.cards, offer: you >= 0 ? g.offer[you] : null, took: you >= 0 && g.took[you],
+  return { you, n: g.n, N: g.N, K: g.K, opts: g.opts, phase: g.phase, left: Math.max(0, Math.round(g.until - g.now)), r: g.r, of: g.of, team: g.team, names: all(g).map((i) => nameOf(g, i)), place: g.place, next: nextPlace(g), zone: g.zone || (wide(g) ? ALL : null), storm: g.storm, score: g.score, st: g.st, gun: g.gun, tool: g.tool, cards: g.cards, offer: you >= 0 ? g.offer[you] : null, took: you >= 0 && g.took[you],
     rdy: g.rdy, late: late(g), walls: g.walls.map((w) => [w.id, w.x, w.y0, w.z, w.a, w.hp]), smoke: g.smoke.map((s) => [s.x, s.y, s.z, s.r, Math.round((s.until - g.q) * 10) / 10]), box: (g.box || []).filter((q) => q.up).map((q) => [q.n, q.at, q.x, q.y, q.z, q.got]), pair: g.pair, queue: g.queue, stat: g.stat, last: g.last, over: g.over, winner: g.winner, won: g.won, order: g.order, log: g.log };
 }
 const nextPlace = (g) => (wide(g) ? 'city' : g.places[(g.phase === 'board' || g.phase === 'pick' ? g.r + 1 : g.r) % g.places.length]);
@@ -198,7 +198,7 @@ function drop(g, ev) {
 
 // ---------------------------------------------------------------- the match goes on
 export function tick(g, dt, rnd, auto = []) {
-  const ev = []; g.now += dt; g.fx = g.fxq; g.fxq = []; g.loose ||= all(g).map(() => 0);
+  const ev = []; g.now += dt; g.fx = g.fxq; g.fxq = []; g.loose ||= all(g).map(() => 0); g.been ||= []; if (wide(g) && g.r >= 0) g.zone ||= { ...ALL }; // a match from before an update has no such things
   for (let i = 0; i < g.n; i++) { const a = auto.includes(i); if (a !== g.auto[i]) { g.auto[i] = a; g.warp[i]++; Object.assign(g.b[i], { vx: 0, vy: 0, vz: 0, hook: null, up: 0 }); g.mind[i] = {}; } }
   if (g.phase === 'play') { bots.prepare(); play(g, dt / 1000, rnd, ev); return ev; } // a table that was saved goes on at once after a restart
   if (g.phase === 'after' || g.phase === 'crown') g.q += dt / 1000;

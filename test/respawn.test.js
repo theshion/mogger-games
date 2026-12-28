@@ -108,6 +108,11 @@ test('computer players forget the round before: nobody runs to where somebody wa
   for (let k = 0; k < 100; k++) { x.tick(); for (const i of g.team.keys()) { const m = g.mind[i]; if (i && m.path) assert.ok(Math.hypot(nav.X[m.goal] - p.x, nav.Z[m.goal] - p.z) < p.r * 1.7, `goes to ${nav.X[m.goal]}, ${nav.Z[m.goal]} because of ${m.why}`); } }
 });
 
+test('a match from before an update goes on to its end', () => {
+  for (const mode of ['last', 'squads', 'classic']) for (const phase of ['board', 'play']) { const x = match(1, mode, { talk: 12 }, 3), { g } = x; x.auto.push(0); x.till(phase); x.tick(20); const old = JSON.parse(JSON.stringify(g)); for (const k of ['been', 'zone', 'box', 'in', 'know', 'loose']) delete old[k]; const rnd = rng(5); assert.equal(R.view(old, 0).phase, phase); R.snap(old, 0);
+    for (let t = 0; t < 30000 && !old.over; t++) R.tick(old, 50, rnd, [0]); assert.ok(old.over, `${mode}, begun in ${phase}`); }
+});
+
 test('the storm closes and hurts everybody outside', () => {
   for (const mode of ['classic', 'last', 'duel']) { const x = match(2, mode, { talk: 12 }); x.till('play'); const l = x.g.storm; assert.equal(l.at(-1)[3], 0, 'at the end nothing is safe'); for (let i = 1; i < l.length; i++) { assert.ok(l[i][0] > l[i - 1][0]); assert.ok(l[i][3] <= l[i - 1][3]); assert.ok(Math.hypot(l[i][1] - l[i - 1][1], l[i][2] - l[i - 1][2]) <= l[i - 1][3] + 0.01, 'the next circle lies in the last one'); } }
   const x = match(2), g = field(x); g.storm = [[0, 60, 60, 5], [999, 60, 60, 5]]; const a = g.hp[0]; x.tick(40); assert.ok(g.hp[0] < a - 4); assert.deepEqual(stormAt([[0, 0, 0, 10], [10, 10, 0, 0]], 5), [5, 0, 5]);
