@@ -15,7 +15,7 @@ if 'light' in what:
     for t in TIMES:
         if os.path.exists(OUT + f'light-{t}.npy'): a = np.load(OUT + f'light-{t}.npy').astype(np.float32); print(t, 'light above the scale', round(float((a.max(-1) > GAIN[t]).mean())*100, 2), '%', 'middle', np.round(np.median(a.reshape(-1, 3), 0), 3)); Image.fromarray((np.sqrt(np.clip(a/GAIN[t], 0, 1))*255 + .5).astype(np.uint8)).save(TO + f'light-{t}.webp', quality=84, method=6)
 if 'sky' in what:
-    for t in TIMES: Image.open(OUT + f'sky-{t}.png').save(TO + f'sky-{t}.webp', quality=88, method=6)
+    for t in TIMES: Image.open(OUT + f'sky-{t}.png').save(TO + f'sky-{t}.webp', quality=90, method=6)
 if 'people' in what: # one picture with the colours and the shade in the folds, one with the bumps, one that says what takes which colour
     import shutil; g = lambda k, m='RGB': np.asarray(Image.open(OUT + f'runner-{k}.png').convert(m)).astype(np.float32)/255; c, ao = g('c')**2.2, g('o', 'L')[..., None]
     from PIL import ImageFilter
