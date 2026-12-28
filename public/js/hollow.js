@@ -71,6 +71,7 @@ function sight(x, y, r, shut) {
 let grain = '';
 const GRAIN = () => { if (grain) return grain; const e = document.createElement('canvas'), x = e.getContext('2d'); e.width = e.height = 128; const d = x.createImageData(128, 128); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255 * Math.random(); } x.putImageData(d, 0, 0); return (grain = e.toDataURL()); };
 
+export const wide = true; // on a computer it takes the whole screen
 export function mount(ctx, first) {
   for (const n of ['map', 'foe', ...[...Array(Math.min(4, first.seats.length))].flatMap((_, k) => [`g${k}`, `g${k}-m`, `body${k}`, `body${k}-m`])]) load(n);
   first.seats.forEach((_, s) => setTimeout(() => load(`g${KIND(s)}`).then(() => load(`g${KIND(s)}-m`)).then(() => paint(`g${KIND(s)}`, PC[s])), 400 + s * 160)); // colour the coats before anybody walks
@@ -137,7 +138,7 @@ export function mount(ctx, first) {
   }
   function size() {
     const w = root.clientWidth, y = root.clientHeight; if (!w || !y) return;
-    dpr = Math.min(devicePixelRatio || 1, slow > 1 ? 1 : slow ? 1.5 : 2); VW = w; VH = y; cv.width = Math.round(w * dpr); cv.height = Math.round(y * dpr); S = Math.max(w / 8.9, y / 17); coarse = slow ? 4 : 2; dark.width = Math.ceil(w / coarse); dark.height = Math.ceil(y / coarse); root.classList.toggle('slow', slow > 0);
+    dpr = Math.min(devicePixelRatio || 1, slow > 1 ? 1 : slow ? 1.5 : 2); VW = w; VH = y; cv.width = Math.round(w * dpr); cv.height = Math.round(y * dpr); S = w > y ? Math.max(w / 21, y / 11.5) : Math.max(w / 8.9, y / 17); coarse = slow ? 4 : 2; dark.width = Math.ceil(w / coarse); dark.height = Math.ceil(y / coarse); root.classList.toggle('slow', slow > 0);
   }
   let slow = 0, coarse = 2; new ResizeObserver(size).observe(root); size();
   const shine = (...stops) => { const e = document.createElement('canvas'), x = e.getContext('2d'); e.width = e.height = 128; const q = x.createRadialGradient(64, 64, 0, 64, 64, 64); stops.forEach((s, i) => q.addColorStop([0, 0.4, 1][i], s)); x.fillStyle = q; x.fillRect(0, 0, 128, 128); return e; };

@@ -22,6 +22,7 @@ const play = (n, ...a) => { if (!document.hidden) try { SND[n](...a); } catch { 
 let kit = null; // the 3D parts come only when somebody opens this game
 const parts = () => (kit ||= Promise.all([import('./three.js'), import('./lastworld.js'), import('./lastbody.js')]).then(async ([T, W, B]) => { W.preload(); await Promise.all([B.loadSuit(), document.fonts?.load('800 80px Shoulders').catch(() => 0)]); return { T, W, B }; }).catch((e) => { kit = null; throw e; }));
 
+export const wide = true; // on a computer it takes the whole screen
 export function mount(ctx, first) {
   const cv = h('canvas.la-view'), root = h('div.la', null, cv), pad = h('div.la-pad'), knob = h('div.la-stick', { hidden: true }, h('i')), hud = h('div.la-hud'), feed = h('div.la-feed'), mid = h('div.la-mid', { role: 'status' }), acts = h('div.la-acts'), veil = h('div.la-over'), edge = h('div.la-edge'), tags = h('div.la-tags');
   root.append(tags, edge, pad, knob, hud, feed, mid, acts, veil); ctx.root.append(root);

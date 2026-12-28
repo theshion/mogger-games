@@ -3,6 +3,7 @@ import { h, fill } from './ui.js';
 import { headline, why, score, WHERE } from './respawn/text.js';
 
 export { headline, why, score };
+export const wide = true; // on a computer it takes the whole screen
 // What the lobby says about empty places.
 export const crowd = (v) => (v.opts.duel ? 'Two play, the others watch and wait for their turn' : v.opts.squad ? `${v.size / 3} squads of three` : v.opts.solo ? `${v.size} players, everybody alone` : `${v.size / 2} against ${v.size / 2}`);
 export function finale(v) { // the score, and under it who had which round

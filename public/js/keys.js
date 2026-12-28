@@ -6,7 +6,8 @@ export const codeOf = (e) => { // some web views leave e.code empty
   const k = String(e.key || '').toLowerCase(); return GUESS[k] || (/^[a-z]$/.test(k) ? `Key${k.toUpperCase()}` : /^\d$/.test(k) ? `Digit${k}` : '');
 };
 export const MOVES = { KeyW: 'u', ArrowUp: 'u', KeyS: 'd', ArrowDown: 'd', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r' };
-export const desk = matchMedia('(hover:hover) and (pointer:fine)').matches;
+// A computer? Laptops with a touch screen often look like a phone to the page, but Telegram says what it runs on.
+export const desk = matchMedia('(hover:hover) and (pointer:fine)').matches || /tgWebAppPlatform=(tdesktop|macos|unigram)\b/.test(location.hash);
 export const typing = () => /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '');
 const combo = (e) => e.metaKey || e.ctrlKey || e.altKey;
 

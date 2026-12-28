@@ -23,7 +23,7 @@ Paw Heist, Dead Air, Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini Ap
 - Coins for finished games and a small store with things to take along to a Mafia table
 - XP, levels, streaks, weekly and all-time ranks, last games
 - Lost connection? Your seat waits, and after two missed turns the computer plays for you until you are back
-- On a computer everything works with the keyboard (arrows, Enter, Space, and the keys shown on the buttons) and with only a mouse
+- On a computer everything works with the keyboard (arrows, Enter, Space, and the keys shown on the buttons) and with only a mouse. The big games take the whole screen there, because Telegram opens every app in a window with the shape of a phone; the button with the four corners goes back
 - The server rolls the dice and deals the cards, so nobody can cheat from their phone. Games survive a restart
 
 ## Paw Heist
@@ -146,7 +146,7 @@ The city is 352 by 352 metres and has eighteen places to fight in. In the middle
 | Tool, reload | Buttons | E, R |
 | Map, score, settings | Buttons at the top | M, Tab, O |
 
-Only a mouse is enough too: the right button runs, the wheel jumps and slides. If fewer people come, computer players fill up both teams. Somebody whose health is gone lies down first and can be picked up by a teammate within 22 seconds.
+Only a mouse is enough too: the right button runs, the wheel jumps and slides. A click borrows the mouse and Esc gives it back. Where Telegram does not lend it, moving it aims just the same and the sides of the screen keep turning. If fewer people come, computer players fill up both teams. Somebody whose health is gone lies down first and can be picked up by a teammate within 22 seconds.
 
 How it runs: every phone moves its own player at once with the same rules as the server (`public/js/respawn/play.js`), and the server checks each step, each shot and each tool: speed, walls, ammunition, and where the target was at the moment of the shot. It takes 20 steps a second. The light of the city was worked out before by Blender and lies in pictures, so the phone only has to draw it. The city comes in seventeen parts: first the ones around the next place, the rest while people already play. What is near is drawn with all its small things and with fine light, what is far away gets simpler. On slow phones the picture gets simpler by itself. Every sound is worked out on the phone as well, and the places have their own: a tune at the fair, engines at the station, looms, water, fires, crickets at night. The first round waits until everybody has the city on the screen, 45 seconds at most.
 
