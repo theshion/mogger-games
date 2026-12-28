@@ -45,12 +45,12 @@ export class Hud {
   tell(t, ms = 2400) { clearTimeout(this.noteT); this.note.textContent = t; this.note.classList.remove('on'); void this.note.offsetWidth; this.note.classList.add('on'); this.noteT = setTimeout(() => this.note.classList.remove('on'), ms); }
   feed(who, by, gun, head, kind, why) {
     const S = this.S, nm = (i) => h('b', { cls: i === S.seat ? 'me' : S.foe(i) ? 'foe' : 'mate' }, S.name(i)), line = h('p', { cls: `${by === S.seat || who === S.seat ? 'nr-mine' : ''} ${kind}` });
-    if (by >= 0 && by !== who) fill(line, nm(by), gun === 100 ? glyph('tool', 'frag') : GUNS[gun] ? gunPic(gun) : glyph('ui', 'next'), head ? glyph('ui', 'head', 'hs') : null, nm(who)); else fill(line, nm(who), h('span', null, WHY[why] || 'Out')); if (kind === 'down') line.append(h('span', null, 'down')); if (kind === 'up') fill(line, nm(by), glyph('ui', 'up'), nm(who), h('span', null, 'back up'));
+    if (by >= 0 && by !== who) fill(line, nm(by), gun === 100 ? glyph('tool', 'frag') : GUNS[gun] ? gunPic(gun) : glyph('ui', 'next'), head ? glyph('ui', 'head', 'hs') : null, nm(who)); else fill(line, nm(who), kind === 'down' ? null : h('span', null, WHY[why] || 'Out')); if (kind === 'down') line.append(h('span', null, 'down')); if (kind === 'up') fill(line, nm(by), glyph('ui', 'up'), nm(who), h('span', null, 'back up'));
     this.feedEl.append(line); while (this.feedEl.children.length > 4) this.feedEl.firstChild.remove(); setTimeout(() => line.classList.add('off'), 5200); setTimeout(() => line.remove(), 5700);
   }
   // ---- hits
   mark(kind) { const m = this.markEl; m.className = 'nr-mark'; void m.offsetWidth; m.classList.add('on', ...(kind ? [kind] : [])); }
-  number(who, d, head, p) { let n = this.nums.find((q) => q.who === who && q.t < 0.55); if (!n) { n = this.nums.reduce((a, b) => (b.t > a.t ? b : a)); n.sum = 0; n.who = who; n.p = p.clone(); n.x = (Math.random() - 0.5) * 26; } n.sum += d; n.t = 0; n.p.copy(p); n.e.textContent = n.sum; n.e.className = ''; void n.e.offsetWidth; n.e.className = `on ${head ? 'head' : ''}`; }
+  number(who, d, head, p) { let n = this.nums.find((q) => q.who === who && q.t < 0.55); if (!n) { n = this.nums.reduce((a, b) => (b.t > a.t ? b : a)); n.sum = 0; n.who = who; n.p = p.clone(); n.x = (Math.random() - 0.5) * 26; } n.sum += d; n.t = 0; n.p.copy(p); n.e.textContent = n.sum; n.e.className = ''; void n.e.offsetWidth; n.e.className = `on ${head ? 'crit' : ''}`; }
   hurt(x, z, d) { this.red = Math.min(1, (this.red || 0) + 0.25 + d / 60); if (x == null) return; const n = this.hurts.reduce((a, b) => (b.t > a.t ? b : a)); Object.assign(n, { t: 0, x, z }); n.e.className = 'on'; }
   spot(i, s) { this.spots.set(i, performance.now() + s * 1000); }
 
