@@ -71,6 +71,14 @@ test('Last Alive in a group: one person is enough, and it is in every menu', asy
   say('/help'); const text = await until(() => calls.map((c) => JSON.stringify(c)).find((c) => c.includes('-310') && c.includes('Pick a game'))); assert.match(text, /new:last:classic/); assert.match(text, /Last Alive, (Cutline, )?Hollow/);
 });
 
+test('No Respawn in a group: a table with its picture, and it is in every menu', async () => {
+  const say = (text, chat = { id: -320, type: 'supergroup' }) => updates.push({ update_id: id++, message: { message_id: 8, chat, from: { id: 79, first_name: 'Kabir' }, text } });
+  say('/respawn squads'); const [, t] = await until(() => calls.find(([m, b]) => m === 'sendPhoto' && JSON.stringify(b).includes('-320')));
+  const all = JSON.stringify(t); assert.match(all, /No Respawn/); assert.match(all, /Squads/); assert.match(all, /0 of 12/); assert.match(all, /startapp=r_/);
+  say('/help'); const text = await until(() => calls.map((c) => JSON.stringify(c)).find((c) => c.includes('-320') && c.includes('Pick a game'))); assert.match(text, /new:respawn:classic/); assert.match(text, /No Respawn, Last Alive/);
+  for (const [, b] of calls.filter(([m]) => m === 'setMyCommands')) assert.ok(JSON.stringify(b).includes('respawn'));
+});
+
 test('only logins signed by Telegram are accepted', async () => {
   const good = login(5);
   assert.equal(verify(good, TOKEN).user.id, 5);

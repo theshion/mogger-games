@@ -1,6 +1,6 @@
 # How the pictures are made
 
-All art is drawn by these files. Only one thing comes from somewhere else: the bare body under the clothes in Hollow and Last Alive is the CC0 base figure of MakeHuman.
+All art is drawn by these files. Only one thing comes from somewhere else: the bare body under the clothes in Hollow, Last Alive and No Respawn is the CC0 base figure of MakeHuman.
 
 ```bash
 cd tools/art
@@ -48,6 +48,20 @@ SUIT=../out python pack.py                            # suit and surfaces into p
 node photo.cjs ../out && python photo.py ../out       # cover, tile and background
 npx esbuild three-parts.js --bundle --minify --format=esm --target=es2020 --legal-comments=none --outfile=three.js # the parts of three.js the game uses, needs npm i three
 ```
+
+## No Respawn
+
+The city is written down once, as shapes, in `public/js/respawn/map.js`; the game walks on them and the pictures are built from them. Blender (`pip install bpy`) turns them into a mesh and works out the light for evening, dusk and night, which takes about 45 minutes on four cores. `FONT` is the variable Archivo from [Google Fonts](https://fonts.google.com/specimen/Archivo) (`archivo.ttf`), which needs `pip install fonttools skia-pathops`.
+
+```bash
+cd tools/art/respawn
+export OUT=../out/ PY=python FONT=archivo.ttf MH=../mh
+./all.sh                                             # city, surfaces, skies, light, people and weapons into public/img/respawn
+python letters.py ../out/letters.json "No Respawn"    # the title as outlines
+LETTERS=../out/letters.json node photo.mjs ../out && python photo.py ../out   # cover, tile, icon and background
+```
+
+After a change in `map.js` build the city and its light again. `SAMPLES=16` in front of `bake.py` is enough for a first look.
 
 The clock in the Dead Air cover uses `public/fonts/seg.woff2` (DSEG7).
 

@@ -14,11 +14,12 @@ Paw Heist, Dead Air, Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini Ap
 | Mafia | 5 to 16 | Classic, Simple, Chaos, Speed, Secret |
 | Hollow | 4 to 12 | Night shift, Short night, No power, Infected |
 | Last Alive | 1 to 30 | Full show, Short show, One life, Points |
+| No Respawn | 1 to 12 | Team elimination, Short match, Last one standing, Squads, Winner stays |
 | Cutline | 1 to 30 | Full show, Short show, One life, Points |
 
 - Quick match, private tables with a code and an invite link, or games against the computer
 - House rules and seconds a turn, chosen by the host
-- In groups: `/paw`, `/cutline`, `/deadair`, `/uno`, `/ludo`, `/snakes`, `/mafia` post a table that stays up to date, `/top` shows the best players of the group
+- In groups: `/respawn`, `/paw`, `/cutline`, `/deadair`, `/uno`, `/ludo`, `/snakes`, `/mafia` post a table that stays up to date, `/top` shows the best players of the group
 - Coins for finished games and a small store with things to take along to a Mafia table
 - XP, levels, streaks, weekly and all-time ranks, last games
 - Lost connection? Your seat waits, and after two missed turns the computer plays for you until you are back
@@ -128,9 +129,30 @@ A survival show in real 3D for up to 30 contestants, only in the app: `/last` op
 
 One person is enough to start: computer players fill the show up to 12, 20 or 30 contestants. A full show takes about 15 minutes, a short one about 9. The phone moves its own player at once and the server checks every step. The picture gets simpler by itself on slow phones.
 
+## No Respawn
+
+![No Respawn](public/img/respawn.jpg)
+
+A shooter in a desert city with one life a round, only in the app: `/respawn` opens a table. Whoever is out stays out until the next round, and the last team standing wins it. The first to five rounds wins the match, about 12 minutes; a short match goes to three. Between the rounds everybody picks a weapon, a tool and one of a few cards that change how they play for the rest of the match. A sand storm closes in on every fight, so nobody can hide for long.
+
+The city is 176 by 176 metres and has seven places to fight in: a stepwell five storeys deep, a haveli, a bazaar, a walled garden, a dye yard, a cistern under the square and the rooftops. Eight weapons, seven tools and twenty cards are free for everybody from the start. In the two modes for the whole city, everybody alone or teams of three, the light goes from evening to night while the storm closes.
+
+| | Phone | Computer |
+| --- | --- | --- |
+| Walk, look | Left thumb, right thumb | W A S D or the arrows, mouse |
+| Fire | By itself when an opponent is in the cross, or the button | Left button |
+| Scope | Button, on the weapon that has one | Right button |
+| Jump, slide | Buttons | Space, Shift |
+| Tool, reload | Buttons | E, R |
+| Map, score, settings | Buttons at the top | M, Tab, O |
+
+Only a mouse is enough too: the right button runs, the wheel jumps and slides. If fewer people come, computer players fill up both teams. Somebody whose health is gone lies down first and can be picked up by a teammate within 22 seconds.
+
+How it runs: every phone moves its own player at once with the same rules as the server (`public/js/respawn/play.js`), and the server checks each step, each shot and each tool: speed, walls, ammunition, and where the target was at the moment of the shot. It takes 20 steps a second. The light of the city was worked out before by Blender and lies in a picture, so the phone only has to draw it. On slow phones the picture gets simpler by itself.
+
 ### In a group
 
-`/play` opens a table with a code. People tap Join, send `/join`, or use the code in the app or in any other chat. `/invite` calls the people who played there before. Uno can be played with card stickers right in the chat, in the app, or both at the same table. Mafia can be played in the group too: roles and night moves come in private, the talking and the vote happen in the group, so everybody has to start the bot once first. Paw Heist, Ludo and Snakes & Ladders open in the app. If several bots are in the group, pick commands from the `/` list or make this bot an admin, otherwise Telegram may not pass a bare `/play` on to it.
+`/play` opens a table with a code. People tap Join, send `/join`, or use the code in the app or in any other chat. `/invite` calls the people who played there before. Uno can be played with card stickers right in the chat, in the app, or both at the same table. Mafia can be played in the group too: roles and night moves come in private, the talking and the vote happen in the group, so everybody has to start the bot once first. Paw Heist, Ludo, Snakes & Ladders and the 3D games open in the app. If several bots are in the group, pick commands from the `/` list or make this bot an admin, otherwise Telegram may not pass a bare `/play` on to it.
 
 | Command | What it does |
 | --- | --- |
@@ -160,4 +182,4 @@ npm test
 
 `server/games/` holds the rules, one file a game. `server/rooms.js` runs the tables, `server/telegram.js` is the bot, `server/chat.js` is Uno in the group chat, `server/town.js` is Mafia there, `server/airchat.js` is Dead Air there, `server/store.js` is the store, `public/` is the app. The pictures are drawn by the files in `tools/art/`. `DEV=1` lets anyone in without Telegram: never use it on a server.
 
-Fonts: Onest, Syne, Anybody, Gasoek One, Pirata One, Big Shoulders, Space Mono, Doto, Instrument Serif and DSEG7, all under the SIL Open Font License. The people in Hollow were made from the base figure of [MakeHuman](https://github.com/makehumancommunity/makehuman), which is in the public domain (CC0), and so was the contestant of Last Alive. Its 3D is drawn with [three.js](https://threejs.org), under the MIT License; see `public/js/three.LICENSE.txt`. Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.
+Fonts: Onest, Syne, Anybody, Gasoek One, Pirata One, Big Shoulders, Space Mono, Doto, Instrument Serif, Archivo and DSEG7, all under the SIL Open Font License. The people in Hollow were made from the base figure of [MakeHuman](https://github.com/makehumancommunity/makehuman), which is in the public domain (CC0), and so were the contestant of Last Alive and the players of No Respawn. Its 3D is drawn with [three.js](https://threejs.org), under the MIT License; see `public/js/three.LICENSE.txt`. Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.

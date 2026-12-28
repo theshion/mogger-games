@@ -107,7 +107,7 @@ export function play(g, i, dt, r, w) {
 }
 function fire(g, i, m, b, e, a, r, w, sk) {
   g.mag[i]--; const o = [b.x, eye(b), b.z], h = tall(e), y = m.head ? e.y + h - 0.17 : e.y + h * 0.6, dx = e.x - o[0], dz = e.z - o[2], dy = y - o[1], d = Math.hypot(dx, dz) || 1, bell = () => (r() + r() + r() - 1.5) * 0.9, run = Math.hypot(e.vx || 0, e.vz || 0), v = g.hist[m.tgt], moved = v.length > 3 ? Math.hypot(v.at(-1)[1] - v.at(-4)[1], v.at(-1)[3] - v.at(-4)[3]) / (v.at(-1)[0] - v.at(-4)[0] || 1) : run;
-  const calm = Math.min(1, (g.q - m.tgtAt) / 1.6), off = (0.094 - sk * 0.062) * (2.1 - calm * 1.1) * (1 + moved / 10) * (a.k === 'long' ? 0.55 : 1) * (g.flag[m.tgt] & 5 ? 1.35 : 1); // radians of being only human
+  const calm = Math.min(1, (g.q - m.tgtAt) / 1.6), off = (0.128 - sk * 0.082) * (2.1 - calm * 1.1) * (1 + moved / 10) * (a.k === 'long' ? 0.55 : 1) * (g.flag[m.tgt] & 5 ? 1.35 : 1); // radians of being only human
   const yaw = Math.atan2(dx, dz) + bell() * off, pitch = Math.atan2(dy, d) + bell() * off * 0.8 + (a.shell ? (a.shell.g * d) / (2 * a.shell.v * a.shell.v) - 0.02 : 0); g.fxq.push(['s', i, Math.round(yaw * 1000), Math.round(pitch * 1000)]);
   if (a.shell) { const q = way(yaw, pitch); g.shells.push({ id: g.serial++, k: 'boom', s: i, x: o[0] + q[0] * 0.5, y: o[1] - 0.1, z: o[2] + q[2] * 0.5, vx: q[0] * a.shell.v, vy: q[1] * a.shell.v + 0.6, vz: q[2] * a.shell.v, t: 0 }); return; }
   const hits = {}; for (let p = 0; p < (a.pellets || 1); p++) {

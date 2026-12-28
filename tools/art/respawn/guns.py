@@ -79,10 +79,10 @@ if __name__ == '__main__':
         from PIL import Image; only = sys.argv[2:]
         for n, f in ALL[:8]:
             if only and n not in only: continue
-            MATS.clear(); fresh(samples=56); world((.36, .33, .33), .8); g = G(True); f(g); bpy.context.view_layer.update(); lo = np.full(3, 9.); hi = -lo
+            MATS.clear(); fresh(samples=56); world((.44, .42, .44), 1.); g = G(True); f(g); bpy.context.view_layer.update(); lo = np.full(3, 9.); hi = -lo
             for o in g.o:
                 for v in o.bound_box: q = np.array(o.matrix_world @ Vector(v)); lo = np.minimum(lo, q); hi = np.maximum(hi, q)
-            c = (lo + hi)/2; l = max(hi[1] - lo[1], .50); light('AREA', (c[0] + .9, c[1] - .5, c[2] + 1.2), 26, (1, .84, .62), .5, look=c); light('AREA', (c[0] + 1.1, c[1] + .9, c[2] + .1), 13, (.55, .74, 1), .5, look=c); light('AREA', (c[0] - .7, c[1] + .1, c[2] + 1.1), 20, (1, .92, .8), .5, look=c); light('AREA', (c[0] + .7, c[1], c[2] - .8), 5, (1, .6, .3), .6, look=c)
+            c = (lo + hi)/2; l = max(hi[1] - lo[1], .50); light('AREA', (c[0] + .9, c[1] - .5, c[2] + 1.2), 26, (1, .84, .62), .5, look=c); light('AREA', (c[0] + 1.1, c[1] + .9, c[2] + .1), 13, (.55, .74, 1), .5, look=c); light('AREA', (c[0] - .7, c[1] + .1, c[2] + 1.1), 20, (1, .92, .8), .5, look=c); light('AREA', (c[0] + .7, c[1], c[2] - .8), 5, (1, .6, .3), .6, look=c); light('AREA', (c[0] - 1.3, c[1] + .4, c[2] + 1.0), 85, (1, .80, .55), .8, look=c); light('AREA', (c[0] - 1.1, c[1] - .3, c[2] - .9), 46, (.45, .72, 1), .8, look=c)
             camera((c[0] + 3.2, c[1] + .55, c[2] + .62), c, 640, 300, ortho=l*1.12); shoot(OUT + f'gun-{n}.png')
         ims = [Image.open(OUT + f'gun-{n}.png').convert('RGBA') for n, _ in ALL[:8] if os.path.exists(OUT + f'gun-{n}.png')]; o = Image.new('RGB', (1280, 300*4), (58, 50, 52)); [o.paste(m, (i % 2*640, i//2*300), m) for i, m in enumerate(ims)]; o.save(OUT + 'guns.jpg', quality=88)
     else: # guns.bin: for every piece the points, how they look and where the hands go

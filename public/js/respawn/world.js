@@ -7,7 +7,7 @@ const DIR = '/img/respawn/', clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b
 // a, b: air away from and towards the light. fog: how thick. shade: light where a person stands in the way of the sun. lamp: how strong the lamps look. dust: colour of the storm
 export const AIR = {
   golden: { a: [0.80, 0.62, 0.58], b: [1.5, 0.92, 0.52], fog: 0.0034, exp: 0.60, shade: [0.40, 0.33, 0.36], dark: 0.92, lamp: 0.10, dust: [0.98, 0.62, 0.36], sun: [2.6, 1.82, 1.04], sky: [0.62, 0.60, 0.70], low: [0.52, 0.36, 0.25] },
-  dusk: { a: [0.22, 0.17, 0.31], b: [1.05, 0.42, 0.22], fog: 0.0042, exp: 1.30, shade: [0.2, 0.2, 0.2], dark: 0, lamp: 0.85, dust: [0.46, 0.25, 0.19], sun: [0.34, 0.15, 0.09], sky: [0.30, 0.24, 0.38], low: [0.16, 0.11, 0.11] },
+  dusk: { a: [0.22, 0.17, 0.31], b: [1.05, 0.42, 0.22], fog: 0.0028, exp: 1.30, shade: [0.2, 0.2, 0.2], dark: 0, lamp: 0.85, dust: [0.46, 0.25, 0.19], sun: [0.34, 0.15, 0.09], sky: [0.30, 0.24, 0.38], low: [0.16, 0.11, 0.11] },
   night: { a: [0.040, 0.052, 0.095], b: [0.066, 0.084, 0.14], fog: 0.0050, exp: 2.5, shade: [0.052, 0.062, 0.10], dark: 0.6, lamp: 1, dust: [0.12, 0.095, 0.10], sun: [0.085, 0.108, 0.138], sky: [0.060, 0.076, 0.130], low: [0.050, 0.044, 0.046] },
 };
 const picture = async (n) => { const r = await fetch(DIR + n); if (!r.ok) throw new Error(n); const b = await r.blob(); if (window.createImageBitmap) try { return await createImageBitmap(b); } catch { /* older phones: the plain way */ } const i = new Image(); i.src = URL.createObjectURL(b); await i.decode(); return i; };
@@ -17,7 +17,7 @@ export const COMMON = `precision highp float; precision highp int; precision hig
 uniform vec3 uA, uB, uSun, uDust; uniform float uFog, uExp, uTime, uOut; uniform vec4 uStorm; uniform sampler2D uSkyA, uSkyB; uniform float uMix; uniform vec3 uGain;
 vec3 tone(vec3 c){ c *= uExp; c = (c*(2.51*c + .03))/(c*(2.43*c + .59) + .14); return sqrt(clamp(c, 0., 1.)); }
 vec3 air(vec3 d){ float w = .5 + .5*dot(normalize(d.xz + 1e-5), normalize(uSun.xz)); return mix(uA, uB, w*w*(1. - .45*clamp(d.y*2.2, 0., 1.))); }
-vec3 dusty(vec3 c, vec3 p, vec3 e){ vec3 d = p - e; float l = length(d); d /= l; float k = 1. - exp(-l*uFog*(1. - .5*clamp(d.y*1.6, 0., 1.))); c = mix(c, air(d), k); if (uStorm.w > 0.) { float r = max(0., length(p.xz - uStorm.xy) - uStorm.z); float s = 1. - exp(-(r*.11 + min(l, uOut*1.7)*.075)*uStorm.w); c = mix(c, uDust*(.86 + .2*sin(p.y*.35 + p.x*.11 + uTime*1.7)*sin(p.z*.13 - uTime*1.1)), s); } return c; }
+vec3 dusty(vec3 c, vec3 p, vec3 e){ vec3 d = p - e; float l = length(d); d /= l; float k = 1. - exp(-l*uFog*(1. - .5*clamp(d.y*1.6, 0., 1.))); c = mix(c, air(d), k); if (uStorm.w > 0.) { float r = max(0., length(p.xz - uStorm.xy) - uStorm.z); float s = 1. - exp(-(r*.11 + min(l, uOut*1.7)*.075)*uStorm.w); c = mix(c, uDust*(.86 + .2*exp(-l*.035)*sin(p.y*.35 + p.x*.11 + uTime*1.7)*sin(p.z*.13 - uTime*1.1)), s); } return c; }
 vec3 heaven(vec3 d){ vec2 u = vec2(atan(d.x, -d.z)/6.2831853, (1.5707963 - asin(clamp(d.y, -1., 1.)))/1.7104227); vec3 a = texture(uSkyA, u).rgb; a *= a*4.; if (uMix > 0.) { vec3 b = texture(uSkyB, u).rgb; a = mix(a, b*b*4., uMix); } return a; }
 `;
 const CITY_V = `in vec4 place; in vec2 uv0; in vec2 lm0; in vec4 tint; uniform vec2 uLm; uniform mat4 uShM; out vec3 vP; out vec3 vU; out vec2 vL; out vec4 vT; out vec3 vS;
@@ -27,14 +27,15 @@ const CITY_F = `uniform sampler2DArray uSkin; uniform sampler2D uLa, uLb;
 uniform highp sampler2DShadow uSh;
 #endif
 uniform vec3 uShade; uniform vec2 uDark; uniform float uLamp; uniform vec4 uF0, uF1; uniform vec3 uF0c, uF1c; uniform float uLat, uNeon, uAwn; in vec3 vP; in vec3 vU; in vec2 vL; in vec4 vT; in vec3 vS; out vec4 o;
-void main(){ vec4 t = texture(uSkin, vU); vec3 c = t.rgb*mix(vec3(1.), vT.rgb, t.a); c *= c; vec3 l = texture(uLa, vL).rgb; l *= (l*.94 + .06)*uGain.x; if (uMix > 0.) { vec3 m = texture(uLb, vL).rgb; l = mix(l, m*(m*.94 + .06)*uGain.y, uMix); } if (vU.z == uAwn) l = max(l, uShade*.95);
+bool is(float k){ return abs(vU.z - k) < .5; } // the number of the picture is not exact on its way over a face
+void main(){ vec4 t = texture(uSkin, vU); vec3 c = t.rgb*mix(vec3(1.), vT.rgb, t.a); c *= c; vec3 l = texture(uLa, vL).rgb; l *= (l*.94 + .06)*uGain.x; if (uMix > 0.) { vec3 m = texture(uLb, vL).rgb; l = mix(l, m*(m*.94 + .06)*uGain.y, uMix); } if (is(uAwn)) l = max(l, uShade*.95);
 
 #ifndef LOW
  if (uDark.x > 0.) { vec3 q = vS*.5 + .5; if (q.x > .01 && q.y > .01 && q.x < .99 && q.y < .99 && q.z < 1.) { float z = q.z - .0016, e = .0006, s = texture(uSh, vec3(q.xy + vec2(-e, -e), z)) + texture(uSh, vec3(q.xy + vec2(e, -e), z)) + texture(uSh, vec3(q.xy + vec2(-e, e), z)) + texture(uSh, vec3(q.xy + vec2(e, e), z)); l = mix(l, min(l, uShade), (1. - s*.25)*uDark.x); } }
 #endif
 
  if (uF0.w > 0.) { vec3 d = uF0.xyz - vP; l += uF0c*uF0.w/(1. + dot(d, d)*1.6); } if (uF1.w > 0.) { vec3 d = uF1.xyz - vP; l += uF1c*uF1.w/(1. + dot(d, d)*.7); }
- vec3 r = c*l; float g = vT.a; if (g > 0.) { if (vU.z == uLat) r += vec3(1., .60, .27)*uLamp*g*g*1.15*smoothstep(.34, .10, t.b)*(.55 + .6*fract(vU.y)); else if (vU.z == uNeon) r += c*g*(.25 + uLamp*1.6); else r += c*g*uLamp; }
+ vec3 r = c*l; float g = vT.a; if (g > 0.) { if (is(uLat)) r += vec3(1., .60, .27)*uLamp*g*g*1.15*smoothstep(.34, .10, t.b)*(.55 + .6*fract(vU.y)); else if (is(uNeon)) r += c*g*(.25 + uLamp*1.6); else r += c*g*uLamp; }
  o = vec4(tone(dusty(r, vP, cameraPosition)), 1.); }`;
 const LEAF_V = `in vec4 place; in vec2 uv0; in vec4 lA; in vec4 lB; out vec3 vP; out vec2 vU; out vec3 vL; void main(){ vec3 p = place.xyz*.01; float s = uTime*1.4 + p.x*.7 + p.z*.5; p += vec3(sin(s), sin(s*1.3 + 2.)*.5, cos(s*.9))*.028; vP = p; vU = uv0; vec3 a = lA.rgb*lA.rgb*uGain.x, b = lB.rgb*lB.rgb*uGain.y; vL = mix(a, b, uMix); gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.); }`;
 const LEAF_F = `uniform sampler2DArray uSkin; uniform float uSprig; in vec3 vP; in vec2 vU; in vec3 vL; out vec4 o; void main(){ vec4 t = texture(uSkin, vec3(vU, uSprig)); float l = distance(vP, cameraPosition); if (t.a*(1. + l*.028) < .5) discard; vec3 c = t.rgb*t.rgb*1.25; o = vec4(tone(dusty(c*vL, vP, cameraPosition)), 1.); }`;

@@ -24,24 +24,31 @@ def bandage(name, c, a0, ax, step): # strips wound around an arm or a leg; the s
     n = N(name); g = n.n('NewGeometry'); s = n.n('SeparateXYZ'); n.l(g.outputs['Position'], s.inputs[0]); x, y, z = s.outputs; ab = n.math('ABSOLUTE', x); d = n.math('ADD', n.math('ADD', n.math('MULTIPLY', n.math('SUBTRACT', ab, float(a0[0])), float(ax[0])), n.math('MULTIPLY', n.math('SUBTRACT', y, float(a0[1])), float(ax[1]) + .22)), n.math('MULTIPLY', n.math('SUBTRACT', z, float(a0[2])), float(ax[2])))
     saw = n.math('FRACT', n.math('DIVIDE', d, step)); fine = n.noise(n.co('Object'), 600, 2); n.set(Base_Color=n.mix(n.ramp(saw, (.0, 1.), (.16, 0.)), c, tuple(q*.28 for q in c)), Roughness=.95); n.bump(n.math('ADD', saw, n.math('MULTIPLY', fine, .08)), .9, .008); return n.m
 
+def quilted(name, c, a0, ax, step): # the jacket: padded rows with stitches between them, around the body and around the arms, a seam at the shoulder, a dark hem
+    n = N(name); g = n.n('NewGeometry'); s = n.n('SeparateXYZ'); n.l(g.outputs['Position'], s.inputs[0]); x, y, z = s.outputs; ab = n.math('ABSOLUTE', x); M_ = lambda a, b: n.math('MULTIPLY', a, b); A = lambda a, b: n.math('ADD', a, b); S = lambda a, b: n.math('SUBTRACT', a, b)
+    along = A(A(M_(S(ab, float(a0[0])), float(ax[0])), M_(S(y, float(a0[1])), float(ax[1]))), M_(S(z, float(a0[2])), float(ax[2]))); arm = n.math('GREATER_THAN', ab, .235); d = A(M_(z, S(1., arm)), M_(A(along, 3.), arm)); wave = M_(n.noise(n.co('Object'), 9, 2), .010); saw = n.math('FRACT', n.math('DIVIDE', A(d, wave), step)); puff = n.math('POWER', n.math('SINE', M_(saw, math.pi)), .55)
+    line = n.math('LESS_THAN', puff, .42); seam = n.math('LESS_THAN', n.math('ABSOLUTE', S(ab, .235)), .0035); hem = n.math('LESS_THAN', z, .992); front = M_(n.math('LESS_THAN', ab, .0045), n.math('LESS_THAN', y, 0.)); fold = n.math('MAXIMUM', n.math('MAXIMUM', M_(line, .52), M_(seam, .7)), n.math('MAXIMUM', M_(hem, .62), M_(front, .75)))
+    co = n.co('Object'); fine = n.noise(co, 700, 2); dirt = n.noise(co, 5, 6, .65); dust = n.mix(n.ramp(dirt, (.42, 0.), (.7, 1.)), c, tuple(min(1, q*.75 + .25*w) for q, w in zip(c, (.80, .66, .48)))); n.set(Base_Color=n.mix(fold, dust, tuple(q*.22 for q in c)), Roughness=.9)
+    big = n.noise(n.co('Object', (1, 1, 1.7)), 4.4, 2, .45, 1.1); n.bump(A(A(M_(puff, 1.1), M_(n.ramp(big, (.32, 0.), (.68, 1.)), .55)), M_(fine, .03)), .8, .016); return n.m
+
 class Runner(Guest):
     def __init__(self, who='male'):
-        self.h = Human(who); self.parts = []; h = self.h; self.curl(); z_eye = h.head['eye.L'][2]
+        self.h = Human(who); self.parts = []; self.light = {}; h = self.h; self.curl(); z_eye = h.head['eye.L'][2]
         self.cloth = fabric('cloth', (.60, .60, .60)); self.under = fabric('under', (.34, .34, .34), .92, .55); self.gear = fabric('gear', (.030, .031, .036), .62, .35, 900, .08); self.accent = fabric('accent', (.86, .86, .86), .9, .9, 500, .04)
         rubber = N('rubber').set(Base_Color=(.028, .028, .031), Roughness=.6); self.rubber = rubber.bump(rubber.noise(rubber.co(), 90, 3), .25, .004).m; self.sole = plain('sole', (.66, .62, .55), .7); self.steel = plain('steel', (.42, .40, .37), .32, 1.); self.lens = plain('lens', (.02, .02, .025), .06, 0., Coat_Weight=1.); self.shell = plain('shell', (.075, .078, .086), .48)
-        a0, a1 = h.head['lowerarm01.L'], h.head['wrist.L']; ax = unit(a1 - a0); la = np.linalg.norm(a1 - a0); along = lambda p: float((np.array([abs(p[0]), p[1], p[2]]) - a0) @ ax)/la; k0, k1 = h.head['lowerleg01.L'], h.head['foot.L']; kx = unit(k1 - k0); self.wrapA = bandage('wrapA', (.52, .45, .35), a0, ax, .023); self.wrapL = bandage('wrapL', (.52, .45, .35), k0, kx, .030)
+        a0, a1 = h.head['lowerarm01.L'], h.head['wrist.L']; ax = unit(a1 - a0); la = np.linalg.norm(a1 - a0); along = lambda p: float((np.array([abs(p[0]), p[1], p[2]]) - a0) @ ax)/la; k0, k1 = h.head['lowerleg01.L'], h.head['foot.L']; kx = unit(k1 - k0); self.quilt = quilted('quilt', (.62, .62, .62), a0, ax, .052); self.wrapA = bandage('wrapA', (.52, .45, .35), a0, ax, .023); self.wrapL = bandage('wrapL', (.52, .45, .35), k0, kx, .030)
         arm = lambda p: abs(p[0]) > .28 and p[2] > .7
         # trousers: wide at the thigh and the knee, narrow below
-        def wide(v): z, x = v[:, 2], np.abs(v[:, 0]); return .020 + .020*np.exp(-((z - .74)/.13)**2) + .026*np.exp(-((z - .46)/.09)**2) + .022*np.exp(-((z - .30)/.05)**2)
+        def wide(v): z, x = v[:, 2], np.abs(v[:, 0]); return .022 + .028*np.exp(-((z - .72)/.13)**2) + .040*np.exp(-((z - .48)/.10)**2) + .046*np.exp(-((z - .33)/.065)**2)
         self.surface('helper-tights', lambda p: .20 < p[2] < 1.04 and abs(p[0]) < .34, wide, self.under, 'trousers', 3)
         self.surface('helper-tights', lambda p: .08 < p[2] < .30 and abs(p[0]) < .34, .015, self.wrapL, 'shins', 2)
         self.shoes()
         # jacket: short, with a hem, wide sleeves down to the middle of the forearm
         def loose(v): z, x = v[:, 2], np.abs(v[:, 0]); return .026 + .020*np.exp(-((z - 1.0)/.05)**2)*(x < .28) + .014*np.clip((x - .30)/.10, 0, 1) - .008*np.exp(-((x - .20)/.05)**2)*(z > 1.3)
-        self.surface('helper-tights', lambda p: p[2] > .955 and not (arm(p) and along(p) > .46), loose, self.cloth, 'jacket', 3, solid=.012)
+        self.surface('helper-tights', lambda p: p[2] > .955 and not (arm(p) and along(p) > .46), loose, self.quilt, 'jacket', 3, solid=.012)
         self.surface('helper-tights', lambda p: arm(p) and .34 < along(p) < 1.02, .013, self.wrapA, 'forearms', 2)
         self.surface('body', lambda p: abs(p[0]) > .44 and .6 < p[2] < 1.25, .0055, self.gear, 'gloves', 1)
-        self.torso(); self.straps(); self.hood(); self.face(z_eye); self.scarf(); self.plates(k0)
+        self.torso(); self.straps(); self.hood(); self.face(z_eye); self.scarf(); self.plates()
     def curl(self): # the hands are closed around a grip already, that saves fifteen bones each
         h = self.h; turn = {}
         for s in 'LR':
@@ -73,7 +80,7 @@ class Runner(Guest):
             if o.name.startswith(('jacket', 'trousers')):
                 for p in o.data.polygons:
                     c = np.mean([q[i] for i in p.vertices], 0)
-                    if abs(c[0]) < .205 and c[2] > .84: f.append([n + i for i in p.vertices])
+                    if abs(c[0]) < (.30 if c[2] > 1.36 else .205) and c[2] > .84: f.append([n + i for i in p.vertices])
                 v += [tuple(p) for p in q]; n += len(q)
         self.tree = BVHTree.FromPolygons(v, f)
     def lay(self, c, d, push): # the point of the clothes in one direction from the middle
@@ -97,22 +104,24 @@ class Runner(Guest):
         p = self.lay((0, c[1], 1.045), (0, 1, 0), .062); self.bake_in(tube('roll', [(x, p[1], p[2]) for x in np.linspace(-.155, .155, 9)], .052, self.accent, 14, taper=[.86, 1, 1, .94, 1, .94, 1, 1, .86]), 'chest')
         for x in (-.075, .075): self.bake_in(tube('roll', [(x + .001*i, p[1], p[2]) for i in range(-7, 8, 7)], .056, self.gear, 14), 'chest')
     def hood(self):
-        h = self.h; hd = h.v[h.ids('body')]; hd = hd[hd[:, 2] > 1.5]; c = (hd.max(0) + hd.min(0))/2; top = hd[:, 2].max(); self.c, self.top = c, top; m = 48; rows = []; zs = np.linspace(0, 1, 26); nk = h.head['neck01']
-        for q in zs:
-            z = top + .040 - q*.345; r = np.interp(q, [0, .05, .12, .22, .36, .52, .66, .78, .88, 1], [.004, .052, .086, .112, .124, .125, .116, .104, .110, .138]); cy = np.interp(q, [0, .4, .78, 1], [c[1] + .022, c[1] + .010, nk[1] + .012, nk[1] + .006]); row = []
-            for a in np.linspace(0, 2*math.pi, m, endpoint=False):
-                back, fr = max(0, math.sin(a)), max(0, -math.sin(a)); hang = math.sin(min(1, max(0, q - .05)*1.5)*math.pi) # the cloth hangs down behind the head
-                fold = 1 + (.022*math.sin(a*6 + q*7) + .012*math.sin(a*13 - q*11))*min(1, q*2.2)
-                row.append((c[0]*(1 - q) + r*.99*math.cos(a)*fold, cy + (r*1.05 + .030*hang)*back*fold - r*(1.06 + .16*math.sin(min(1, q*1.75)*math.pi))*fr, z + .016*back*hang + .030*fr*max(0, .34 - q)*2 + (.0 if q < .8 else .030*back*(q - .8)*5)))
-            rows.append(row)
-        P = np.array(rows); f = []; gap = lambda i: math.radians(56 - 9*max(0, (zs[i] - .45)/.3)); edge = {}
-        for i in range(len(rows) - 1):
-            for j in range(m):
-                a = 2*math.pi*(j + .5)/m; front = abs((a - 1.5*math.pi + math.pi) % (2*math.pi) - math.pi)
-                if front < gap(i) and .15 < zs[i] < .84: edge.setdefault(i, []).append(j); continue
-                f.append([i*m + j, i*m + (j+1) % m, (i+1)*m + (j+1) % m, (i+1)*m + j])
-        v = P.reshape(-1, 3); w = np.zeros((len(v), len(h.order)), np.float32); k = np.clip((zs - .74)/.22, 0, 1).repeat(m); w[:, h.order.index('head')] = 1 - k; w[:, h.order.index('spine01')] = k; self.add('hood', v, f, self.cloth, w, sub=1, solid=.013)
-        I = sorted(edge); L = [P[i][min(edge[i])] for i in I]; R = [P[i][(max(edge[i]) + 1) % m] for i in I]; T_ = [P[I[0]][j] for j in range(min(edge[I[0]]), max(edge[I[0]]) + 2)]; rim = np.array([*L[::-1], *T_[1:-1], *R]); [rim.__setitem__(slice(1, -1), (rim[:-2] + rim[1:-1]*2 + rim[2:])/4) for _ in range(3)]; rim[:, 1] -= .004; self.bake_in(tube('rim', rim, .0095, self.cloth, 8), 'head')
+        h = self.h; hd = h.v[h.ids('body')]; hd = hd[hd[:, 2] > 1.5]; c = (hd.max(0) + hd.min(0))/2; top = hd[:, 2].max(); self.c, self.top = c, top; nk = h.head['neck01']; q0 = .135 # here the opening begins
+        gap = lambda q: math.radians(57 - 10*max(0, min(1, (q - .5)/.35)))*(1 - (1 - min(1, max(0, q - q0)/.15))**2.6)**.5
+        def at(q, a): # a point of the cloth: how far down, and the direction
+            z = top + .040 - q*.345; r = np.interp(q, [0, .05, .12, .22, .36, .52, .66, .78, .88, 1], [.004, .052, .086, .112, .124, .125, .116, .104, .110, .138]); cy = np.interp(q, [0, .4, .78, 1], [c[1] + .022, c[1] + .010, nk[1] + .012, nk[1] + .006]); back, fr = max(0, math.sin(a)), max(0, -math.sin(a)); hang = math.sin(min(1, max(0, q - .05)*1.5)*math.pi) # the cloth hangs down behind the head
+            fold = 1 + (.022*math.sin(a*6 + q*7) + .012*math.sin(a*13 - q*11))*min(1, q*2.2); return (c[0]*(1 - q) + r*.99*math.cos(a)*fold, cy + (r*1.05 + .030*hang)*back*fold - r*(1.06 + .16*math.sin(min(1, q*1.75)*math.pi))*fr, z + .016*back*hang + .030*fr*max(0, .34 - q)*2 + (.0 if q < .8 else .030*back*(q - .8)*5))
+        def cloth(qs, m):
+            v, idx = [], []
+            for q in qs:
+                g = gap(q); row = []
+                for k in range(m + 1):
+                    if g < 1e-4 and k == m: row.append(row[0]); continue
+                    row.append(len(v)); v.append(at(q, 1.5*math.pi + g + (2*math.pi - 2*g)*k/m))
+                idx.append(row)
+            f = [(idx[i][k], idx[i][k + 1], idx[i + 1][k + 1], idx[i + 1][k]) for i in range(len(qs) - 1) for k in range(m)]; return v, f
+        fine = sorted({*np.linspace(0, 1, 25), q0, q0 + .006, q0 + .018, q0 + .05, q0 + .10}); v, f = cloth(fine, 48); q_ = np.array([(top + .040 - p[2])/.345 for p in v]); w = np.zeros((len(v), len(h.order)), np.float32); k = np.clip((q_ - .74)/.22, 0, 1); w[:, h.order.index('head')] = 1 - k; w[:, h.order.index('spine01')] = k; self.add('hood', v, f, self.cloth, w, sub=1, solid=.013); self.light['hood'] = cloth([0, .05, q0, q0 + .02, q0 + .07, q0 + .14, .37, .48, .60, .72, .84, 1], 20)
+        ed = [.86, .74, .62, .5, .4, .32, q0 + .14, q0 + .10, q0 + .07, q0 + .045, q0 + .025, q0 + .01, q0 + .003]; put = lambda q, s: np.array(at(q, 1.5*math.pi + s*gap(q))) + (0, -.004, 0); rim = np.array([put(q, 1) for q in ed] + [put(q0, 0)] + [put(q, -1) for q in ed[::-1]]); r2 = rim[[0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26]]
+        self.light['rim'] = self.take(tube('rim', r2, .0095, self.cloth, 5, cap=False)); self.bake_in(tube('rim', rim, .0095, self.cloth, 10), 'head')
+    def take(self, o): bpy.context.view_layer.update(); v = [q.co[:] for q in o.data.vertices]; f = [list(q.vertices) for q in o.data.polygons]; bpy.data.objects.remove(o); return v, f
     def face(self, ze):
         c = self.c; self.surface('body', lambda p: 1.44 < p[2] < ze - .012 and abs(p[0]) < .11, .0075, self.gear, 'mask', 3); self.surface('body', lambda p: p[2] > ze - .03 and abs(p[0]) < .11 and p[1] < c[1] + .02, .004, self.under, 'cap', 2)
         rows, fr = [], []; z0 = ze + .002
@@ -120,8 +129,8 @@ class Runner(Guest):
             row = []
             for a in np.linspace(-1.02, 1.02, 25): e = abs(a/1.02); hgt = .031*(1 - .42*e**4) - .010*math.exp(-(a/.13)**2)*(q < 0); row.append((c[0] + .096*math.sin(a), c[1] + .012 - .123*math.cos(a) - .012*(1 - q*q)*(1 - e**4), z0 + q*hgt - .006*e**2))
             rows.append(row)
-        P = np.array(rows); r, m = P.shape[:2]; f = [(i*m + j, i*m + j + 1, (i+1)*m + j + 1, (i+1)*m + j) for i in range(r-1) for j in range(m-1)]; self.add('lens', P.reshape(-1, 3), f, self.lens, 'head', solid=.004)
-        rim = np.concatenate([P[0], P[1:-1, -1], P[-1][::-1], P[1:-1, 0][::-1], P[0][:1]]); rim[:, 1] -= .002; self.bake_in(tube('frame', rim, .0075, self.shell, 8, cap=False), 'head')
+        P = np.array(rows); r, m = P.shape[:2]; f = [(i*m + j, i*m + j + 1, (i+1)*m + j + 1, (i+1)*m + j) for i in range(r-1) for j in range(m-1)]; self.add('lens', P.reshape(-1, 3), f, self.lens, 'head', solid=.004); L = P[::5, ::3]; n_ = L.shape[1]; self.light['lens'] = (L.reshape(-1, 3), [(i*n_ + j, i*n_ + j + 1, (i+1)*n_ + j + 1, (i+1)*n_ + j) for i in range(2) for j in range(n_ - 1)])
+        rim = np.concatenate([P[0], P[1:-1, -1], P[-1][::-1], P[1:-1, 0][::-1], P[0][:1]]); rim[:, 1] -= .002; r2 = np.concatenate([P[0][::3], P[2:-1:3, -1], P[-1][::-3], P[2:-1:3, 0][::-1], P[0][:1]]); r2[:, 1] -= .002; self.light['frame'] = self.take(tube('frame', r2, .0075, self.shell, 5, cap=False)); self.bake_in(tube('frame', rim, .0075, self.shell, 8, cap=False), 'head')
         for s in (1, -1): self.bake_in(tube('band', [(c[0] + s*.099*math.sin(a), c[1] + .010 - .118*math.cos(a), z0 - .004 + .006*(a - 1)) for a in np.linspace(1.0, 2.0, 8)], .010, self.gear, 8), 'head')
     def scarf(self):
         h = self.h; nk = h.head['neck01']
@@ -133,41 +142,53 @@ class Runner(Guest):
                 rows.append(row)
             n, m = len(rows), 20; v = np.array(rows).reshape(-1, 3); f = [(i*m + j, i*m + (j + 1) % m, ((i + 1) % n)*m + (j + 1) % m, ((i + 1) % n)*m + j) for i in range(n) for j in range(m)]; self.add('scarf', v, [q[::-1] for q in f], self.accent, 'spine01')
         self.bake_in(ball('scarf', .034, (.058, nk[1] + .148, nk[2] + .022), self.accent, (1.2, .8, .9), n=16), 'chest'); self.tie = np.array([.058, nk[1] + .172, nk[2] + .018]) # here the long end is tied on
-    def plates(self, k0):
+    def plates(self): # one guard on the left shoulder
         h = self.h; u0 = h.head['upperarm01.L']; a0 = h.head['lowerarm01.L']; ax = unit(a0 - u0); side = unit(np.cross(ax, (0, 1, 0))); side = side if side[2] > 0 else -side; rows = []
         for t in np.linspace(-.02, .135, 8): row = []; e = 1 - .55*abs((t - .055)/.08)**3; [row.append(u0 + ax*t + (side*math.cos(a) + np.array([0, 1, 0])*math.sin(a))*(.082 + .010*(1 - abs(a)/1.25)) + side*.004) for a in np.linspace(-1.2*max(.45, e), 1.2*max(.45, e), 13)]; rows.append(row)
         P = np.array(rows); r, m = P.shape[:2]; f = [(i*m + j, i*m + j + 1, (i+1)*m + j + 1, (i+1)*m + j) for i in range(r-1) for j in range(m-1)]; v = P.reshape(-1, 3); q = np.cross(v[1] - v[0], v[m] - v[0]) @ (v[m*4 + 6] - (u0 + ax*.05)); f = f if q > 0 else [g[::-1] for g in f]; self.add('plate', v, f, self.shell, 'upperarm01.L', solid=.009)
-        for s in (1, -1): # knees
-            c = np.array([k0[0]*s, k0[1], k0[2]]); rows = []
-            for q in np.linspace(-1, 1, 8): rows.append([(c[0] + .066*math.sin(a)*(1 - .22*q*q), c[1] - .030 - (.076 - .018*q*q)*math.cos(a), c[2] + .004 + q*.068) for a in np.linspace(-1.15, 1.15, 11)])
-            P = np.array(rows); r, m = P.shape[:2]; self.add('plate', P.reshape(-1, 3), [(i*m + j, i*m + j + 1, (i+1)*m + j + 1, (i+1)*m + j) for i in range(r-1) for j in range(m-1)], self.shell, 'lowerleg01.L' if s*h.head['lowerleg01.L'][0] > 0 else 'lowerleg01.R', solid=.010)
 
-SKIP = ('box', 'cap', 'band', 'strapfoot', 'frame'); FLAT = ('hood', 'jacket', 'lens', 'belt', 'strap', 'chestband', 'cuffs', 'plate')
-def low(c, tris): # one light mesh from all pieces
-    V, F, n = [], [], 0; share = dict(hood=1.6, scarf=1.0, pouch=.5, sole=.6, boots=.55, gloves=1.0, rim=.35, roll=.5)
-    out = []
-    for o, v0, w in c.parts: # every piece gets its share of the triangles
+SKIP = ('box', 'band', 'strapfoot'); FLAT = ('hood', 'jacket', 'lens', 'belt', 'strap', 'chestband', 'cuffs', 'plate'); HEAD = ('hood', 'rim', 'lens', 'frame', 'mask', 'cap', 'scarf')
+WITH = dict(boots=('strapfoot',), belt=('box',), chestband=('box',), pouch=('box',)) # small things without points of their own are painted on these
+def low(c, tris): # one light mesh from all pieces; o.runs says which faces belong to which piece
+    V, F, U, runs, out = [], [], [], [], []; share = dict(scarf=1.1, pouch=.5, sole=.6, boots=.55, gloves=1.0, roll=.5, mask=2.6, cap=.7)
+    for i, (o, v0, w) in enumerate(c.parts): # every piece gets its share of the triangles
         nm = o.name.split('.')[0]
         if nm in SKIP or (nm == 'roll' and o.data.materials[0] == c.gear): continue
+        if nm in c.light: v, f = c.light[nm]; out.append((i, nm, [tuple(p) for p in v], [list(q) for q in f], 0)); continue
         keep = [(m.name, m.show_viewport) for m in o.modifiers]
         for m in o.modifiers: m.show_viewport = m.type != 'SUBSURF' and not (m.type == 'SOLIDIFY' and nm in FLAT)
         bpy.context.view_layer.update(); d = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); v = [q.co[:] for q in d.vertices]; f = [list(q.vertices) for q in d.polygons]
         for m, s in keep: o.modifiers[m].show_viewport = s
-        va = np.array(v); size = sum(np.linalg.norm(np.cross(va[q[1]] - va[q[0]], va[q[2]] - va[q[0]]))/2*(1 if len(q) == 3 else 2) for q in f if len(q) < 5) + 1e-4; out.append((nm, v, f, size*share.get(nm, 1.)))
-    total = sum(q[3] for q in out)
-    for nm, v, f, s in out:
-        o = mesh('bit', v, f); full = sum(len(q) - 2 for q in f); want = max(14, tris*s/total); m = o.modifiers.new('t', 'TRIANGULATE'); m = o.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, want/full); bpy.context.view_layer.update(); d = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); V += [q.co[:] for q in d.vertices]; F += [[n + i for i in q.vertices] for q in d.polygons]; n = len(V); bpy.data.objects.remove(o)
-    o = mesh('low', V, F, plain('bake', (.5, .5, .5))); bpy.context.view_layer.objects.active = o; o.select_set(True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False) if 0 else None; bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.004, area_weight=.4); bpy.ops.object.mode_set(mode='OBJECT'); print('triangles', len(o.data.polygons)); return o
-def bake(c, o, name, size=1024):
-    s = bpy.context.scene; n = o.data.materials[0].node_tree; tex = n.nodes.new('ShaderNodeTexImage'); n.nodes.active = tex; b = s.render.bake; b.use_selected_to_active = True; b.cage_extrusion = .020; b.max_ray_distance = .045; b.margin = 6
+        va = np.array(v); size = sum(np.linalg.norm(np.cross(va[q[1]] - va[q[0]], va[q[2]] - va[q[0]]))/2*(1 if len(q) == 3 else 2) for q in f if len(q) < 5) + 1e-4; out.append((i, nm, v, f, size*share.get(nm, 1.)))
+    total = sum(q[4] for q in out)
+    for i, nm, v, f, s in out:
+        o = mesh('bit', v, f); full = sum(len(q) - 2 for q in f); m = o.modifiers.new('t', 'TRIANGULATE')
+        if s: m = o.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, max(14, tris*s/total)/full)
+        bpy.context.view_layer.update(); d = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); n = len(V); p = np.array([q.co[:] for q in d.vertices]); V += [tuple(q) for q in p]; k = 1.75 if nm in HEAD[:-1] else 1.25 if nm == 'scarf' else 1.; U += [tuple(q) for q in (p - p.mean(0))*k + p.mean(0)]; runs.append((i, nm, len(F), len(F) + len(d.polygons))); F += [[n + q for q in g.vertices] for g in d.polygons]; bpy.data.objects.remove(o)
+    o = mesh('low', U, F, plain('bake', (.5, .5, .5))); bpy.context.view_layer.objects.active = o; o.select_set(True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.005, area_weight=.4); bpy.ops.object.mode_set(mode='OBJECT') # the head gets more room on the picture
+    o.data.vertices.foreach_set('co', np.array(V, np.float32).ravel()); o.data.update(); print('triangles', len(F)); return o, runs
+def bake(c, o, runs, name, size=1024):
+    s = bpy.context.scene; n = o.data.materials[0].node_tree; tex = n.nodes.new('ShaderNodeTexImage'); n.nodes.active = tex; b = s.render.bake; b.use_selected_to_active = True; b.cage_extrusion = .022; b.max_ray_distance = .06; b.margin = 0; b.use_clear = True; o.hide_render = True; uv = np.zeros(len(o.data.loops)*2, np.float32); o.data.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2); P = np.array([v.co[:] for v in o.data.vertices]); bits = []
+    for i, nm, a, z in runs: # every piece as a thing of its own, so that it takes nothing from its neighbours
+        f = [list(o.data.polygons[k].vertices) for k in range(a, z)]; ids = sorted({q for g in f for q in g}); at = {q: k for k, q in enumerate(ids)}; m = mesh('one', P[ids], [[at[q] for q in g] for g in f], o.data.materials[0]); l = m.data.uv_layers.new(name='uv'); st = o.data.polygons[a].loop_start; l.data.foreach_set('uv', uv[st:st + len(m.data.loops)].ravel()); m.hide_render = True; bits.append((i, nm, m))
+    def spread(a, on, n=20): # the colours run a little over the edge of every piece
+        a, on = a.copy(), on.copy()
+        for _ in range(n):
+            for ax, d in ((0, 1), (0, -1), (1, 1), (1, -1)): m = np.roll(on, d, ax) & ~on; a[m] = np.roll(a, d, ax)[m]; on |= m
+        a[~on] = a[on].mean(0); return a
+    cover = {}
     def go(kind, nm, prep=None, **k):
-        i = bpy.data.images.new(nm, size, size, float_buffer=False, is_data=kind != 'DIFFUSE'); tex.image = i; prep and prep(); bpy.ops.object.select_all(action='DESELECT'); s.cycles.samples = 56 if kind == 'AO' else 8
-        for q, *_ in c.parts: q.select_set(True)
-        o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.bake(type=kind, **k); i.filepath_raw = OUT + nm + '.png'; i.file_format = 'PNG'; i.save(); print('baked', nm, flush=True)
-    go('NORMAL', name + '-n'); go('DIFFUSE', name + '-c', pass_filter={'COLOR'}); s.world.light_settings.distance = .22; go('AO', name + '-o')
+        img = bpy.data.images.new(nm, size, size, alpha=True, float_buffer=True, is_data=True); tex.image = img; prep and prep(); s.cycles.samples = 48 if kind == 'AO' else 4; full = np.zeros((size, size, 4), np.float32); px = np.zeros(size*size*4, np.float32)
+        for i, pn, m in bits:
+            bpy.ops.object.select_all(action='DESELECT'); c.parts[i][0].select_set(True); [q.select_set(True) for q, *_ in c.parts if q.name.split('.')[0] in WITH.get(pn, ())]; m.hide_render = False; m.select_set(True); bpy.context.view_layer.objects.active = m; bpy.ops.object.bake(type=kind, **k); m.hide_render = True
+            img.pixels.foreach_get(px); q = px.reshape(size, size, 4); on = cover.setdefault(i, q[..., 3] > .5); full[on] = q[on]; full[on, 3] = 1 # only the colours say which points were met
+        on = full[..., 3] > .5; a = spread(full[..., :3], on)[::-1]
+        if kind == 'DIFFUSE': a = np.where(a < .0031308, a*12.92, 1.055*np.maximum(a, 1e-6)**(1/2.4) - .055)
+        from PIL import Image; Image.fromarray((np.clip(a, 0, 1)*255 + .5).astype(np.uint8)).save(OUT + nm + '.png'); print('baked', nm, f'{on.mean():.2f} of the picture', flush=True)
+    go('DIFFUSE', name + '-c', pass_filter={'COLOR'}); go('NORMAL', name + '-n'); s.world.light_settings.distance = .22; go('AO', name + '-o')
     def flat(): # which part takes the colour of the team, which one the colour of the person, which one shines
-        for q, *_ in c.parts: m = q.data.materials[0]; nm = q.name.split('.')[0]; k = (1., 0, 0) if m == c.accent else (0, 1., 0) if m == c.cloth else (0, .62, 0) if m == c.under else (0, 0, 1.) if nm == 'lens' else (0, 0, 0); q.data.materials[0] = glow('m', k, 1.)
-    go('EMIT', name + '-m', flat)
+        for q, *_ in c.parts: m = q.data.materials[0]; nm = q.name.split('.')[0]; k = (1., 0, 0) if m == c.accent else (0, 1., 0) if m in (c.cloth, c.quilt) else (0, .62, 0) if m == c.under else (0, 0, 1.) if nm == 'lens' else (0, 0, 0); q.data.materials[0] = glow('m', k, 1.)
+    go('EMIT', name + '-m', flat); [bpy.data.objects.remove(m) for *_, m in bits]
 def pack(c, meshes, name):
     h = c.h; HV = np.concatenate([v for _, v, _ in c.parts]); G = np.array([BONES.index(group(b)) for b in h.order]); HW = []
     for _, v, w in c.parts: k = np.zeros((len(v), 16), np.float32); np.add.at(k.T, G, w.T); HW.append(k)
@@ -192,10 +213,10 @@ def lighter(o, tris): # the same surface with fewer triangles, for people far aw
 
 if __name__ == '__main__':
     fresh(samples=48); what = sys.argv[1]; c = Runner(sys.argv[2] if len(sys.argv) > 2 else 'male')
-    if what == 'bake': o = low(c, 5000); bake(c, o, 'runner'); far = lighter(o, 1500); pack(c, [o, far], 'runner'); bpy.ops.wm.save_as_mainfile(filepath=OUT + 'runner.blend')
+    if what == 'bake': o, runs = low(c, int(os.environ.get('TRIS', '4600'))); bake(c, o, runs, 'runner'); o.hide_render = False; far = lighter(o, 1500); pack(c, [o, far], 'runner'); bpy.ops.wm.save_as_mainfile(filepath=OUT + 'runner.blend')
     if what == 'still':
         world((.30, .27, .30), 1.); m = c.accent.node_tree; b = m.nodes['Principled BSDF']; [m.links.remove(l) for l in list(b.inputs['Base Color'].links)]; b.inputs['Base Color'].default_value = (.02, .55, .80, 1); m = c.cloth.node_tree; b = m.nodes['Principled BSDF']; q = b.inputs['Base Color'].links[0].from_socket; x = m.nodes.new('ShaderNodeMixRGB'); x.blend_type = 'MULTIPLY'; x.inputs[0].default_value = 1; x.inputs[2].default_value = (.16, .17, .21, 1); m.links.new(q, x.inputs[1]); m.links.new(x.outputs[0], b.inputs['Base Color'])
-        m = c.under.node_tree; b = m.nodes['Principled BSDF']; q = b.inputs['Base Color'].links[0].from_socket; x = m.nodes.new('ShaderNodeMixRGB'); x.blend_type = 'MULTIPLY'; x.inputs[0].default_value = 1; x.inputs[2].default_value = (.16, .17, .21, 1); m.links.new(q, x.inputs[1]); m.links.new(x.outputs[0], b.inputs['Base Color'])
+        for o_ in (c.under, c.quilt): m = o_.node_tree; b = m.nodes['Principled BSDF']; q = b.inputs['Base Color'].links[0].from_socket; x = m.nodes.new('ShaderNodeMixRGB'); x.blend_type = 'MULTIPLY'; x.inputs[0].default_value = 1; x.inputs[2].default_value = (.16, .17, .21, 1); m.links.new(q, x.inputs[1]); m.links.new(x.outputs[0], b.inputs['Base Color'])
         light('AREA', (-2.4, -2.0, 2.6), 170, (1, .78, .5), .8, look=(0, 0, 1)); light('AREA', (2.4, 1.4, 2.4), 150, (.55, .75, 1), 1, look=(0, 0, 1.1)); light('AREA', (-1.8, 2.2, 2.2), 90, (1, .7, .4), 1, look=(0, 0, 1.1)); print('parts', len(c.parts))
         for n, a, d, z, l in (('front', -.5, 5, .93, 85), ('back', 2.65, 5, .93, 85), ('head', -.45, 2.2, 1.55, 90)): camera((d*math.sin(a), -d*math.cos(a), z + .35), (0, 0, z), 560, 920, lens=l); shoot(OUT + f'runner-{n}.png')
         w = c.palm['R'][0]; camera((w[0] - .35, w[1] - .55, w[2] + .1), (w[0], w[1], w[2] - .06), 560, 920, lens=75); shoot(OUT + 'runner-hand.png')
