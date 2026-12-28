@@ -16,7 +16,7 @@ export const GUNS = [
   { k: 'burst', name: 'Triplet', what: 'Burst rifle', about: 'Three shots at once, very exact', dmg: 15, head: 1.6, rate: 2.4, mag: 24, load: 2, near: 36, far: 80, low: 0.7, spread: 0.32, run: 1.7, kick: 0.5, move: 0.99, burst: 3, gap: 0.06 },
   { k: 'heavy', name: 'Monsoon', what: 'Machine gun', about: 'Sixty shots, slow to carry', dmg: 12, head: 1.4, rate: 9.6, mag: 60, load: 3.5, near: 26, far: 60, low: 0.6, spread: 1.05, run: 2.4, kick: 0.34, move: 0.88, auto: true },
   { k: 'hand', name: 'Verdict', what: 'Hand cannon', about: 'Few shots, each one hurts. Run fast', dmg: 34, head: 1.75, rate: 2.2, mag: 6, load: 1.7, near: 20, far: 45, low: 0.5, spread: 0.6, run: 1.2, kick: 2.2, move: 1.12 },
-  { k: 'boom', name: 'Firecracker', what: 'Launcher', about: 'Shells that burst. Good around corners', dmg: 56, head: 1, rate: 0.95, mag: 4, load: 2.6, near: 99, far: 100, low: 1, spread: 0.5, run: 1.4, kick: 2.4, move: 0.97, shell: { v: 34, g: 9, r: 3.1 } },
+  { k: 'boom', name: 'Firecracker', what: 'Launcher', about: 'Shells that burst. Good around corners', dmg: 50, head: 1, rate: 0.85, mag: 4, load: 2.6, near: 99, far: 100, low: 1, spread: 0.5, run: 1.4, kick: 2.4, move: 0.97, shell: { v: 34, g: 9, r: 2.8 } },
 ];
 // n: how many, wait: seconds until the next one
 export const TOOLS = [

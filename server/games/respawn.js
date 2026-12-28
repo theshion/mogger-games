@@ -7,7 +7,7 @@ import * as bots from './respawnbots.js';
 export const min = 1, max = 12, phased = true, live = true, crowd = true, fill = 1, pace = 50;
 export const times = [4, 6, 8, 10, 12], timeName = 'Players';
 export const modes = {
-  classic: { name: 'Team elimination', about: 'Two teams. The first one to win five rounds, about 12 minutes', opts: { teams: 2, need: 5 } },
+  classic: { name: 'Team elimination', about: 'Two teams. The first one to win five rounds, about 10 minutes', opts: { teams: 2, need: 5 } },
   quick: { name: 'Short match', about: 'Two teams, first to three rounds, about 6 minutes', opts: { teams: 2, need: 3 } },
   last: { name: 'Last one standing', about: 'Everybody alone. Four rounds, each in another part of the city, the last one in all of it', opts: { solo: true, rounds: 4 } },
   squads: { name: 'Squads', about: 'Teams of three. Three rounds, each in another part of the city, the last one in all of it', opts: { squad: 3, rounds: 3 } },
@@ -228,7 +228,7 @@ function gaze(w, x, y, z, yaw) { let best = yaw, top = -99; for (let k = 0; k < 
 // A start place near a point, up to a few steps from the wall. used: places that are already taken
 function stand(w, x, y, z, tx, tz, used, near = 1) { let best = null; for (const d of [0, 1.3, 2.6, 3.6]) { const a = Math.atan2(tx - x, tz - z), s = bots.spot(x + Math.sin(a) * d, y, z + Math.cos(a) * d); if ((d && Math.abs(s[1] - y) > 0.6) || used.some((u) => Math.hypot(u[0] - s[0], u[2] - s[2]) < near)) continue; const [dir, v] = gaze(w, s[0], y, s[2], Math.atan2(tx - s[0], tz - s[2])); if (!best || v - d * 4 > best[3]) best = [s, dir, v, v - d * 4]; } if (!best) return stand(w, x, y, z, tx, tz, used, near - 0.35); used.push(best[0]); return best; }
 function open(g, rnd) { // the next round: everybody to their place, all bags full
-  const r = () => rnd(1e6) / 1e6; g.r++; g.q = 0; g.phase = 'ready'; g.until = g.now + READY; g.walls = []; g.smoke = []; g.shells = []; g.fxq = []; g.last = null; g.sum = false; g.flip = rnd(2); g.seed = rnd(1e9); g.loose = all(g).map(() => 0);
+  const r = () => rnd(1e6) / 1e6; g.r++; g.q = 0; g.phase = 'ready'; g.until = g.now + READY; g.know = {}; g.walls = []; g.smoke = []; g.shells = []; g.fxq = []; g.last = null; g.sum = false; g.flip = rnd(2); g.seed = rnd(1e9); g.loose = all(g).map(() => 0);
   const w = world(g), city = wide(g); if (city) { g.been ||= []; g.zone ||= zone(g, r); g.been.push(g.zone.k); } g.place = city ? 'city' : g.places[g.r % g.places.length]; g.storm = makeStorm(g, r); g.box = crates(g, r);
   let play = all(g); if (g.opts.duel) { g.pair = [g.queue[0], g.queue[1]]; play = g.pair; }
   for (const i of all(g)) { const on = play.includes(i); g.st[i] = on ? 0 : 2; g.hp[i] = health(g.cards[i]); g.hurt[i] = -9; g.heal[i] = 0; g.rush[i] = 0; g.help[i] = null; g.by[i] = {}; g.when[i] = 0; g.round[i] = 0; const a = arm(g.gun[i], g.cards[i]); g.mag[i] = a.mag; g.load[i] = 0; g.heat[i] = 2; const u = uses(g.tool[i], g.cards[i]); g.uses[i] = u.n; g.wait[i] = 0; }

@@ -54,7 +54,7 @@ function plan(g, i, w, r) {
     const d = Math.hypot(o.x - b.x, o.z - b.z); if (!o.up || o.got >= 0 || d > 55 || Math.hypot(o.x - x1, o.z - z1) > r1 - 2) continue; if (q < o.at - 2 && d < 9) { m.path = null; m.why = 'hold'; return; } if (goTo(g, i, N.node(o.x, o.y, o.z), w)) { m.why = 'box'; m.plan = q + 1.4 + r() * 0.8; return; }
   }
   // Where was somebody last? Own eyes first, then what the mates saw.
-  let best = null, v0 = 1e9; for (const [k, from] of [[see, 0], [(g.know || {})[g.team[i]] || {}, 5]]) for (const j in k) { if (g.st[j] !== 0) continue; const o = k[j], old = q - o.at; if (old > 12) continue; const v = Math.hypot(o.x - b.x, o.z - b.z) + old * 3 + from; if (v < v0) { v0 = v; best = o; } }
+  let best = null, v0 = 1e9; for (const [k, from] of [[see, 0], [(g.know || {})[g.team[i]] || {}, 5]]) for (const j in k) { if (g.st[j] !== 0) continue; const o = k[j], old = q - o.at; if (old > 12 || old < 0) continue; const v = Math.hypot(o.x - b.x, o.z - b.z) + old * 3 + from; if (v < v0) { v0 = v; best = o; } }
   if (best && v0 < (m.brave > 0.62 ? 62 : 30) && q > (m.wary || 0)) { if (r() < 0.3) m.wary = q + 3 + r() * 4; const n = N.around(best.x, best.z, 5, r, best.y); if (n >= 0 && goTo(g, i, n, w)) { m.why = 'chase'; m.plan = q + 1.6 + r(); return; } }
   if (m.path && m.k < m.path.length && q < (m.keep || 0)) { m.why = 'roam'; return; }
   if (q < (m.hold || 0)) { m.why = 'hold'; m.path = null; return; }

@@ -102,6 +102,12 @@ test('whoever reaches the supply crate first has more health, a full magazine an
   Object.assign(g.b[m], { x: q.x, z: q.z }); x.tick(4); assert.equal(g.hp[m], 100, 'once and no more'); assert.ok(g.hp[0] > 140, 'it stays on top');
 });
 
+test('computer players forget the round before: nobody runs to where somebody was then', () => {
+  const x = match(1, 'classic', { talk: 10 }), { g } = x; g.places = g.places.map((_, i) => (i % 2 ? 'station' : 'fort')); x.till('play'); const r = g.r; x.tick(200); assert.ok(Object.values(g.know).some((k) => Object.keys(k).length), 'they tell each other whom they see'); for (const k of Object.values(g.know)) for (const j in k) k[j].at = 70; // as if the round had been a long one
+  for (const i of g.team.keys()) if (g.team[i] === 1) g.st[i] = 2; x.till('pick'); x.till('play'); assert.equal(g.r, r + 1); const p = PLACES.find((o) => o.k === g.place);
+  for (let k = 0; k < 100; k++) { x.tick(); for (const i of g.team.keys()) { const m = g.mind[i]; if (i && m.path) assert.ok(Math.hypot(nav.X[m.goal] - p.x, nav.Z[m.goal] - p.z) < p.r * 1.7, `goes to ${nav.X[m.goal]}, ${nav.Z[m.goal]} because of ${m.why}`); } }
+});
+
 test('the storm closes and hurts everybody outside', () => {
   for (const mode of ['classic', 'last', 'duel']) { const x = match(2, mode, { talk: 12 }); x.till('play'); const l = x.g.storm; assert.equal(l.at(-1)[3], 0, 'at the end nothing is safe'); for (let i = 1; i < l.length; i++) { assert.ok(l[i][0] > l[i - 1][0]); assert.ok(l[i][3] <= l[i - 1][3]); assert.ok(Math.hypot(l[i][1] - l[i - 1][1], l[i][2] - l[i - 1][2]) <= l[i - 1][3] + 0.01, 'the next circle lies in the last one'); } }
   const x = match(2), g = field(x); g.storm = [[0, 60, 60, 5], [999, 60, 60, 5]]; const a = g.hp[0]; x.tick(40); assert.ok(g.hp[0] < a - 4); assert.deepEqual(stormAt([[0, 0, 0, 10], [10, 10, 0, 0]], 5), [5, 0, 5]);
