@@ -18,7 +18,7 @@ export const levels = [
   ['Easy', 'Slow, and they often miss. Good for a first try'],
   ['Normal', 'About as good as most people'],
   ['Hard', 'Quick and exact, for people who play a lot'],
-  ['Unbeatable', 'Better than any human. They react in a tenth of a second, hear every step and hardly ever miss'],
+  ['Unbeatable', 'Faster than any human. They react in a tenth of a second, hear your steps and hardly ever miss'],
 ];
 export const rules = {
   plain: ['No cards', 'Everybody stays the same for the whole match'],
