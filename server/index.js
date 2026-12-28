@@ -70,6 +70,7 @@ const handlers = {
     if (m.kind === 'quick') return R.enter(c, R.quick(m.game, mode));
     const room = new R.Room({ game: m.game, mode });
     R.enter(c, room);
+    if (room.cpu && m.level != null) R.lobby(room, c.user, { t: 'opts', level: m.level });
     if (m.kind === 'bots') {
       const want = room.G.modes[mode].seats || Math.min(Math.max(+m.players || (room.G.crowd ? 1 : 2), room.G.modes[mode].least || room.G.min), room.cap);
       while (room.seats.length < want) room.addBot(true);
@@ -90,7 +91,7 @@ const handlers = {
     c.room.speak(c.user.uid, m.text);
   },
   back(c) { const s = c.room?.seats[c.room.seatOf(c.user.uid)]; if (s?.auto) { s.auto = false; s.miss = 0; c.room.plan(); c.room.changed(); } },
-  again: (c) => c.room?.again(),
+  again: (c, m) => c.room?.again(m.stay === true),
   say(c, m) {
     const s = c.room ? c.room.seatOf(c.user.uid) : -1;
     if (s < 0 || c.room.G.phased || !R.PHRASES[m.i] || Date.now() - (c.said || 0) < 1200) return;
@@ -113,7 +114,7 @@ const handlers = {
   },
   ping: (c) => send(c, { t: 'pong' }),
 };
-for (const t of ['bot', 'kick', 'mix', 'opts', 'start']) handlers[t] = (c, m) => { if (c.room) R.lobby(c.room, c.user, m); };
+for (const t of ['bot', 'kick', 'mix', 'opts', 'side', 'start']) handlers[t] = (c, m) => { if (c.room) R.lobby(c.room, c.user, m); };
 
 function hello(c, m) {
   let u = verify(m.init, cfg.token);

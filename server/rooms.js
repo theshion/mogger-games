@@ -4,6 +4,7 @@ import { GAMES, TIME, catalog } from './games/index.js';
 import * as db from './db.js';
 import { log } from './config.js';
 import { pay } from '../public/js/store.js';
+import * as sides from './sides.js';
 
 export const rooms = new Map();
 const rnd = (n) => crypto.randomInt(n);
@@ -35,14 +36,15 @@ export class Room {
   get stale() { return this.away && Date.now() - this.active > 5 * AWAY; } // nobody came for a long time either
   get G() { return GAMES[this.game]; }
   // Games with a crowd: how many can play, computer players included. The seats hold only people there.
-  get sizes() { const { G } = this, n = this.seats.length; return G.crowd ? [...new Set(Array.from({ length: G.max }, (_, i) => G.size(n, this.opts, i + 1)))].filter((x) => x <= G.max) : undefined; }
-  get size() { return this.G.crowd ? this.G.size(this.seats.length, this.opts, this.time) : undefined; }
+  get sizes() { const { G } = this, n = this.seats.length; return this.cpu ? sides.sizes(this) : G.crowd ? [...new Set(Array.from({ length: G.max }, (_, i) => G.size(n, this.opts, i + 1)))].filter((x) => x <= G.max) : undefined; }
+  get size() { return this.cpu ? sides.total(this) : this.G.crowd ? this.G.size(this.seats.length, this.opts, this.time) : undefined; }
   get cap() { return this.G.modes[this.mode].seats || this.G.max; }
   setMode(mode) {
-    const m = Object.hasOwn(this.G.modes, mode) ? mode : 'classic';
+    const m = Object.hasOwn(this.G.modes, mode) ? mode : 'classic', before = this.mode && sides.now(this);
     this.mode = m;
     this.opts = { ...this.G.modes[m].opts };
     this.time = this.opts.time || TIME[this.game];
+    if (this.G.teams) sides.turn(this, before);
   }
   seatOf(uid) { return this.seats.findIndex((s) => s.uid === uid && !s.left); }
   humans() { return this.seats.filter((s) => s.uid && !s.left); }
@@ -61,6 +63,7 @@ export class Room {
       this.seats.splice(i, 1);
     }
     this.seats.push({ uid: user.uid, key: user.key, name: user.name });
+    if (this.cpu) sides.fit(this);
     if (!this.host || this.seatOf(this.host) < 0) this.host = user.uid;
     if (this.pub && this.seats.length === this.cap && this.autoAt - Date.now() > 4000) this.countdown(4000);
     this.changed();
@@ -89,13 +92,15 @@ export class Room {
     const i = this.seats.findIndex((s) => s.uid === uid);
     if (i < 0) return;
     if (this.phase !== 'lobby') { this.seats[i].left = true; this.seats[i].auto = true; } // the seat numbers stay as they are
-    else this.seats.splice(i, 1);
+    else this.unseat(i);
     if (this.host === uid) this.host = this.humans()[0]?.uid || null;
     if (!this.humans().length && !this.chat) return this.close();
     this.changed();
     if (this.phase === 'play') this.plan();
   }
-  addBot(quiet) {
+  unseat(i) { const [s] = this.seats.splice(i, 1); if (this.cpu) sides.gone(this, s); }
+  addBot(quiet, side) {
+    if (this.cpu) { sides.add(this, side); if (!quiet) this.changed(); return; }
     if (this.G.crowd) { const more = this.sizes.find((x) => x > this.size); if (!more) fail('The table is full'); this.time = more; if (!quiet) this.changed(); return; }
     if (this.seats.length >= this.cap) fail('The table is full');
     const name = this.G.autoFill ? 'Runner ' + String(this.seats.length + 1).padStart(2, '0') : BOTS.find((n) => !this.seats.some((s) => s.bot && s.name === n));
@@ -116,8 +121,9 @@ export class Room {
     if (n > this.G.max) fail('Too many players');
     clearTimeout(this.autoTimer); this.autoAt = 0;
     for (const s of this.seats) { s.auto = false; s.miss = 0; s.left = false; }
+    if (this.cpu) sides.fit(this);
     this.phase = 'play'; this.result = null; this.round++;
-    this.g = this.G.create(n, this.G.phased ? { ...this.opts, talk: this.time, ...(this.G.wire && this.seats.some((s) => s.chat) ? { chat: true } : {}) } : this.opts, rnd, this.G.phased && !this.opts.fair ? this.seats.map((s) => (s.uid ? db.gear(s.uid) : [])) : []);
+    this.g = this.G.create(n, this.G.phased ? { ...this.opts, talk: this.time, ...(this.cpu ? { cpu: this.cpu, ...(sides.now(this).alone ? {} : { sides: this.seats.map((s) => s.side) }) } : {}), ...(this.G.wire && this.seats.some((s) => s.chat) ? { chat: true } : {}) } : this.opts, rnd, this.G.phased && !this.opts.fair ? this.seats.map((s) => (s.uid ? db.gear(s.uid) : [])) : []);
     if (this.G.live) this.g.names = this.seats.map((s) => s.name);
     this.step = null; this.settle();
     this.plan(1200);
@@ -287,13 +293,15 @@ export class Room {
     try { db.record(rows); } catch (e) { log('result not saved', e.message); }
     this.seats.forEach((s) => { if (!s.uid) return; const u = db.user(s.uid); if (u) s.lvl = db.level(u.xp).n; });
   }
-  again() {
+  // stay: back to the lobby, also alone, to change something
+  again(stay) {
     if (this.phase !== 'end') return;
     if (this.chat && [...rooms.values()].some((r) => r !== this && r.chat?.id === this.chat.id && r.game === this.game && r.phase !== 'end')) fail('Your group already has a new table for this game');
-    this.seats = this.seats.filter((s) => (s.bot && !this.G.autoFill) || (!s.left && (s.chat || s.dm || this.online(s.uid))));
+    const here = (s) => (s.bot && !this.G.autoFill) || (!s.left && (s.chat || s.dm || this.online(s.uid)));
+    for (let i = this.seats.length - 1; i >= 0; i--) if (!here(this.seats[i])) this.unseat(i);
     Object.assign(this, { phase: 'lobby', g: null, result: null, pub: false, active: Date.now() });
     if (this.seatOf(this.host) < 0) this.host = this.humans()[0]?.uid || null;
-    if (this.humans().length === 1 && this.seats.length >= (this.G.modes[this.mode].seats || this.G.modes[this.mode].least || this.G.min) && !this.chat) return this.start(); // alone with the computer: straight on
+    if (!stay && this.humans().length === 1 && this.seats.length >= (this.G.modes[this.mode].seats || this.G.modes[this.mode].least || this.G.min) && !this.chat) return this.start(); // alone with the computer: straight on
     this.changed();
   }
   close(text) {
@@ -309,8 +317,8 @@ export class Room {
   view(user, ev = []) {
     const you = this.seatOf(user.uid);
     return {
-      t: 'room', code: this.code, game: this.game, mode: this.mode, opts: this.opts, time: this.time, pub: this.pub, phase: this.phase, cap: this.cap, ...(this.G.crowd && this.phase === 'lobby' ? { size: this.size, sizes: this.sizes } : {}), seq: this.seq, round: this.round, you, host: this.host === user.uid,
-      seats: this.seats.map((s) => ({ key: s.key, name: s.name, bot: !!s.bot, auto: !!s.auto, left: !!s.left, on: !!s.bot || !!s.chat || !!s.dm || this.online(s.uid), host: !!s.uid && s.uid === this.host })),
+      t: 'room', code: this.code, game: this.game, mode: this.mode, opts: this.opts, time: this.time, pub: this.pub, phase: this.phase, cap: this.cap, ...(this.G.crowd && this.phase === 'lobby' ? { size: this.size, sizes: this.sizes, ...(this.cpu ? { sides: this.cpu, level: this.level } : {}) } : {}), seq: this.seq, round: this.round, you, host: this.host === user.uid,
+      seats: this.seats.map((s) => ({ key: s.key, name: s.name, bot: !!s.bot, auto: !!s.auto, left: !!s.left, on: !!s.bot || !!s.chat || !!s.dm || this.online(s.uid), host: !!s.uid && s.uid === this.host, side: s.side })),
       g: this.g ? this.G.view(this.g, you) : null, ev: ev.map((e) => this.G.seen(e, you, this.g)).filter(Boolean), group: !!this.chat, simple: !!this.G.wire && this.seats.some((s) => s.chat), vc: this.G.pulse && this.chat?.name ? `https://t.me/${this.chat.name}?videochat` : undefined,
       ends: this.turnEnds ? Math.max(0, this.turnEnds - Date.now()) : 0, total: this.turnTime, starts: this.autoAt ? Math.max(0, this.autoAt - Date.now()) : 0,
       result: this.result, xp: this.xp?.[you] || 0, coins: this.coins?.[you] || 0, watching: Math.max(0, new Set([...this.watch].filter((c) => this.seatOf(c.user.uid) < 0).map((c) => c.user.uid)).size),
@@ -355,20 +363,27 @@ export function quick(game, mode) {
 
 export function lobby(room, user, m) {
   if (room.phase !== 'lobby') fail('The game has started');
+  for (const k of ['i', 'to', 'side', 'level']) if (!Number.isInteger(m[k]) || m[k] < 0) m[k] = null; // places are numbers, nothing else
+  if (m.t === 'side' && m.i == null) { // everybody picks the own side
+    const s = room.seats[room.seatOf(user.uid)]; if (!s) fail('Join the table first');
+    if (!room.cpu || room.pub) return; room.seen(user.uid); room.active = Date.now(); sides.move(room, s, m.to); return room.changed();
+  }
   if (room.host !== user.uid) {
     if (!room.away) fail('Only the host or a group admin can do that. If the host is away for 2 minutes, anybody at the table can');
     if (room.seatOf(user.uid) < 0) fail('Join the table first');
     room.host = user.uid;
   }
   room.seen(user.uid); room.active = Date.now();
-  if (m.t === 'bot') return room.addBot();
+  if (m.t === 'bot') return room.addBot(false, m.side);
   if (m.t === 'start') return room.start();
-  if (m.t === 'kick') {
+  if (m.t === 'side') { if (room.cpu && room.seats[m.i]) sides.move(room, room.seats[m.i], m.to); }
+  else if (m.t === 'kick' && m.side != null) { if (room.cpu) sides.drop(room, m.side, m.i); }
+  else if (m.t === 'kick') {
     const s = room.seats[m.i];
     if (!s || s.uid === user.uid) return;
-    room.seats.splice(m.i, 1);
+    room.unseat(m.i);
     for (const c of [...room.watch]) if (s.uid && c.user.uid === s.uid) { room.watch.delete(c); c.room = null; hooks.send(c, { t: 'closed', text: 'The host removed you from the table' }); }
-  } else if (m.t === 'mix') room.seats.sort(() => rnd(3) - 1);
+  } else if (m.t === 'mix') { if (room.cpu) sides.mix(room, rnd, m.one === true); else room.seats.sort(() => rnd(3) - 1); }
   else if (m.t === 'opts') {
     if (typeof m.mode === 'string') {
       const seats = room.G.modes[Object.hasOwn(room.G.modes, m.mode) ? m.mode : 'classic'].seats || room.G.max;
@@ -377,7 +392,8 @@ export function lobby(room, user, m) {
       while (room.seats.length > room.cap) room.seats.splice(room.seats.findLastIndex((s) => s.bot), 1);
     }
     if (m.rule && Object.hasOwn(room.G.rules, m.rule)) { if (room.opts[m.rule]) delete room.opts[m.rule]; else room.opts[m.rule] = true; }
-    if ((room.sizes || room.G.times || TIMES).includes(m.time)) room.time = m.time;
+    if ((room.sizes || room.G.times || TIMES).includes(m.time)) { if (room.cpu) sides.resize(room, m.time); else room.time = m.time; }
+    if (room.cpu && m.level != null) sides.level(room, m.level, m.side, m.i);
   }
   room.changed();
 }
@@ -395,13 +411,13 @@ setInterval(() => {
 
 export function save() {
   db.kvSet('rooms', [...rooms.values()].filter((r) => r.phase === 'play' || (r.phase === 'lobby' && !r.pub)).map((r) => {
-    const { code, game, mode, opts, time, host, chat, seats, phase, g, seq, round } = r;
-    return { code, game, mode, opts, time, host, chat, seats, phase, g, seq, round };
+    const { code, game, mode, opts, time, host, chat, seats, phase, g, seq, round, cpu, level } = r;
+    return { code, game, mode, opts, time, host, chat, seats, phase, g, seq, round, cpu, level };
   }));
 }
 export function load() {
   for (const s of db.kvGet('rooms') || []) {
-    try { const r = new Room(s); Object.assign(r, { opts: s.opts, time: s.time, seats: s.seats, phase: s.phase, g: s.g, seq: s.seq, round: s.round }); if (r.phase === 'play') r.plan(8000); } catch (e) { log('table not restored', e.message); }
+    try { const r = new Room(s); Object.assign(r, { opts: s.opts, time: s.time, seats: s.seats, phase: s.phase, g: s.g, seq: s.seq, round: s.round, cpu: s.cpu, level: s.level }); if (r.G.teams) sides.fit(r); if (r.phase === 'play') r.plan(8000); } catch (e) { log('table not restored', e.message); }
   }
   db.kvSet('rooms', []);
 }

@@ -11,6 +11,7 @@ import * as cutline from './show/client.js';
 import * as hollow from './hollow.js';
 import * as last from './last.js';
 import * as respawn from './respawn.js';
+import * as sides from './sides.js';
 import { steer, focusOn } from './keys.js';
 import { canFill, filled, onFill, swap, enter, leave as shrink } from './wide.js';
 
@@ -144,9 +145,9 @@ function pick(k) {
   const g = S.games[k];
   S.mode[k] ||= 'classic';
   const draw = () => {
-    const go = (kind, n) => { closeSheet(); buzz(); send({ t: 'create', game: k, mode: S.mode[k], kind, players: n }); };
+    const go = (kind, n, level) => { closeSheet(); buzz(); send({ t: 'create', game: k, mode: S.mode[k], kind, players: n, level }); };
     const low = () => g.modes[S.mode[k]].least || g.min;
-    const bots = () => k === 'cutline' ? go('bots', 30) : (g.modes[S.mode[k]].seats || g.crowd ? go('bots') : sheet([h('h2', null, 'How many players?'), h('div.nums', null, Array.from({ length: g.max - low() + 1 }, (_, i) => h('button.btn', { onclick: () => go('bots', low() + i) }, low() + i))), h('p.small', null, 'You and the computer')], { w: k }));
+    const bots = () => k === 'cutline' ? go('bots', 30) : g.levels ? sheet([h('h2', null, 'How good should they be?'), h('div.list', null, g.levels.map(([a, b], i) => h('button.opt', { onclick: () => go('bots', undefined, i) }, h('div.grow', null, h('b', null, a), h('div.small.dim', null, b)), icon('play')))), h('button.btn', { style: { 'margin-top': '10px' }, onclick: () => go('friends') }, 'Choose the teams first')], { w: k }) : (g.modes[S.mode[k]].seats || g.crowd ? go('bots') : sheet([h('h2', null, 'How many players?'), h('div.nums', null, Array.from({ length: g.max - low() + 1 }, (_, i) => h('button.btn', { onclick: () => go('bots', low() + i) }, low() + i))), h('p.small', null, 'You and the computer')], { w: k }));
     fill(box,
       h('div.tile', { 'data-w': k }, h('b', null, g.title), h('button.how', { onclick: () => howTo(k) }, icon('rules'), 'How to play')),
       ...Object.entries(g.modes).map(([id, x]) => h('button.mode', { cls: id === S.mode[k] ? 'on' : '', onclick: () => { S.mode[k] = id; buzz('tick'); draw(); } }, h('i'), h('div.grow', null, h('b', null, x.name), h('span', null, x.about)))),
@@ -213,14 +214,15 @@ HOW.last = ['A show for up to 30 contestants in ten arenas. After each round som
 HOW.respawn = ['A shooter in a desert city with one life a round. The last team standing wins the round, and nobody comes back before the next one.',
   ['Before a round', 'Take one of the cards, a weapon and a tool. All of them are free from the first round. Cards stay with you for the whole match, and whoever lost gets four to choose from.'],
   ['On a phone', 'Your left thumb runs, your right thumb looks around. Your weapon fires by itself when the crosshair is on somebody. The big button fires too. You can turn all of this off in the settings.'],
-  ['On a computer', 'W, A, S and D run, the mouse aims and fires, space jumps, shift slides, E uses your tool, R reloads, M opens the map. Only a mouse? The right button runs forward, the wheel jumps and slides, the middle button uses the tool.'],
+  ['On a computer', 'W, A, S and D run, the mouse aims and fires, space jumps, shift slides, E uses your tool, R reloads, M opens the map. The keys minus and plus change how fast the mouse turns you. Only a mouse? The right button runs forward, the wheel jumps and slides, the middle button uses the tool.'],
   ['Moving fast', 'Slide while you run, jump out of the slide, and jump at a ledge to pull yourself up. Roofs are open to everybody.'],
   ['Down', 'In a team you are not out at once. For 22 seconds a teammate can pick you up by standing close to you.'],
   ['The city', 'Eighteen places, from the old stepwell to a railway station, a fort, a lake and a fair. Every round is somewhere else. Cloth roofs throw you up when you jump on them.'],
   ['The storm', 'After half a minute the sand closes in. Stay inside the circle on your map.'],
   ['The supply crate', 'A big lantern lowers a crate into the city, a yellow sign shows where. Whoever reaches it first gets 50 extra health, a full magazine and the tool back.'],
   ['The modes', 'Team elimination: first to five rounds. Short match: first to three. Last one standing: everybody alone in the whole city. Squads: teams of three. Winner stays: one against one while the others watch.'],
-  ['Few people?', 'You can start alone. Computer players fill the teams.']];
+  ['Teams', 'Pick your team in the lobby. Teams can be of any size, so all of you can also play together against the computer.'],
+  ['Computer players', 'They take the free places. The host chooses how good they are, all of them or one by one: Easy, Normal, Hard or Unbeatable. You can also start alone.']];
 const howTo = (k) => sheet([h('h2', null, `How to play ${S.games[k].title}`), HOW[k].map((p) => h('p', null, Array.isArray(p) ? [h('b', null, `${p[0]}: `), p[1]] : p)), k === 'mafia' && mafia.allRoles(), h('button.btn', { onclick: closeSheet }, 'Got it')], { w: k });
 
 function loadTop() { S.top.list = null; send({ t: 'top', game: S.top.game, span: S.top.span }); }
@@ -276,14 +278,14 @@ function lobby(v) {
     h('div.scroll', null, h('div.lob', null, h('div', null,
       v.pub ? h('p.note', { style: { 'text-align': 'center', margin: '14px 0' } }, 'Looking for players') : [tile(v.code.slice(0, 8)), h('div.two', null, h('button.btn.bone', { onclick: () => share(v.code) }, icon('share'), 'Invite'), h('button.btn', { onclick: () => copy(`${S.link}r_${v.code}`) }, icon('copy'), 'Copy link'))],
       v.game === 'air' && !v.pub && h('div.vc', null, h('img', { src: '/img/air-mic.webp', alt: '' }), h('div.grow', null, h('b', null, 'Get into the voice chat first'), h('p', null, v.simple ? 'You win by talking. Somebody here plays in the group chat, so you get the rounds that work there.' : 'You win by talking. Every phone shows something different.')), v.vc && h('button.btn', { onclick: () => { const t = tg(); t?.openTelegramLink ? t.openTelegramLink(v.vc) : open(v.vc); } }, 'Open')),
-      v.game === 'cutline' ? cutline.seats(v, send) : h('div.seats', null, v.seats.map(seat), g.crowd ? computers(v, opt) : Array.from({ length: Math.min(free, Math.max(8, Math.ceil((v.seats.length + 1) / 4) * 4) - v.seats.length) }, () => (v.host && !v.pub ? h('button.seat.none', { onclick: () => { buzz('tick'); send({ t: 'bot' }); } }, h('div.ava', { style: { '--s': '56px' } }, icon('plus')), h('div.tag', null, 'Add computer')) : h('div.seat.none', null, h('div.ava', { style: { '--s': '56px' } }), h('div.tag', null, 'Empty'))))),
-      g.crowd && h('p.note', { style: { 'text-align': 'center', 'text-wrap': 'balance', margin: '2px 0 12px' } }, `${v.game === 'respawn' ? respawn.crowd(v) : `${v.size} contestants`}. ${v.size > v.seats.length ? 'Computer players make room when friends join' : 'No computer players'}`)), h('div', null,
+      v.game === 'cutline' ? cutline.seats(v, send) : v.sides ? sides.lineup(v, g, send, () => S.room) : h('div.seats', null, v.seats.map(seat), g.crowd ? computers(v, opt) : Array.from({ length: Math.min(free, Math.max(8, Math.ceil((v.seats.length + 1) / 4) * 4) - v.seats.length) }, () => (v.host && !v.pub ? h('button.seat.none', { onclick: () => { buzz('tick'); send({ t: 'bot' }); } }, h('div.ava', { style: { '--s': '56px' } }, icon('plus')), h('div.tag', null, 'Add computer')) : h('div.seat.none', null, h('div.ava', { style: { '--s': '56px' } }), h('div.tag', null, 'Empty'))))),
+      g.crowd && h('p.note', { style: { 'text-align': 'center', 'text-wrap': 'balance', margin: '2px 0 12px' } }, `${v.game === 'respawn' ? respawn.crowd(v) : `${v.size} contestants`}. ${v.size > v.seats.length ? 'Computer players make room when friends join' : 'No computer players'}`), v.sides && v.host && !v.pub && sides.levels(v, g, send)), h('div', null,
       v.pub ? h('div.mode.on', null, h('i'), h('div.grow', null, h('b', null, m.name), h('span', null, m.about))) : [
         h('h2.sec', null, 'Mode'),
         v.host ? h('div.chips', null, Object.entries(g.modes).map(([k, x]) => h('button.chip', { cls: k === v.mode ? 'on' : '', onclick: () => opt({ mode: k }) }, x.name))) : h('div.chips', null, h('span.chip.on', { style: { 'line-height': '38px' } }, m.name)),
         h('p.small.dim', { style: { margin: '8px 0 0' } }, m.about),
-        v.game !== 'cutline' && [h('h2.sec', null, g.timeName || 'Seconds a turn'),
-        h('div.chips', null, (!g.crowd ? g.times || S.times : v.sizes.length < 9 ? v.sizes : [...new Set([v.sizes[0], ...g.times.filter((t) => v.sizes.includes(t))])]).filter((t) => v.host || t === (v.size || v.time)).map((t) => h('button.chip', { cls: t === (v.size || v.time) ? 'on' : '', disabled: !v.host, onclick: () => opt({ time: t }) }, t))),
+        v.game !== 'cutline' && [(v.host || !v.sides) && [h('h2.sec', null, g.timeName || 'Seconds a turn'),
+        h('div.chips', null, (!g.crowd ? g.times || S.times : v.sizes.length < 9 ? v.sizes : [...new Set([v.sizes[0], ...g.times.filter((t) => v.sizes.includes(t))])]).filter((t) => v.host || t === (v.size || v.time)).map((t) => h('button.chip', { cls: t === (v.size || v.time) ? 'on' : '', disabled: !v.host, onclick: () => opt({ time: t }) }, t)))],
         h('h2.sec', null, 'House rules'),
         h('div.list', null, Object.entries(g.rules).filter(([k]) => !(team && k === 'places') && (k !== 'quiet' || v.group)).map(([k, [a, b]]) => h('button.opt', { cls: v.opts[k] ? 'on' : '', disabled: !v.host, onclick: () => opt({ rule: k }) }, h('div.grow', null, h('b', null, a), h('div.small.dim', null, b)), h('i.sw'))))],
       ]))),
@@ -381,7 +383,7 @@ function result(v) {
       h('div.list', null, r.flatMap((x) => x.seats.map((s) => h('div.li', { cls: s === v.you ? 'me' : '' }, B.headline ? '' : h('div.num', null, x.place), B.badge ? B.badge(s) : ava(v.seats[s], 38), h('div.grow', null, h('div.cut', null, h('b', null, v.seats[s].name)), h('div.small.dim', null, B.badge ? B.score(v.g, s) : B.headline ? B.score(v.g, s) : v.seats[s].left ? 'Left' : v.seats[s].bot ? 'Computer' : B.score?.(v.g, s) || '')))))),
       B.extra?.(v),
     ),
-    h('div.foot', null, h('div.two', null, h('button.btn', { onclick: leave }, 'Home'), h('button.btn.red', { onclick: () => { buzz(); send({ t: 'again' }); } }, 'Play again'))),
+    h('div.foot', null, h('div.two', null, h('button.btn', { onclick: leave }, 'Home'), S.games[v.game].levels && v.host && v.seats.filter((s) => !s.left).length < 2 && h('button.btn', { onclick: () => { buzz(); send({ t: 'again', stay: true }); } }, 'Teams'), h('button.btn.red', { onclick: () => { buzz(); send({ t: 'again' }); } }, 'Play again'))),
   ));
 }
 

@@ -5,7 +5,7 @@ import { headline, why, score, WHERE } from './respawn/text.js';
 export { headline, why, score };
 export const wide = true; // on a computer it takes the whole screen
 // What the lobby says about empty places.
-export const crowd = (v) => (v.opts.duel ? 'Two play, the others watch and wait for their turn' : v.opts.squad ? `${v.size / 3} squads of three` : v.opts.solo ? `${v.size} players, everybody alone` : `${v.size / 2} against ${v.size / 2}`);
+export const crowd = (v) => (v.opts.duel ? 'Two play, the others watch and wait for their turn' : v.opts.squad ? `${v.size / 3} squads of three` : v.opts.solo ? `${v.size} players, everybody alone` : v.sides.map((l, t) => l.length + v.seats.filter((s) => s.side === t).length).join(' against '));
 export function finale(v) { // the score, and under it who had which round
   const g = v.g, t = g.winner, log = g.log || [], sides = g.K === 2 && !g.opts.duel, home = g.you >= 0 ? g.team[g.you] : t, short = (k) => WHERE[k].replace('The ', '').replace(/^./, (x) => x.toUpperCase());
   return h('div.nr-end', null, h('div.nr-fin', null, sides ? [h('b', null, g.score[t]), h('i'), h('b', null, g.score[1 - t])] : h('b', null, g.score[t], h('span', null, g.opts.need ? 'rounds' : 'points'))),

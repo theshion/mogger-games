@@ -13,8 +13,14 @@ export const modes = {
   squads: { name: 'Squads', about: 'Teams of three. Three rounds, each in another part of the city, the last one in all of it', opts: { squad: 3, rounds: 3 } },
   duel: { name: 'Winner stays', about: 'One against one while the others watch. First to five wins', opts: { duel: true, need: 5, time: 2 } },
 };
+// How good a computer player is. The last one is better than any human being.
+export const levels = [
+  ['Easy', 'Slow, and they often miss. Good for a first try'],
+  ['Normal', 'About as good as most people'],
+  ['Hard', 'Quick and exact, for people who play a lot'],
+  ['Unbeatable', 'Better than any human. They react in a tenth of a second, hear every step and hardly ever miss'],
+];
 export const rules = {
-  tough: ['Tough opponents', 'The computer players aim better and react faster'],
   plain: ['No cards', 'Everybody stays the same for the whole match'],
   same: ['Same weapon for all', 'Every round everybody gets the same one, drawn by lot'],
 };
@@ -32,18 +38,22 @@ export function size(n, opts, want) {
   if (opts.squad) return Math.max(9, Math.ceil(Math.max(n, want || 12) / opts.squad) * opts.squad);
   return opts.solo ? Math.max(6, n, want || 12) : Math.max(2, 2 * Math.ceil(Math.max(n, want || 10) / 2));
 }
+// The sides somebody can choose in the lobby: two teams of any size, or whole squads. Nothing to choose when everybody is alone.
+export const teams = (opts, N) => (opts.solo || opts.duel ? null : opts.squad ? { k: N / opts.squad, each: opts.squad } : { k: 2 });
 setTimeout(() => bots.warm(), 1500).unref(); // once, soon after the start, and on the side: nobody's game has to wait for it
-export function create(n, opts, rnd) {
+// sides: which side everybody plays for, cpu: how good the computer players of each side are. Without them people are spread by lot.
+export function create(n, { sides, cpu, ...opts }, rnd) {
   bots.warm();
-  const N = size(n, opts, opts.talk), r = () => rnd(1e6) / 1e6;
+  const N = sides ? n + cpu.flat().length : size(n, opts, opts.talk), r = () => rnd(1e6) / 1e6;
   const mix = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }, ids = Array.from({ length: N }, (_, i) => i);
   // Real people are spread over the teams first, computer players fill the rest.
-  const K = opts.solo || opts.duel ? N : opts.squad ? N / opts.squad : 2, team = Array(N), order = [...mix(ids.slice(0, n)), ...ids.slice(n)], free = opts.together ? null : 1;
-  order.forEach((i, k) => { team[i] = K === N ? i : free ? k % K : 0; });
+  const K = opts.solo || opts.duel ? N : sides ? cpu.length : opts.squad ? N / opts.squad : 2; let team = Array(N);
+  if (sides) team = [...sides, ...cpu.flatMap((l, t) => l.map(() => t))]; else [...mix(ids.slice(0, n)), ...ids.slice(n)].forEach((i, k) => { team[i] = K === N ? i : k % K; });
+  const lvl = ids.map((i) => (i < n ? 1 : cpu?.flat()[i - n] ?? 1)); // the computer also plays for somebody who has gone, as well as most people do
   const g = { n, N, K, opts, team, names: [], bots: mix(NAMES), r: -1, of: opts.rounds || opts.need * 2 - 1, places: route(mix), place: null, zone: null, been: [], flip: 0, seed: rnd(1e9), now: 0, q: 0, phase: 'board', until: BOARD, in: [], storm: null, score: Array(K).fill(0),
     b: ids.map(() => body(0, 0, 0)), yaw: ids.map(() => 0), pitch: ids.map(() => 0), warp: ids.map(() => 1), auto: ids.map((i) => i >= n), st: ids.map(() => 2), hp: ids.map(() => 100), hurt: ids.map(() => -9), flag: ids.map(() => 0),
     gun: ids.map(() => rnd(GUNS.length)), tool: ids.map(() => rnd(TOOLS.length)), cards: ids.map(() => []), offer: ids.map(() => null), took: ids.map(() => false), mag: ids.map(() => 0), load: ids.map(() => 0), heat: ids.map(() => 0), uses: ids.map(() => 0), wait: ids.map(() => 0), heal: ids.map(() => 0), rush: ids.map(() => 0), help: ids.map(() => null), life: ids.map(() => 0), by: ids.map(() => ({})), room: ids.map(() => 3), rise: ids.map(() => 3), hist: ids.map(() => []),
-    skill: ids.map(() => Math.min(0.98, 0.25 + r() * 0.5 + (opts.tough ? 0.3 : 0))), mind: ids.map(() => ({})), walls: [], smoke: [], shells: [], box: [], serial: 1, fx: [], fxq: [], rdy: [], over: false, winner: null, won: null, when: ids.map(() => 0), queue: opts.duel ? mix(ids) : null, pair: null,
+    lvl, skill: ids.map((i) => [0, 0.25, 0.5, 0.75][lvl[i]] + r() * [0.5, 0.5, 0.5, 0.25][lvl[i]]), mind: ids.map(() => ({})), walls: [], smoke: [], shells: [], box: [], serial: 1, fx: [], fxq: [], rdy: [], over: false, winner: null, won: null, when: ids.map(() => 0), queue: opts.duel ? mix(ids) : null, pair: null,
     stat: ids.map(() => ({ out: 0, down: 0, dmg: 0, help: 0, up: 0, died: 0, head: 0, pts: 0, wins: 0 })), round: ids.map(() => 0), last: null, order: [], log: [], notes: [] };
   if (wide(g)) g.zone = zone(g, r); return g;
 }
@@ -122,7 +132,7 @@ export function reload(g, s) { const a = arm(g.gun[s], g.cards[s]); if (g.load[s
 function shot(g, s, f) {
   if (g.st[s] !== 0 || g.phase !== 'play') return; const a = arm(g.gun[s], g.cards[s]); if (g.heat[s] < 1 || g.load[s] > g.q || g.mag[s] <= 0) return;
   const [t, yaw, pitch] = f; if (![t, yaw, pitch].every(Number.isFinite) || Math.abs(pitch) > 1.57) return;
-  g.heat[s]--; g.mag[s]--; g.fxq.push(['s', s, Math.round(yaw * 1000), Math.round(pitch * 1000)]);
+  g.heat[s]--; g.mag[s]--; (g.bang ||= [])[s] = g.q; g.fxq.push(['s', s, Math.round(yaw * 1000), Math.round(pitch * 1000)]);
   if (a.shell) return shell(g, s, 'boom', yaw, pitch, a.shell.v);
   const b = g.b[s], w = world(g), o = [b.x, eye(b), b.z], at = Math.max(g.q - 0.6, Math.min(g.q, t / 1000)); let left = a.pellets || 1;
   for (let k = 3; k + 2 < f.length && k < 3 + 3 * 8; k += 3) {
@@ -212,7 +222,7 @@ export function tick(g, dt, rnd, auto = []) {
   if (g.now < g.until) return ev;
   if (g.now < LOAD && late(g).length) { g.until = g.now + 500; return ev; }
   if (g.phase === 'board') { offers(g, rnd); g.phase = 'pick'; g.until = g.now + PICK; g.rdy = []; ev.push({ e: 'pick' }); }
-  else if (g.phase === 'pick') { for (const i of all(g)) if (g.offer[i] && !g.took[i]) take(g, i, rnd(g.offer[i].length)); open(g, rnd); ev.push({ e: 'round' }); }
+  else if (g.phase === 'pick') { for (const i of all(g)) if (g.offer[i] && !g.took[i]) take(g, i, bots.choose(g, i, rnd)); open(g, rnd); ev.push({ e: 'round' }); }
   else if (g.phase === 'ready') { g.phase = 'play'; g.q = 0; g.until = g.now + 9e5; ev.push({ e: 'go' }); }
   else if (g.phase === 'after') {
     if (g.winner != null) { g.phase = 'crown'; g.until = g.now + CROWN; crown(g); ev.push({ e: 'crown' }); }
@@ -223,7 +233,7 @@ export function tick(g, dt, rnd, auto = []) {
 function offers(g, rnd) { // three cards for everybody, four for those who lost the round. None before the first round
   if (g.opts.same) { const k = rnd(GUNS.length); g.gun = g.gun.map(() => k); }
   for (const i of all(g)) {
-    g.took[i] = false; g.offer[i] = null; if (i >= g.n) { if (!g.opts.same) g.gun[i] = [0, 0, 1, 1, 2, 3, 4, 4, 5, 6, 7][rnd(11)]; g.tool[i] = rnd(TOOLS.length); }
+    g.took[i] = false; g.offer[i] = null; if (i >= g.n) { const [gun, tool] = bots.bag(g, i, rnd); if (!g.opts.same) g.gun[i] = gun; g.tool[i] = tool; }
     if (g.r < 0 || g.opts.plain) continue; const pool = CARDS.filter((k) => (k.more ? g.cards[i].filter((q) => q === k.k).length < 3 : !have(g.cards[i], k.k)) && !(k.team && g.K === g.N)), o = [], n = g.last && g.last.team !== g.team[i] && !g.opts.solo ? 4 : 3;
     while (o.length < n && pool.length) o.push(pool.splice(rnd(pool.length), 1)[0].k); g.offer[i] = o;
   }
@@ -234,7 +244,7 @@ function gaze(w, x, y, z, yaw) { let best = yaw, top = -99; for (let k = 0; k < 
 // A start place near a point, up to a few steps from the wall. used: places that are already taken
 function stand(w, x, y, z, tx, tz, used, near = 1) { let best = null; for (const d of [0, 1.3, 2.6, 3.6]) { const a = Math.atan2(tx - x, tz - z), s = bots.spot(x + Math.sin(a) * d, y, z + Math.cos(a) * d); if ((d && Math.abs(s[1] - y) > 0.6) || used.some((u) => Math.hypot(u[0] - s[0], u[2] - s[2]) < near)) continue; const [dir, v] = gaze(w, s[0], y, s[2], Math.atan2(tx - s[0], tz - s[2])); if (!best || v - d * 4 > best[3]) best = [s, dir, v, v - d * 4]; } if (!best) return stand(w, x, y, z, tx, tz, used, near - 0.35); used.push(best[0]); return best; }
 function open(g, rnd) { // the next round: everybody to their place, all bags full
-  const r = () => rnd(1e6) / 1e6; g.r++; g.q = 0; g.phase = 'ready'; g.until = g.now + READY; g.know = {}; g.walls = []; g.smoke = []; g.shells = []; g.fxq = []; g.last = null; g.sum = false; g.flip = rnd(2); g.seed = rnd(1e9); g.loose = all(g).map(() => 0);
+  const r = () => rnd(1e6) / 1e6; g.r++; g.q = 0; g.phase = 'ready'; g.until = g.now + READY; g.know = {}; g.walls = []; g.smoke = []; g.shells = []; g.fxq = []; g.last = null; g.sum = false; g.bang = []; g.flip = rnd(2); g.seed = rnd(1e9); g.loose = all(g).map(() => 0);
   const w = world(g), city = wide(g); if (city) { g.been ||= []; g.zone ||= zone(g, r); g.been.push(g.zone.k); } g.place = city ? 'city' : g.places[g.r % g.places.length]; g.storm = makeStorm(g, r); g.box = crates(g, r);
   let play = all(g); if (g.opts.duel) { g.pair = [g.queue[0], g.queue[1]]; play = g.pair; }
   for (const i of all(g)) { const on = play.includes(i); g.st[i] = on ? 0 : 2; g.hp[i] = health(g.cards[i]); g.hurt[i] = -9; g.heal[i] = 0; g.rush[i] = 0; g.help[i] = null; g.by[i] = {}; g.when[i] = 0; g.round[i] = 0; const a = arm(g.gun[i], g.cards[i]); g.mag[i] = a.mag; g.load[i] = 0; g.heat[i] = 2; const u = uses(g.tool[i], g.cards[i]); g.uses[i] = u.n; g.wait[i] = 0; }

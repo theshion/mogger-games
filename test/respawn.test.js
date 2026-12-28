@@ -176,7 +176,7 @@ test('how many play: teams stay even, squads are whole, and nobody is left over'
 test('the lobby: computer players are added and taken away, and make room for a friend', async (t) => {
   const { Room, enter, lobby } = await import('../server/rooms.js'), room = new Room({ game: 'respawn', mode: 'classic' }), who = (i) => ({ uid: `t${i}`, key: `t${i}`, name: `P${i}` }), a = who(1), b = who(2), con = (user) => ({ user, room: null }); t.after(() => room.close());
   enter(con(a), room); assert.deepEqual([room.seats.length, room.size], [1, 10]); assert.deepEqual(room.sizes, [2, 4, 6, 8, 10, 12]);
-  lobby(room, a, { t: 'bot' }); assert.deepEqual([room.seats.length, room.size], [1, 12]); assert.throws(() => lobby(room, a, { t: 'bot' }), /full/);
+  lobby(room, a, { t: 'bot' }); assert.deepEqual([room.seats.length, room.size], [1, 11]); lobby(room, a, { t: 'bot' }); assert.equal(room.size, 12); assert.throws(() => lobby(room, a, { t: 'bot' }), /full/);
   lobby(room, a, { t: 'opts', time: 2 }); assert.equal(room.size, 2); lobby(room, a, { t: 'opts', time: 3 }); assert.equal(room.size, 2, 'no team with one more'); enter(con(b), room); assert.deepEqual([room.seats.length, room.size], [2, 2]); assert.equal(room.view(b).size, 2);
   assert.throws(() => lobby(room, b, { t: 'opts', time: 8 }), /host/); lobby(room, a, { t: 'opts', mode: 'duel' }); assert.equal(room.size, 2); lobby(room, a, { t: 'bot' }); assert.equal(room.size, 3); lobby(room, a, { t: 'start' }); assert.deepEqual([room.g.n, room.g.N], [2, 3]);
 });
