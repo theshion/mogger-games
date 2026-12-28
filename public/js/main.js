@@ -208,6 +208,7 @@ HOW.respawn = ['A shooter in a desert city with one life a round. The last team 
   ['On a computer', 'W, A, S and D run, the mouse aims and fires, space jumps, shift slides, E uses your tool, R reloads, M opens the map. Only a mouse? The right button runs forward, the wheel jumps and slides, the middle button uses the tool.'],
   ['Moving fast', 'Slide while you run, jump out of the slide, and jump at a ledge to pull yourself up. Roofs are open to everybody.'],
   ['Down', 'In a team you are not out at once. For 22 seconds a teammate can pick you up by standing close to you.'],
+  ['The city', 'Eighteen places, from the old stepwell to a railway station, a fort, a lake and a fair. Every round is somewhere else. Cloth roofs throw you up when you jump on them.'],
   ['The storm', 'After half a minute the sand closes in. Stay inside the circle on your map.'],
   ['The modes', 'Team elimination: first to five rounds. Short match: first to three. Last one standing: everybody alone in the whole city. Squads: teams of three. Winner stays: one against one while the others watch.'],
   ['Few people?', 'You can start alone. Computer players fill the teams.']];

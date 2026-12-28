@@ -45,6 +45,6 @@ def save(a, g, to, q=82): Image.fromarray((np.sqrt(np.clip(a/g, 0, 1))*255 + .5)
 if __name__ == '__main__':
     D = dict(np.load(OUT + 'city.npz')); os.makedirs(TO, exist_ok=True)
     for t in [a for a in sys.argv[1:] if a in GAIN] or GAIN:
-        parts = [k for k in range(17) if os.path.exists(OUT + f'raw-{t}-{k}.npy')]; L_ = {k: smooth(t, k) for k in parts}
+        parts = [k for k in range(17) if os.path.exists(OUT + f'raw-{t}-{k}.sum')]; L_ = {k: smooth(t, k) for k in parts}
         for k, a in L_.items(): save(a, GAIN[t], TO + f'light-{t}-{k}.webp')
         f = coarse(D, L_); save(f, GAIN[t], TO + f'far-{t}.webp', 84); s = [os.path.getsize(TO + f'light-{t}-{k}.webp') for k in parts]; print(t, 'parts', len(parts), 'bytes', sum(s), 'biggest', max(s), 'far', os.path.getsize(TO + f'far-{t}.webp'), 'above the scale', round(float(np.mean([(a.max(-1) > GAIN[t]).mean() for a in L_.values()]))*100, 2), '%')

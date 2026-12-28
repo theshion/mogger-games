@@ -14,7 +14,7 @@ export function finale(v) { // the score, and under it who had which round
 export function extra(v) { const box = h('div.nr-sum'); client().then((c) => fill(box, c.extra(v))).catch(() => 0); return box; }
 let code = null; const client = () => (code ||= import('./respawn/client.js').catch((e) => { code = null; throw e; }));
 // While people wait in the lobby the city is already on its way.
-let early = false; export function preload() { if (early) return; early = true; client().then((c) => c.parts()).then(async () => { for (const f of ['city.bin', 'skins.webp', 'skins-a.webp', 'light-golden.webp', 'sky-golden.webp', 'runner.bin', 'guns.bin', 'runner-c.webp', 'runner-n.webp', 'runner-m.webp']) await fetch(`/img/respawn/${f}`, { priority: 'low' }).then((r) => r.arrayBuffer()); }).catch(() => { early = false; }); }
+let early = false; export function preload() { if (early) return; early = true; client().then((c) => c.parts()).then(async () => { for (const f of ['city.json', 'skins.webp', 'skins-a.webp', 'far-golden.webp', 'sky-golden.webp', 'runner.bin', 'guns.bin', 'runner-c.webp', 'runner-n.webp', 'runner-m.webp', ...Array.from({ length: 17 }, (_, k) => `city-${k}.bin`)]) await fetch(`/img/respawn/${f}`, { priority: 'low' }).then((r) => r.arrayBuffer()); }).catch(() => { early = false; }); }
 
 const LINES = ['One life a round', 'Everybody has every weapon', 'A new card after every round', 'The storm keeps you moving'];
 export function mount(ctx, first) {

@@ -10,7 +10,7 @@ export const gunPic = (i, cls = '') => h('i.nr-gun', { cls, style: { '--g': `url
 const WHY = { bled: 'Nobody came in time', team: 'The last one of the team fell', storm: 'The storm', boom: 'Own explosion' };
 
 // ---------------------------------------------------------------- the plan of the city: dark lanes, light roofs, the well as a pit
-const PX = 6, SIZE = Math.round((HALF * 2 + 4) * PX), at = (v) => (v + HALF + 2) * PX;
+const PX = 4, SIZE = Math.round((HALF * 2 + 4) * PX), at = (v) => (v + HALF + 2) * PX;
 let plan = null;
 export function cityPlan() {
   if (plan) return plan; const c = plan = document.createElement('canvas'); c.width = c.height = SIZE; const x = c.getContext('2d'); x.fillStyle = '#121a2a'; x.fillRect(0, 0, SIZE, SIZE);
@@ -21,7 +21,7 @@ export function cityPlan() {
     if (s.k === 'c') x.arc(at(s.x), at(s.z), s.r * PX, 0, TAU); else if (s.a) { const u = Math.cos(s.a), n = Math.sin(s.a); [[s.lx0, s.lz0], [s.lx1, s.lz0], [s.lx1, s.lz1], [s.lx0, s.lz1]].forEach(([a, b], i) => { const dx = a - s.x, dz = b - s.z, X = at(s.x + dx * u + dz * n), Z = at(s.z - dx * n + dz * u); i ? x.lineTo(X, Z) : x.moveTo(X, Z); }); x.closePath(); } else x.rect(at(s.x0), at(s.z0), (s.x1 - s.x0) * PX, (s.z1 - s.z0) * PX);
     if (s.k === 'r') { const g = s.ax === 'x' ? x.createLinearGradient(at(s.x0), 0, at(s.x1), 0) : x.createLinearGradient(0, at(s.z0), 0, at(s.z1)); g.addColorStop(0, tone(s.ya)); g.addColorStop(1, tone(s.yb)); x.fillStyle = g; } else x.fillStyle = tone(topAt(s, s.x, s.z)); x.fill(); if (s.y1 > 3 && s.x1 - s.x0 > 2.5 && s.z1 - s.z0 > 2.5) { x.strokeStyle = '#0d1420'; x.lineWidth = 1.4; x.stroke(); }
   }
-  x.fillStyle = '#1fa3b8'; for (const p of POOLS) { x.globalAlpha = p.y < -7 || p.y > -2 ? 0.95 : 0.4; x.beginPath(); if (p.r) x.arc(at(p.x), at(p.z), p.r * PX, 0, TAU); else x.rect(at(p.x0), at(p.z0), (p.x1 - p.x0) * PX, (p.z1 - p.z0) * PX); x.fill(); } x.globalAlpha = 1; return plan;
+  for (const p of POOLS) { x.fillStyle = p.c === 'mud' ? '#7d6446' : '#1fa3b8'; x.globalAlpha = p.c === 'dark' ? 0.4 : p.c === 'lake' ? 0.55 : 0.95; x.beginPath(); if (p.r) x.arc(at(p.x), at(p.z), p.r * PX, 0, TAU); else x.rect(at(p.x0), at(p.z0), (p.x1 - p.x0) * PX, (p.z1 - p.z0) * PX); x.fill(); } x.globalAlpha = 1; return plan;
 }
 const arrow = (x, s) => { x.beginPath(); x.moveTo(0, -s * 1.25); x.lineTo(s * 0.92, s); x.lineTo(0, s * 0.5); x.lineTo(-s * 0.92, s); x.closePath(); };
 
@@ -89,13 +89,19 @@ export class Hud {
     for (; n < this.tag.length; n++) { const t = this.tag[n]; if (t.id) { t.id = ''; t.e.className = 'nr-tag'; } }
   }
   blips(x, k, big) { // people and the storm on either map; k: points a metre
-    const S = this.S, { g } = S, now = performance.now(); if (g.storm && g.phase === 'play') { const [sx, sz, r] = stormAt(g.storm, S.q); if (r < 125) { x.save(); x.beginPath(); x.rect(-2000, -2000, 4000, 4000); x.arc(sx * k, sz * k, Math.max(0.1, r * k), 0, TAU, true); x.fillStyle = 'rgba(214,140,58,.42)'; x.fill(); x.restore(); x.beginPath(); x.arc(sx * k, sz * k, Math.max(0.1, r * k), 0, TAU); x.strokeStyle = '#ffd08a'; x.lineWidth = big ? 2 : 3; x.stroke(); const n = S.nextRing(); if (n) { x.setLineDash([6, 6]); x.beginPath(); x.arc(n[1] * k, n[2] * k, Math.max(0.1, n[3] * k), 0, TAU); x.strokeStyle = '#ffffffb0'; x.lineWidth = 2; x.stroke(); x.setLineDash([]); } } }
+    const S = this.S, { g } = S, now = performance.now(); if (g.storm && g.phase === 'play') { const [sx, sz, r] = stormAt(g.storm, S.q); if (r < 262) { x.save(); x.beginPath(); x.rect(-4000, -4000, 8000, 8000); x.arc(sx * k, sz * k, Math.max(0.1, r * k), 0, TAU, true); x.fillStyle = 'rgba(214,140,58,.42)'; x.fill(); x.restore(); x.beginPath(); x.arc(sx * k, sz * k, Math.max(0.1, r * k), 0, TAU); x.strokeStyle = '#ffd08a'; x.lineWidth = big ? 2 : 3; x.stroke(); const n = S.nextRing(); if (n) { x.setLineDash([6, 6]); x.beginPath(); x.arc(n[1] * k, n[2] * k, Math.max(0.1, n[3] * k), 0, TAU); x.strokeStyle = '#ffffffb0'; x.lineWidth = 2; x.stroke(); x.setLineDash([]); } } }
     for (const o of S.others()) { const foe = S.foe(o.i); if (foe && !((this.spots.get(o.i) || 0) > now) && !(S.seat < 0) && !(S.life() === 2 && S.seat >= 0)) continue; x.save(); x.translate(o.x * k, o.z * k); x.rotate(Math.PI - o.yaw); const s = big ? 6.5 : 8; if (o.st === 1) { x.rotate(o.yaw - Math.PI); x.strokeStyle = foe ? '#ff3350' : '#2fe6ff'; x.lineWidth = 3.4; const q = s * (0.8 + 0.2 * Math.sin(now / 130)); x.beginPath(); x.moveTo(-q, 0); x.lineTo(q, 0); x.moveTo(0, -q); x.lineTo(0, q); x.stroke(); } else { arrow(x, s); x.fillStyle = foe ? '#ff3350' : '#2fe6ff'; x.strokeStyle = '#080c14'; x.lineWidth = 2.4; x.stroke(); x.fill(); } x.restore(); }
   }
   minimap(now) {
     const S = this.S, x = this.mx, n = 232, k = 3.15, c = S.focus(), a = S.yaw; if (!c) return; x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#121a2a'; x.fillRect(0, 0, n, n); x.translate(n / 2, n / 2 + 18); x.rotate(a - Math.PI); x.translate(-c.x * k, -c.z * k); const p = cityPlan(); x.drawImage(p, (-HALF - 2) * k, (-HALF - 2) * k, (HALF * 2 + 4) * k, (HALF * 2 + 4) * k); this.blips(x, k, false); x.translate(c.x * k, c.z * k); x.rotate(Math.PI - a); arrow(x, 9.5); x.fillStyle = '#fff'; x.strokeStyle = '#080c14'; x.lineWidth = 3; x.stroke(); x.fill();
   }
-  bigMap(cv) { // north up, everything at once
-    const S = this.S, n = cv.width, k = n / (HALF * 2 + 4), x = cv.getContext('2d'), c = S.focus(); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(cityPlan(), 0, 0, n, n); x.translate(n / 2, n / 2); this.blips(x, k, true); if (c) { x.save(); x.translate(c.x * k, c.z * k); x.rotate(Math.PI - S.yaw); arrow(x, 11); x.fillStyle = '#fff'; x.strokeStyle = '#080c14'; x.lineWidth = 4; x.stroke(); x.fill(); x.restore(); } x.font = `700 ${Math.round(n / 38)}px Archivo, Onest, sans-serif`; x.textAlign = 'center'; for (const p of PLACES) { x.lineWidth = n / 170; x.strokeStyle = '#0a101bd9'; x.strokeText(p.name, p.x * k, p.z * k); x.fillStyle = '#fff3dc'; x.fillText(p.name, p.x * k, p.z * k); }
+  // north up. A fight at one place: only this part of the city, and a small plan that says where it lies
+  bigMap(cv) {
+    const S = this.S, { g } = S, n = cv.width, all = HALF + 2, p = !g.zone && PLACES.find((q) => q.k === g.place), w = p ? p.r * 1.5 + 14 : all, X = p ? clamp(p.x, w - all, all - w) : 0, Z = p ? clamp(p.z, w - all, all - w) : 0, k = n / (w * 2), x = cv.getContext('2d'), c = S.focus(); x.setTransform(1, 0, 0, 1, 0, 0); x.imageSmoothingQuality = 'high'; x.drawImage(cityPlan(), at(X - w), at(Z - w), w * 2 * PX, w * 2 * PX, 0, 0, n, n); x.translate(n / 2 - X * k, n / 2 - Z * k); this.blips(x, k, true);
+    if (c) { x.save(); x.translate(c.x * k, c.z * k); x.rotate(Math.PI - S.yaw); arrow(x, 13); x.fillStyle = '#fff'; x.strokeStyle = '#080c14'; x.lineWidth = 4; x.stroke(); x.fill(); x.restore(); }
+    x.textAlign = 'center'; x.font = `750 ${Math.round(n / (p ? 25 : 30))}px Archivo, Onest, sans-serif`; for (const q of PLACES) { if (Math.abs(q.x - X) > w - 12 || Math.abs(q.z - Z) > w - 6) continue; const t = q.name.replace(/^The (.)/, (_, a) => a.toUpperCase()); x.lineWidth = n / 150; x.strokeStyle = '#0a101bd9'; x.strokeText(t, q.x * k, q.z * k); x.fillStyle = '#fff3dc'; x.fillText(t, q.x * k, q.z * k); }
+    if (p) { const s = n * 0.27, o = n - s - 14; x.setTransform(1, 0, 0, 1, o, o); x.fillStyle = '#0a101b'; x.fillRect(-5, -5, s + 10, s + 10); this.where(x, s, X, Z, w); }
   }
+  // the whole city, small, with a square around one part of it
+  where(x, s, X, Z, w) { const all = HALF + 2, k = s / (all * 2); x.imageSmoothingQuality = 'high'; x.drawImage(cityPlan(), 0, 0, s, s); x.fillStyle = '#0a101b8c'; x.beginPath(); x.rect(0, 0, s, s); x.rect((X - w + all) * k, (Z + w + all) * k, w * 2 * k, -w * 2 * k); x.fill('evenodd'); x.lineWidth = Math.max(2, s / 90); x.strokeStyle = '#ffd08a'; x.strokeRect((X - w + all) * k, (Z - w + all) * k, w * 2 * k, w * 2 * k); }
 }

@@ -3,7 +3,8 @@ import { h, fill, buzz, sheet, closeSheet, soundOn, setSound, tg } from '../ui.j
 import { glyph } from './glyphs.js';
 import { gunPic } from './hud.js';
 import { GUNS, TOOLS, CARDS } from './play.js';
-import { WHERE, ABOUT, headline } from './text.js';
+import { PLACES } from './map.js';
+import { where, about, headline } from './text.js';
 
 const img = (i) => h('img', { src: `/img/respawn/gun-${GUNS[i].k}.webp`, alt: '', draggable: 'false' });
 const power = (g) => g.dmg * g.rate * (g.burst || 1) * (g.pellets || 1), top = Math.max(...GUNS.map(power)), BARS = [['Damage', (g) => power(g) / top], ['Range', (g) => Math.min(1, (g.shell ? 34 : (g.near + Math.min(g.far, 90)) / 2) / 90)], ['Running', (g) => (g.move - 0.8) / 0.34]];
@@ -36,7 +37,7 @@ export class Menu {
         h('p.nr-tip', null, S.touch ? 'Left thumb runs, right thumb looks. It fires by itself when you aim at somebody.' : 'W A S D to run, the mouse looks, the left button fires. Space jumps, Shift slides.'), seat >= 0 && this.ready('I am ready')));
   }
   ready(text) { const S = this.S, { g, seat } = S, on = g.rdy.includes(seat), real = S.all.filter((i) => i < g.n && !S.v.seats[i]?.auto).length; return h('button.nr-btn', { cls: on ? 'on' : '', disabled: on, onclick: () => { buzz('light'); S.sfx('pick'); S.act({ a: 'ready' }); } }, on ? (real > 1 ? `Ready. ${g.rdy.length} of ${real}` : 'Ready') : text); }
-  head(sub) { const S = this.S, { g } = S, n = g.phase === 'pick' || g.phase === 'board' ? g.r + 1 : g.r, point = g.opts.need && !g.opts.duel && g.K === 2 ? (g.score[S.home()] === g.opts.need - 1 ? 'Win this one and the match is yours' : g.score[1 - S.home()] === g.opts.need - 1 ? 'Lose this one and it is over' : '') : ''; return h('div.nr-h', null, h('span', null, `Round ${n + 1}${g.opts.need ? '' : ` of ${g.of}`}`), h('h1', null, WHERE[g.next]), h('p', null, sub || point || ABOUT[g.next]), h('b.nr-t')); }
+  head(sub) { const S = this.S, { g } = S, n = g.phase === 'pick' || g.phase === 'board' ? g.r + 1 : g.r, point = g.opts.need && !g.opts.duel && g.K === 2 ? (g.score[S.home()] === g.opts.need - 1 ? 'Win this one and the match is yours' : g.score[1 - S.home()] === g.opts.need - 1 ? 'Lose this one and it is over' : '') : ''; return h('div.nr-h', null, h('span', null, `Round ${n + 1}${g.opts.need ? '' : ` of ${g.of}`}`), h('h1', null, where(g, true)), h('p', null, sub || point || about(g, true)), h('b.nr-t')); }
   wait() { return h('div.nr-board', null, this.head('The players are choosing cards and weapons')); }
   pick() {
     const S = this.S, { g, seat } = S, cards = g.offer && !g.took;
@@ -48,7 +49,8 @@ export class Menu {
       h('div.nr-tools', null, TOOLS.map((x, i) => h('button', { cls: i === ti ? 'on' : '', 'aria-label': x.name, onclick: () => choose('tool', i) }, glyph('tool', x.k)))), h('p.nr-tip', null, h('b', null, tool.name), ` ${tool.about}`),
       own.length > 0 && h('div.nr-own', null, own.map((k) => h('i', { title: `${card(k).name}. ${card(k).about}` }, glyph('card', k)))), this.ready(g.r < 0 ? 'Ready' : 'Ready for the round')));
   }
-  intro() { const S = this.S, { g } = S, duel = g.opts.duel && g.pair ? `${S.name(g.pair[0])} against ${S.name(g.pair[1])}` : ''; return h('div.nr-intro', null, h('span', null, `Round ${g.r + 1}${g.opts.need ? '' : ` of ${g.of}`}`), h('h1', null, WHERE[g.place]), h('p', null, duel || ABOUT[g.place])); }
+  intro() { const S = this.S, { g } = S, duel = g.opts.duel && g.pair ? `${S.name(g.pair[0])} against ${S.name(g.pair[1])}` : ''; return h('div.nr-intro', null, this.plan(), h('span', null, `Round ${g.r + 1}${g.opts.need ? '' : ` of ${g.of}`}`), h('h1', null, where(g)), h('p', null, duel || about(g))); }
+  plan() { const { g, hud } = this.S, z = g.zone, p = z || PLACES.find((q) => q.k === g.place); if (!p || p.k === 'city') return null; const cv = h('canvas.nr-where', { width: 240, height: 240, 'aria-hidden': 'true' }); hud.where(cv.getContext('2d'), 240, p.x, p.z, p.r); return cv; } // where in the city this is
   after() {
     const S = this.S, { g, seat } = S, l = g.last, home = S.home(), won = l.team === home && (!g.opts.duel || g.pair?.includes(seat) || seat < 0), me = g.stat[seat], city = g.opts.solo || g.opts.squad, best = h('p', null, l.outs > 0 ? [`Best of the round: `, this.nm(l.best), `, ${times(l.outs, 'elimination')}`] : 'Nobody was eliminated');
     const title = seat < 0 ? 'Round over' : g.opts.duel ? (won ? 'You stay' : `${S.name(S.all.find((i) => g.team[i] === l.team))} stays`) : city ? (won ? (g.opts.solo ? 'Last one standing' : 'Last squad standing') : `${g.opts.solo ? 'You came' : 'Your squad came'} ${['1st', '2nd', '3rd'][l.rank.indexOf(home)] || `${l.rank.indexOf(home) + 1}th`}`) : won ? 'Round won' : 'Round lost';

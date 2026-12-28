@@ -14,12 +14,13 @@ import * as store from './store.js';
 import { ITEMS, DAILY, PACKS } from '../public/js/store.js';
 
 const PUBLIC = path.join(ROOT, 'public');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.bin': 'application/octet-stream', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.bin': 'application/octet-stream', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const CSP = "default-src 'none'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors https://web.telegram.org https://*.telegram.org";
 const files = new Map(); // everything in public/, read once
 for (const f of fs.readdirSync(PUBLIC, { recursive: true })) {
-  const full = path.join(PUBLIC, f), type = TYPES[path.extname(f)];
-  if (type && fs.statSync(full).isFile()) { const body = fs.readFileSync(full), small = /text|svg|octet/.test(type) && body.length > 1500 ? zlib.gzipSync(body, { level: 9 }) : null; files.set(`/${f}`, { body, small, type, tag: `"${crypto.createHash('sha1').update(body).digest('base64url')}"` }); }
+  const full = path.join(PUBLIC, f), packed = f.endsWith('.br'), type = TYPES[path.extname(packed ? f.slice(0, -3) : f)];
+  if (type && packed) { const small = fs.readFileSync(full); files.set(`/${f.slice(0, -3)}`, { small, how: 'br', type, tag: `"${crypto.createHash('sha1').update(small).digest('base64url')}"` }); continue; } // big ones lie in the folder packed
+  if (type && fs.statSync(full).isFile()) { const body = fs.readFileSync(full), small = /text|svg|octet|json/.test(type) && body.length > 1500 ? zlib.gzipSync(body, { level: 9 }) : null; files.set(`/${f}`, { body, small, how: 'gzip', type, tag: `"${crypto.createHash('sha1').update(body).digest('base64url')}"` }); }
 }
 
 const server = http.createServer(async (req, res) => {
@@ -38,8 +39,8 @@ const server = http.createServer(async (req, res) => {
   if (f.type.startsWith('text/html')) head['content-security-policy'] = CSP;
   if (req.headers['if-none-match'] === f.tag) return send(304, '', head);
   if (f.small) head.vary = 'accept-encoding';
-  if (f.small && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) return send(200, f.small, { ...head, 'content-encoding': 'gzip' });
-  return send(200, f.body, head);
+  if (f.small && new RegExp(`\\b${f.how}\\b`).test(req.headers['accept-encoding'] || '')) return send(200, f.small, { ...head, 'content-encoding': f.how });
+  return send(200, f.body || zlib.brotliDecompressSync(f.small), head);
 });
 
 const conns = new Set();

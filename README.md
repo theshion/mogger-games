@@ -135,7 +135,7 @@ One person is enough to start: computer players fill the show up to 12, 20 or 30
 
 A shooter in a desert city with one life a round, only in the app: `/respawn` opens a table. Whoever is out stays out until the next round, and the last team standing wins it. The first to five rounds wins the match, about 12 minutes; a short match goes to three. Between the rounds everybody picks a weapon, a tool and one of a few cards that change how they play for the rest of the match. A sand storm closes in on every fight, so nobody can hide for long.
 
-The city is 176 by 176 metres and has seven places to fight in: a stepwell five storeys deep, a haveli, a bazaar, a walled garden, a dye yard, a cistern under the square and the rooftops. Eight weapons, seven tools and twenty cards are free for everybody from the start. In the two modes for the whole city, everybody alone or teams of three, the light goes from evening to night while the storm closes.
+The city is 352 by 352 metres and has eighteen places to fight in. In the middle lies the old town: a stepwell five storeys deep, a haveli, a bazaar, a walled garden, a dye yard, a cistern under the square and the rooftops. Around it are a fort, a railway station, a cotton mill, an old cinema, a fair with a giant wheel, a truck stop, a palace in a lake, the steps down to its water, an observatory, a caravan yard and the brick kilns. Eight weapons, seven tools and twenty cards are free for everybody from the start. In the two modes for the whole city, everybody alone or teams of three, the light goes from evening to night while the storm closes.
 
 | | Phone | Computer |
 | --- | --- | --- |
@@ -148,7 +148,7 @@ The city is 176 by 176 metres and has seven places to fight in: a stepwell five 
 
 Only a mouse is enough too: the right button runs, the wheel jumps and slides. If fewer people come, computer players fill up both teams. Somebody whose health is gone lies down first and can be picked up by a teammate within 22 seconds.
 
-How it runs: every phone moves its own player at once with the same rules as the server (`public/js/respawn/play.js`), and the server checks each step, each shot and each tool: speed, walls, ammunition, and where the target was at the moment of the shot. It takes 20 steps a second. The light of the city was worked out before by Blender and lies in a picture, so the phone only has to draw it. On slow phones the picture gets simpler by itself.
+How it runs: every phone moves its own player at once with the same rules as the server (`public/js/respawn/play.js`), and the server checks each step, each shot and each tool: speed, walls, ammunition, and where the target was at the moment of the shot. It takes 20 steps a second. The light of the city was worked out before by Blender and lies in pictures, so the phone only has to draw it. The city comes in seventeen parts: first the ones around the next place, the rest while people already play. What is near is drawn with all its small things and with fine light, what is far away gets simpler. On slow phones the picture gets simpler by itself.
 
 ### In a group
 

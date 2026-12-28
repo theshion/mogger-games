@@ -51,7 +51,7 @@ npx esbuild three-parts.js --bundle --minify --format=esm --target=es2020 --lega
 
 ## No Respawn
 
-The city is written down once, as shapes, in `public/js/respawn/map.js`; the game walks on them and the pictures are built from them. Blender (`pip install bpy`) turns them into a mesh and works out the light for evening, dusk and night, which takes about 45 minutes on four cores. `FONT` is the variable Archivo from [Google Fonts](https://fonts.google.com/specimen/Archivo) (`archivo.ttf`), which needs `pip install fonttools skia-pathops`.
+The city is written down once, as shapes, in `public/js/respawn/map.js`; the game walks on them and the pictures are built from them. Blender (`pip install bpy embreex`) turns them into a mesh, leaves out what nobody can ever see, cuts the city into seventeen parts and works out the light for evening, dusk and night, which takes about three hours on four cores. Parts that have not changed since the last time are not done again. `FONT` is the variable Archivo from [Google Fonts](https://fonts.google.com/specimen/Archivo) (`archivo.ttf`), which needs `pip install fonttools skia-pathops`.
 
 ```bash
 cd tools/art/respawn
@@ -61,7 +61,7 @@ python letters.py ../out/letters.json "No Respawn"    # the title as outlines
 LETTERS=../out/letters.json node photo.mjs ../out && python photo.py ../out   # cover, tile, icon and background
 ```
 
-After a change in `map.js` build the city and its light again. `SAMPLES=16` in front of `bake.py` is enough for a first look.
+After a change in `map.js` build the city and its light again. `./all.sh quick` with `SAMPLES=16` is enough for a first look, and `python bake.py night 7 8` does two parts only.
 
 The clock in the Dead Air cover uses `public/fonts/seg.woff2` (DSEG7).
 

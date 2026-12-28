@@ -174,7 +174,7 @@ function push(g, i, x, y, z) { if (g.st[i] !== 0) return; g.room[i] += 6; g.rise
 function makeStorm(g, r) {
   const drift = (x, z, a) => { const w = r() * Math.PI * 2, d = Math.sqrt(r()) * a; return [x + Math.cos(w) * d, z + Math.sin(w) * d]; };
   if (wide(g)) { const { r: R, k } = g.zone, all = k === 'city', hold = all ? 45 : 30, m = HALF - 24; let { x, z } = g.zone; const l = [[0, x, z, R], [hold, x, z, R]]; for (const [a, b, u, d] of all ? [[118, 146, 0.46, 0.42], [190, 214, 0.23, 0.19], [244, 260, 0.1, 0.1], [290, 292, 0, 0.03]] : [[84, 110, 0.52, 0.27], [148, 170, 0.28, 0.19], [198, 214, 0.125, 0.11], [242, 244, 0, 0.045]]) { const [nx, nz] = drift(x, z, d * R).map((v) => Math.max(-m, Math.min(m, v))), q = Math.round(u * R); l.push([a, nx, nz, q], [b, nx, nz, q]); [x, z] = [nx, nz]; } return l; }
-  const p = placeOf(g), [x, z] = drift(p.x, p.z, p.r * 0.26), [x2, z2] = drift(x, z, p.r * 0.16), t = (g.opts.duel ? 0.72 : 1) * (p.r > 44 ? 1.14 : 1); return [[0, p.x, p.z, p.r], [38 * t, p.x, p.z, p.r], [70 * t, x, z, p.r * 0.56], [82 * t, x, z, p.r * 0.56], [108 * t, x2, z2, 9], [116 * t, x2, z2, 9], [132 * t, x2, z2, 0]];
+  const p = placeOf(g), [x, z] = drift(p.x, p.z, p.r * 0.26), [x2, z2] = drift(x, z, p.r * 0.16), t = (g.opts.duel ? 0.72 : 1) * (p.r > 44 ? 1.14 : 1); const open = g.opts.duel ? p.r : Math.round(p.r * 1.5); /* at first the streets around the place are open too */ return [[0, p.x, p.z, open], [38 * t, p.x, p.z, open], [70 * t, x, z, p.r * 0.56], [82 * t, x, z, p.r * 0.56], [108 * t, x2, z2, 9], [116 * t, x2, z2, 9], [132 * t, x2, z2, 0]];
 }
 
 // ---------------------------------------------------------------- the match goes on
