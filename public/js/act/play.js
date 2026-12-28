@@ -175,3 +175,39 @@ export function meets(o, d, t, more = 0) {
 // What is in the middle of the picture: the nearest of these that the line meets and that nothing hides. list: things and people { x, y, z, a, w, h, d }.
 export function aim(w, o, d, list, max = REACH) { let best = null, t0 = max; for (const more of [0, 0.12, 0.28]) { for (const t of list) { const dx = t.x - o[0], dz = t.z - o[2]; if (dx * dx + dz * dz > (max + 2) ** 2) continue; const q = meets(o, d, t, more); if (q != null && q < t0 && w.sees(o, t) > 0) { t0 = q; best = t; } } if (best) break; } return best; }
 export const place = (x, z) => tile(x, z);
+
+// ---------------------------------------------------------------- what everybody takes along. n: how often in a round, wait: seconds until the next time
+export const TRICKS = [
+  { k: 'stand', name: 'Stand-in', about: 'Leaves a copy of you behind. Whoever photographs it loses 3 photos', n: 3, wait: 10 },
+  { k: 'swap', name: 'Swap', about: 'Trade places with a thing like you, up to 30 m away', n: 3, wait: 14 },
+  { k: 'dark', name: 'Blackout', about: 'All lights of the place go out for 8 seconds', n: 2, wait: 25 },
+  { k: 'voice', name: 'Thrown voice', about: 'A whistle that comes from where you look. Your next one does too', n: 5, wait: 8 },
+  { k: 'dash', name: 'Dash', about: 'A quick burst forward, also as a thing', n: 5, wait: 5 },
+  { k: 'crew', name: 'Crew jacket', about: 'Look like one of the night crew for 12 seconds', n: 2, wait: 22 },
+];
+export const TOOLS = [
+  { k: 'mic', name: 'Boom mic', about: 'The needle jumps when you point it at somebody who hides. Runs for 7 seconds', n: 99, wait: 20 },
+  { k: 'horn', name: 'Megaphone', about: 'Everybody who hides within 35 m has to whistle', n: 99, wait: 26 },
+  { k: 'fan', name: 'Wind machine', about: 'Blows everybody in front of you out of their hiding place', n: 99, wait: 16 },
+  { k: 'eye', name: 'Motion light', about: 'Put it down. It flashes when somebody moves within 9 m. You have 3', n: 3, wait: 4 },
+  { k: 'film', name: 'Fresh film', about: 'Five more photos at once', n: 99, wait: 28 },
+  { k: 'count', name: 'Head count', about: 'Tells how many hide within 20 m of you', n: 99, wait: 18 },
+];
+// Small tasks for people who sit too well. t: seconds it has to last, m: metres to go
+export const DARES = [
+  { k: 'near', text: 'Stay within 8 m of the crew', t: 6 }, { k: 'move', text: 'Move 20 m in disguise', m: 20 }, { k: 'big', text: 'Be something taller than you', t: 15 }, { k: 'tiny', text: 'Be something smaller than a chair', t: 20 },
+  { k: 'pair', text: 'Stand beside one just like you', t: 10 }, { k: 'high', text: 'Stand 2 m up or higher', t: 10 }, { k: 'whistle', text: 'Whistle with the crew within 20 m' }, { k: 'place', text: 'Get to' },
+];
+export const BURST = 1.5, WHISTLE = 30, NAKED = 4; // how much faster somebody is right after a photo, seconds between two whistles, seconds without a disguise
+
+// ---------------------------------------------------------------- dressing the lot for a round. r() gives 0 to 1. Returns the bytes and leaves the things standing in w. bare: how often a place stays empty although something could stand there
+export function dress(w, r) {
+  const bytes = new Uint8Array(SLOTS.length), l = Array(SLOTS.length).fill(null), order = SLOTS.map((s, i) => i).filter((i) => SLOTS[i].base == null).sort((a, b) => rank(SLOTS[b]) - rank(SLOTS[a]) || a - b);
+  const pick = (i) => { const s = SLOTS[i], under = s.base == null ? null : l[s.base]; if ((s.base != null && !under) || r() > s.p) return; const k = [...s.kin].sort(() => r() - 0.5); for (const kind of k) { const T = tints(s, kind), tint = T[Math.floor(r() * T.length)], t = stand(s, kind, tint, under); if (!clear(w, s, t)) continue; bytes[i] = code(s, kind, tint); l[i] = w.put(t); return; } };
+  order.forEach(pick); SLOTS.forEach((s, i) => { if (s.base != null) pick(i); }); return { bytes, l };
+}
+const rank = (s) => (s.y ? 0 : Math.max(...s.kin.map((k) => KINDS[k].w * KINDS[k].d)));
+// Is there room for this thing at its place?
+export const clear = (w, slot, t) => (KINDS[t.kind].wall || slot.base != null ? true : stuck(w, t, null, 0.05)[0] < 0.06);
+export const pack = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]); return btoa(s); };
+export const unpack = (s) => { const t = atob(s), b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); return b; };
