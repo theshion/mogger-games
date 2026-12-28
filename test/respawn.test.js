@@ -127,6 +127,13 @@ test('the list of what can be seen from where: the ground under everybody is alw
   assert.ok(looked > 120, `${looked} places`); assert.ok(seen / looked < boxes.length * 0.6, `${Math.round(seen / looked)} of ${boxes.length} pieces`);
 });
 
+test('a phone asks for every file once, and again only when it did not arrive', async (t) => {
+  const asked = [], real = globalThis.fetch; let ok = false; t.after(() => { globalThis.fetch = real; }); globalThis.fetch = async (u) => { asked.push(u); return { ok, blob: async () => new Blob([u]) }; };
+  const { file, buffer } = await import('../public/js/respawn/files.js'); await assert.rejects(file('a.bin')); ok = true;
+  const [p, q] = await Promise.all([file('a.bin'), file('a.bin', { priority: 'low' })]); assert.equal(p, q); assert.equal((await buffer('a.bin')).byteLength, 18); assert.deepEqual(asked, ['/img/respawn/a.bin', '/img/respawn/a.bin']);
+  const list = fs.readFileSync(new URL('../public/js/respawn.js', import.meta.url), 'utf8').match(/for \(const f of \[(.*?)\.\.\./)[1].match(/[\w.-]+(?=')/g).filter((x) => x.includes('.')), dir = new URL('../public/img/respawn/', import.meta.url); assert.ok(list.length > 9);
+  for (const f of list) assert.ok(fs.existsSync(new URL(f, dir)) || fs.existsSync(new URL(`${f}.br`, dir)), f); // what the lobby fetches early is there
+});
 test('two people on the server: play, are stopped when they cheat, and keep their place after a restart', async (t) => {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'respawn-')), until = async (f, ms = 14000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 15))) { const x = f(); if (x) return x; } throw new Error(`timed out: ${f}`); };
   let app, port;

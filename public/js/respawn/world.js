@@ -1,16 +1,17 @@
 // No Respawn: the city on the screen. Shapes, surfaces and light were worked out before (tools/art/respawn); here they are drawn in as few steps as possible.
 import * as T from '../vendor/three.module.min.js';
 import { HALF, LAMPS, POOLS, SKY, WHEEL } from './map.js';
+import { file, buffer } from './files.js';
 
 export const TIMES = ['golden', 'dusk', 'night'];
-const SKYG = { golden: 4, dusk: 2.8, night: 0.8 }, DIR = '/img/respawn/', clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, k) => a + (b - a) * k, rest = () => new Promise((r) => setTimeout(r, 0));
+const SKYG = { golden: 4, dusk: 2.8, night: 0.8 }, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, k) => a + (b - a) * k, rest = () => new Promise((r) => setTimeout(r, 0));
 // a, b: air away from and towards the light. fog: how thick. shade: light where a person stands in the way of the sun. lamp: how strong the lamps look. dust: colour of the storm
 export const AIR = {
   golden: { a: [0.80, 0.62, 0.58], b: [1.5, 0.92, 0.52], fog: 0.0034, exp: 0.60, shade: [0.40, 0.33, 0.36], dark: 0.92, lamp: 0.10, dust: [0.98, 0.62, 0.36], sun: [2.6, 1.82, 1.04], sky: [0.62, 0.60, 0.70], low: [0.52, 0.36, 0.25] },
   dusk: { a: [0.22, 0.17, 0.31], b: [1.05, 0.42, 0.22], fog: 0.0028, exp: 1.30, shade: [0.2, 0.2, 0.2], dark: 0, lamp: 0.85, dust: [0.46, 0.25, 0.19], sun: [0.34, 0.15, 0.09], sky: [0.30, 0.24, 0.38], low: [0.16, 0.11, 0.11] },
   night: { a: [0.040, 0.052, 0.095], b: [0.066, 0.084, 0.14], fog: 0.0050, exp: 2.1, shade: [0.052, 0.062, 0.10], dark: 0.6, lamp: 1, dust: [0.12, 0.095, 0.10], sun: [0.085, 0.108, 0.138], sky: [0.060, 0.076, 0.130], low: [0.050, 0.044, 0.046] },
 };
-const bytes = async (n) => { const r = await fetch(DIR + n); if (!r.ok) throw new Error(n); return r.blob(); }, open = async (b) => { if (window.createImageBitmap) try { return await createImageBitmap(b); } catch { /* older phones: the plain way */ } const i = new Image(); i.src = URL.createObjectURL(b); await i.decode(); URL.revokeObjectURL(i.src); return i; }, picture = async (n) => open(await bytes(n));
+const open = async (b) => { if (window.createImageBitmap) try { return await createImageBitmap(b); } catch { /* older phones: the plain way */ } const i = new Image(); i.src = URL.createObjectURL(b); await i.decode(); URL.revokeObjectURL(i.src); return i; }, picture = async (n) => open(await file(n));
 const asTex = (im) => { const t = new T.Texture(im); Object.assign(t, { flipY: false, generateMipmaps: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, colorSpace: T.NoColorSpace, needsUpdate: true }); t.onUpdate = () => { im.close?.(); t.onUpdate = null; }; return t; };
 
 export const COMMON = `precision highp float; precision highp int; precision highp sampler2DArray;
@@ -99,7 +100,7 @@ const apart = (s, x, z) => (s.box ? Math.hypot(Math.max(s.box[0] - x, 0, x - s.b
 const m0 = new T.Matrix4(), fr = new T.Frustum(), SIDE = 88, WIDE = 2048, SEEN = 75; // metres of one part, points of a light picture, how far hanging lanterns are drawn
 export class City {
   constructor(renderer, quality) {
-    this.r = renderer; this.q = quality; this.scene = new T.Scene(); this.scene.matrixWorldAutoUpdate = false; this.fars = {}; this.skies = {}; this.blobs = new Map(); this.now = null; this.next = null; this.air = {}; this.junk = []; this.queue = []; this.fresh = []; this.hung = []; this.busy = 0; this.beat = 0; this.last = 0;
+    this.r = renderer; this.q = quality; this.scene = new T.Scene(); this.scene.matrixWorldAutoUpdate = false; this.fars = {}; this.skies = {}; this.now = null; this.next = null; this.air = {}; this.junk = []; this.queue = []; this.fresh = []; this.hung = []; this.busy = 0; this.beat = 0; this.last = 0;
     const v3 = () => ({ value: new T.Vector3() }), v4 = () => ({ value: new T.Vector4() }), n = (value) => ({ value }); this.u = { uA: v3(), uB: v3(), uSun: v3(), uDust: v3(), uFog: n(0), uExp: n(1), uTime: n(0), uOut: n(0), uStorm: { value: new T.Vector4(0, 0, 400, 0) }, uSkyA: n(null), uSkyB: n(null), uMix: n(0), uGain: v3(), uSkyG: { value: new T.Vector2() }, uFa: n(null), uFb: n(null), uSkin: n(null), uSh: n(null), uShM: { value: new T.Matrix4() }, uShade: v3(), uDark: { value: new T.Vector2() }, uLamp: n(0), uF0: v4(), uF1: v4(), uF0c: v3(), uF1c: v3(), uThin: v4(), uLat: n(0), uAwn: n(0), uSprig: n(0), uCloth: n(0), uGoods: n(0), uH: n(800), uCloud: n(null), uCeil: n(null), uCeilAt: v4(), uSunC: v3(), uSkyC: v3(), uMoon: v4(), uInv: { value: new T.Matrix4() }, uWheel: { value: new T.Vector4(WHEEL.x, WHEEL.y, WHEEL.z, WHEEL.r) } };
     // the city in sixteen squares, and the land around it
     this.parts = Array.from({ length: 17 }, (_, k) => { const x = -HALF + (k % 4) * SIDE, z = -HALF + Math.floor(k / 4) * SIDE; return { k, box: k < 16 ? [x, z, x + SIDE, z + SIDE] : null, chunks: [], trees: [], maps: {}, load: {}, fade: 0, want: false, d: 1e9, rank: k, cold: 0, u: { uLa: n(null), uLb: n(null), uFade: n(0), uLm: v4(), uUnit: { value: new T.Vector2(k < 16 ? 0.01 : 0.02, k < 16 ? 1 / 512 : 1 / 64) } } }; });
@@ -109,16 +110,16 @@ export class City {
   // First what is needed to stand at a place; the rest of the city follows on its own.
   async load(time, step, spots = [[0, 0, 34]]) {
     let done = 0, all = 5; const tick = (x) => { done++; step?.(done / all); return x; }, order = this.around(...spots[0]), first = this.parts.filter((s) => !s.box || spots.some(([x, z, r]) => apart(s, x, z) < r)); all += first.length + 1; this.now = time; this.eye = { x: spots[0][0], z: spots[0][1] };
-    const head = this.heads = fetch(`${DIR}city.json`).then((r) => { if (!r.ok) throw new Error('city'); return r.json(); }).then(tick), skins = Promise.all([picture('skins.webp').then(tick), picture('skins-a.webp').then(tick)]), light = Promise.all([this.far(time).then(tick), this.sky(time).then(tick)]), sight = bytes('seen.bin').then((b) => b.arrayBuffer()).catch(() => null), near = first.map((s) => this.part(s).then(tick));
+    const head = this.heads = file('city.json').then(async (b) => JSON.parse(await b.text())).then(tick), skins = Promise.all([picture('skins.webp').then(tick), picture('skins-a.webp').then(tick)]), light = Promise.all([this.far(time).then(tick), this.sky(time).then(tick)]), sight = buffer('seen.bin').catch(() => null), near = first.map((s) => this.part(s).then(tick));
     this.build(await head); const [skin, alpha] = await skins; await this.skins(skin, alpha); this.sight = await sight; await light; await Promise.all(near); await this.set(time); await Promise.all(order.filter((s) => s.d < 3).slice(0, 2).map((s) => this.dress(s, time).catch(() => 0))); tick();
     (async () => { for (let bad = 0; bad < 8 && !this.dead;) { const e = this.eye, s = this.parts.filter((q) => !q.ready).sort((a, b) => apart(a, e.x, e.z) - apart(b, e.x, e.z))[0]; if (!s) return; try { await this.part(s); } catch { s.come = null; bad++; await new Promise((r) => setTimeout(r, 1500 * bad)); } } })(); return this;
   }
   around(x, z) { for (const s of this.parts) s.d = apart(s, x, z); const l = [...this.parts].sort((a, b) => a.d - b.d); l.forEach((s, i) => { s.rank = i; }); return l; }
   // The shapes of one part. A helper unpacks them beside the game; where there is none, the game does it itself.
-  part(s) { return (s.come ||= this.fetch(`${DIR}city-${s.k}.bin`).then((o) => this.place(s, o))); }
-  fetch(url) {
-    const self = async () => (await import('./unpack.js')).bring(url); if (this.helper === undefined) { this.asked = new Map(); this.no = 0; try { this.helper = new Worker(new URL('./unpack.js', import.meta.url), { type: 'module' }); this.helper.onmessage = ({ data: [id, o, why] }) => { const q = this.asked.get(id); this.asked.delete(id); if (o) q?.[0](o); else q?.[1](new Error(why)); }; this.helper.onerror = () => { this.helper = null; for (const q of this.asked.values()) q[2](); this.asked.clear(); }; } catch { this.helper = null; } }
-    if (!this.helper) return self(); return new Promise((yes, no) => { const id = ++this.no; this.asked.set(id, [yes, no, () => self().then(yes, no)]); this.helper.postMessage([id, new URL(url, location.href).href]); });
+  part(s) { return (s.come ||= this.unpack(`city-${s.k}.bin`).then((o) => this.place(s, o))); }
+  async unpack(n) {
+    const b = await file(n), self = async () => (await import('./unpack.js')).unpack(await b.arrayBuffer()); if (this.helper === undefined) { this.asked = new Map(); this.no = 0; try { this.helper = new Worker(new URL('./unpack.js', import.meta.url), { type: 'module' }); this.helper.onmessage = ({ data: [id, o, why] }) => { const q = this.asked.get(id); this.asked.delete(id); if (o) q?.[0](o); else q?.[1](new Error(why)); }; this.helper.onerror = () => { this.helper = null; for (const q of this.asked.values()) q[2](); this.asked.clear(); }; } catch { this.helper = null; } }
+    if (!this.helper) return self(); return new Promise((yes, no) => { const id = ++this.no; this.asked.set(id, [yes, no, () => self().then(yes, no)]); this.helper.postMessage([id, b]); });
   }
   async place(s, o) {
     const h = await this.heads; if (this.dead) return; const { see } = h, m = this.mat(CITY_V, CITY_F, { uniforms: { ...this.u, ...s.u } }), drop = function () { this.array = null; }, at = (g, k, a, n, unit) => { const b = new T.BufferAttribute(a, n, !!unit); b.onUpload(drop); g.setAttribute(k, b); };
@@ -130,14 +131,13 @@ export class City {
     s.u.uLm.value.set(1 / 8 / WIDE, 1 / 8 / h.high[s.k], 1 / 8 / WIDE, 1 / 8 / h.far); s.ready = true;
   }
   season(s) { if (!s.leaf) return; const i = Math.max(0, TIMES.indexOf(this.now)), j = this.next ? TIMES.indexOf(this.next) : i; for (const x of s.trees) { x.geometry.setAttribute('lA', s.leaf[i]); x.geometry.setAttribute('lB', s.leaf[j]); } }
-  blob(n) { let b = this.blobs.get(n); if (!b) { b = bytes(n).catch((e) => { this.blobs.delete(n); throw e; }); this.blobs.set(n, b); if (this.blobs.size > 26) this.blobs.delete(this.blobs.keys().next().value); } return b; }
-  async far(t) { return this.fars[t] ||= this.blob(`far-${t}.webp`).then(open).then((im) => { const x = asTex(im); this.junk.push(x); return x; }).catch((e) => { this.fars[t] = null; throw e; }); }
+  async far(t) { return this.fars[t] ||= picture(`far-${t}.webp`).then((im) => { const x = asTex(im); this.junk.push(x); return x; }).catch((e) => { this.fars[t] = null; throw e; }); }
   async light(t) { return this.far(t); }
   // The fine light of one part. It goes onto the graphics chip between two pictures, one after the other.
-  dress(s, t) { return (s.load[t] ||= this.blob(`light-${t}-${s.k}.webp`).then(open).then((im) => new Promise((done) => { const x = asTex(im); this.queue.push(() => { if (this.dead || (this.now !== t && this.next !== t)) { x.dispose(); im.close?.(); s.load[t] = null; return done(); } this.r.initTexture(x); s.maps[t] = x; this.worn(s); done(); }); if (this.last === 0) this.queue.shift()?.(); })).catch((e) => { setTimeout(() => { s.load[t] = null; }, 4000); throw e; })); }
+  dress(s, t) { return (s.load[t] ||= picture(`light-${t}-${s.k}.webp`).then((im) => new Promise((done) => { const x = asTex(im); this.queue.push(() => { if (this.dead || (this.now !== t && this.next !== t)) { x.dispose(); im.close?.(); s.load[t] = null; return done(); } this.r.initTexture(x); s.maps[t] = x; this.worn(s); done(); }); if (this.last === 0) this.queue.shift()?.(); })).catch((e) => { setTimeout(() => { s.load[t] = null; }, 4000); throw e; })); }
   worn(s) { const a = s.maps[this.now], b = this.next && s.maps[this.next]; s.u.uLa.value = a || null; s.u.uLb.value = b || a || null; return !!a && (!this.next || !!b || this.u.uMix.value < 0.002); }
   // The fine light around the next place, fetched early.
-  ahead(x, z, r, times) { for (const s of this.parts) if (s.box && apart(s, x, z) < r) for (const t of times) this.blob(`light-${t}-${s.k}.webp`).catch(() => 0); }
+  ahead(x, z, r, times) { for (const s of this.parts) if (s.box && apart(s, x, z) < r) for (const t of times) file(`light-${t}-${s.k}.webp`).catch(() => 0); }
   strip(s) { for (const t of TIMES) { s.maps[t]?.dispose(); s.maps[t] = null; s.load[t] = null; } s.u.uLa.value = s.u.uLb.value = null; }
   // Which parts are so near that they need the fine light. Called a few times a second.
   tend(e, dt) {
@@ -229,5 +229,5 @@ export class City {
   // Lanterns and bulbs around the camera; from further away only their glow is seen.
   lanterns(e) { if (this.lamp && Math.hypot(e.x - this.lamp.x, e.z - this.lamp.z) < 3) return; this.lamp = { x: e.x, z: e.z }; for (const [x, list, far] of this.hung) { let n = 0; for (const l of list) if (Math.hypot(l.x - e.x, l.z - e.z) < far) x.setMatrixAt(n++, m0.makeTranslation(l.x, l.y, l.z)); x.count = n; x.visible = n > 0; x.instanceMatrix.needsUpdate = true; } }
   flash(i, p, k, c) { const u = i ? this.u.uF1 : this.u.uF0; if (p) { u.value.set(p[0], p[1], p[2], k); (i ? this.u.uF1c : this.u.uF0c).value.set(...c); } else u.value.w = k; }
-  free() { this.dead = true; this.helper?.terminate(); this.queue = []; for (const s of this.parts) this.strip(s); this.blobs.clear(); for (const x of this.junk) x.dispose?.(); this.junk = []; this.scene.clear(); }
+  free() { this.dead = true; this.helper?.terminate(); this.queue = []; for (const s of this.parts) this.strip(s); for (const x of this.junk) x.dispose?.(); this.junk = []; this.scene.clear(); }
 }

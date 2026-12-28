@@ -4,7 +4,7 @@ import json, math, os, sys, time; H = os.path.dirname(os.path.abspath(__file__))
 import bpy, numpy as np
 from look import *; from sky import SUN, sky
 OUT = os.environ.get('OUT', H + '/../out/respawn/') + '/'; TIME = next((a for a in sys.argv[1:] if a in SUN), 'golden'); PARTS = [int(a) for a in sys.argv[1:] if a.isdigit()]; N = int(os.environ.get('SAMPLES', '128')); t0 = time.time()
-D = np.load(OUT + 'city.npz'); J = json.load(open(OUT + 'city.json')); M = json.load(open(OUT + 'map.json')); MEAN = np.load(OUT + 'mean.npy'); TAKE = np.load(OUT + 'take.npy'); W, HIGH = 2048, D['high']
+D = dict(np.load(OUT + 'city.npz')); J = json.load(open(OUT + 'city.json')); M = json.load(open(OUT + 'map.json')); MEAN = np.load(OUT + 'mean.npy'); TAKE = np.load(OUT + 'take.npy'); W, HIGH = 2048, D['high']
 turn = lambda p: np.stack([p[..., 0], -p[..., 2], p[..., 1]], -1) # y up -> z up
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.render.use_persistent_data = True; c = sc.cycles; c.device = 'CPU'; c.samples = N; c.use_adaptive_sampling = False; c.max_bounces = 5; c.diffuse_bounces = 4; c.transparent_max_bounces = 12; c.caustics_reflective = c.caustics_refractive = False; c.sample_clamp_indirect = 6; c.use_light_tree = True
 def lin(q): return np.clip(q, 0, 1)**2.2
@@ -22,7 +22,9 @@ def mesh(name, pos, tri, col, mat, glow=None, uv=None):
 lay, tint, glow = D['layer'], D['tint'], D['glow']; take = TAKE[lay][:, None]; col = lin(MEAN[lay]*(1 - take + take*tint)); col = np.minimum(col, .82)
 shine = {'golden': 0., 'dusk': 1., 'night': 1.}[TIME]; g = np.where((lay == L['lattice'])[:, None], (glow[:, None]/255.)**2*np.array([1., .60, .28]), 0.)
 for v, q in ((255, (1., .22, .5)), (254, (1., .56, .24)), (253, (.16, .85, .78))): g[(glow == v) & (lay != L['lattice'])] = q # pink, amber and blue-green light
-g = g*shine; real = D['cls'] > 0; T_ = D['idx'][real]; part = D['sec'][D['chart'][T_[:, 0]]]; CITY = []
+g = g*shine; real = D['cls'] > 0; T_ = D['idx'][real]
+back = D['back'][real]; own_light = D['chart'][T_[:, 0]] != D['chart'][D['idx'][D['front'][real]][:, 0]]; m = D['pos'][T_[back]]; n = np.cross(m[:, 1] - m[:, 0], m[:, 2] - m[:, 0]); D['pos'][T_[back].ravel()] += np.repeat(n/np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]*.002, 3, 0) # two millimetres between a front and its back, or one would throw its shade on the other
+T_ = T_[(~back | own_light) & ~D['loan'][real]]; part = D['sec'][D['chart'][T_[:, 0]]]; CITY = []
 for k in range(17): # every part is an object of its own with its own picture of light
     t = T_[part == k]; use, inv = np.unique(t, return_inverse=True); CITY.append(mesh(f'city{k}', D['pos'][use], inv.reshape(-1, 3), col[use], material(f'city{k}', 2.2 if shine else 0.), glow=g[use], uv=np.c_[D['lm'][use, 0]/W, D['lm'][use, 1]/HIGH[k]]))
 # leaves, cloth and water: they throw shade and colour
