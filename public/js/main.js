@@ -24,6 +24,7 @@ const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 // ---------------------------------------------------------------- connection
 let ws, tries = 0, dead = false, first = true, lastPong = 0;
+const table = (code) => { try { const c = sessionStorage.getItem('back'); if (code) sessionStorage.setItem('back', code); else sessionStorage.removeItem('back'); return c || undefined; } catch { return undefined; } }; // where to go on after the app has loaded itself again
 export function send(m, quiet) { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); else if (!quiet) toast('Connecting again, one moment'); }
 function connect() {
   if (dead) return;
@@ -31,7 +32,7 @@ function connect() {
   const mine = ws;
   ws.onopen = () => {
     const start = first ? tg()?.initDataUnsafe?.start_param || query.get('start') || '' : '';
-    ws.send(JSON.stringify({ t: 'hello', init: initData(), guest: query.get('guest') || undefined, start, back: S.room?.code }));
+    ws.send(JSON.stringify({ t: 'hello', init: initData(), guest: query.get('guest') || undefined, start, back: first ? table() : S.room?.code }));
   };
   ws.onmessage = (e) => { if (mine === ws) { lastPong = Date.now(); on(JSON.parse(e.data)); } };
   ws.onclose = () => {
@@ -47,7 +48,8 @@ function banner(show) { $('#lost')?.remove(); if (show) app.prepend(h('div.warn'
 function on(m) {
   if (m.t === 'w') return game?.board.snap?.(m); // where everybody is, many times a second
   if (m.t === 'ready') {
-    tries = 0; banner(false);
+    if (S.build && m.build !== S.build) { if (S.room) table(S.room.code); return location.reload(); } // the server was updated while this app was open
+    S.build = m.build; tries = 0; banner(false);
     Object.assign(S, { me: m.me, games: m.games, phrases: m.phrases, times: m.times, stars: m.stars, online: m.online, link: m.link });
     const start = first ? tg()?.initDataUnsafe?.start_param || query.get('start') || '' : '';
     if (first || !S.room) home();

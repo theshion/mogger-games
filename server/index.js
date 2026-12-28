@@ -22,6 +22,7 @@ for (const f of fs.readdirSync(PUBLIC, { recursive: true })) {
   if (type && packed) { const small = fs.readFileSync(full); files.set(`/${f.slice(0, -3)}`, { small, how: 'br', type, tag: `"${crypto.createHash('sha1').update(small).digest('base64url')}"` }); continue; } // big ones lie in the folder packed
   if (type && fs.statSync(full).isFile()) { const body = fs.readFileSync(full), small = /text|svg|octet|json/.test(type) && body.length > 1500 ? zlib.gzipSync(body, { level: 9 }) : null; files.set(`/${f}`, { body, small, how: 'gzip', type, tag: `"${crypto.createHash('sha1').update(body).digest('base64url')}"` }); }
 }
+const BUILD = crypto.createHash('sha1').update([...files].map(([n, f]) => n + f.tag).sort().join()).digest('base64url').slice(0, 10); // an app that was open during an update sees that this has changed
 
 const server = http.createServer(async (req, res) => {
   const p = req.url.split('?')[0];
@@ -120,7 +121,7 @@ function hello(c, m) {
   if (!u) { send(c, { t: 'login' }); return c.ws.close(4001); }
   c.user = db.login(u.user);
   conns.add(c);
-  send(c, { t: 'ready', me: profile(c.user), games: catalog, phrases: R.PHRASES, times: R.TIMES, stars: cfg.stars, online: online(), link: tg.me.username ? tg.link('') : `${cfg.url}/?start=` });
+  send(c, { t: 'ready', build: BUILD, me: profile(c.user), games: catalog, phrases: R.PHRASES, times: R.TIMES, stars: cfg.stars, online: online(), link: tg.me.username ? tg.link('') : `${cfg.url}/?start=` });
   const start = m.start || u.start;
   if (m.back && R.rooms.get(m.back)?.seatOf(c.user.uid) >= 0) return R.enter(c, R.rooms.get(m.back)); // the connection dropped for a moment
   if (openLink(c, start)) return;

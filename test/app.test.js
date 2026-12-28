@@ -87,6 +87,7 @@ test('only logins signed by Telegram are accepted', async () => {
   assert.equal(verify(good, ''), null);
   assert.equal(verify(good, TOKEN, Date.now() / 1000 + 3 * 86400), null);
   for (const bad of ['', 'hash=00', good.replace(/hash=\w+/, 'hash=zz')]) { const p = await player(0, '', bad); assert.ok(p.last('login')); assert.equal(p.last('ready'), undefined); }
+  const [a, b] = [await player(1), await player(2)]; assert.match(a.last('ready').build, /^[\w-]{10}$/); assert.equal(a.last('ready').build, b.last('ready').build, 'an app that stays open loads itself again when this changes');
 });
 
 test('pages, headers and pictures', async () => {
