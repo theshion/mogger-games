@@ -4,11 +4,11 @@ import { glyph } from './glyphs.js';
 import { gunPic } from './hud.js';
 import { GUNS, TOOLS, CARDS } from './play.js';
 import { PLACES } from './map.js';
-import { where, about, headline } from './text.js';
+import { where, about, headline, times } from './text.js';
 
 const img = (i) => h('img', { src: `/img/respawn/gun-${GUNS[i].k}.webp`, alt: '', draggable: 'false' });
 const power = (g) => g.dmg * g.rate * (g.burst || 1) * (g.pellets || 1), top = Math.max(...GUNS.map(power)), BARS = [['Damage', (g) => power(g) / top], ['Range', (g) => Math.min(1, (g.shell ? 34 : (g.near + Math.min(g.far, 90)) / 2) / 90)], ['Running', (g) => (g.move - 0.8) / 0.34]];
-const card = (k) => CARDS.find((c) => c.k === k), times = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const card = (k) => CARDS.find((c) => c.k === k);
 
 // Everybody and what they did.
 const TOP = ['Elims', 'Out', 'Helped', 'Damage'];

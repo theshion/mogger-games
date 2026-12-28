@@ -5,7 +5,8 @@ export const ABOUT = { well: 'Stairs all the way down to the water', haveli: 'A 
 const spot = (g, next) => (g.zone ? g.zone.k : next ? g.next : g.place);
 export const where = (g, next) => { const k = spot(g, next); return g.zone && k !== 'city' ? `Around ${(WHERE[k] || '').replace('The', 'the')}` : WHERE[k] || ''; };
 export const about = (g, next) => { const k = spot(g, next); return g.zone && k !== 'city' ? 'Every street around it is open. The storm decides how long' : ABOUT[k] || ''; };
-const all = (g) => Array.from({ length: g.N }, (_, i) => i), list = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`), times = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+const all = (g) => Array.from({ length: g.N }, (_, i) => i), list = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
+export const times = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export function headline(g) {
   if (g.winner == null) return 'Match over'; const me = g.you >= 0 ? g.team[g.you] : -1, solo = g.K === g.N, won = me === g.winner;
   if (g.K === 2 && !g.opts.duel) { const [a, b] = [g.score[g.winner], g.score[1 - g.winner]]; return me < 0 ? `${list(all(g).filter((i) => g.team[i] === g.winner && i < g.n).map((i) => g.names[i])) || 'The computer team'} won ${a} to ${b}` : won ? `Your team won ${a} to ${b}` : `Your team lost ${b} to ${a}`; }
@@ -15,4 +16,4 @@ export function headline(g) {
 // One line for the group while a match is on.
 export function now(g) { const r = `Round ${Math.max(0, g.r) + 1}`; return g.K === 2 && !g.opts.duel ? `${r} · Team 1 ${g.score[0]} : ${g.score[1]} Team 2` : g.opts.need ? `${r} · First to ${g.opts.need}` : `${r} of ${g.of}`; }
 export function why(g) { const a = all(g).sort((x, y) => g.stat[y].out - g.stat[x].out || g.stat[y].dmg - g.stat[x].dmg)[0], s = g.stat[a]; return `${a === g.you ? 'You' : g.names[a]} had the most eliminations, ${s.out}`; }
-export function score(g, i) { const s = g.stat[i], own = [times(s.out, 'elimination')]; if (g.K === g.N && !g.opts.duel) own.unshift(`${g.score[g.team[i]]} points`); else if (g.opts.duel) own.unshift(times(g.score[g.team[i]], 'round')); if (s.up) own.push(`${s.up} picked up`); own.push(`${Math.round(s.dmg)} damage`); return own.join(' · '); }
+export function score(g, i) { const s = g.stat[i], own = [times(s.out, 'elimination')]; if (g.K === g.N && !g.opts.duel) own.unshift(times(g.score[g.team[i]], 'point')); else if (g.opts.duel) own.unshift(times(g.score[g.team[i]], 'round')); if (s.up) own.push(`${s.up} picked up`); own.push(`${Math.round(s.dmg)} damage`); return own.join(' · '); }
