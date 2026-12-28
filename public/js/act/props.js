@@ -166,9 +166,9 @@ mixer|Food mixer|b|.26 .38 .38|red mint cream|s|show
 cake|Cake|c|.42 .4 .42|pink cream|s|show
 cpot|Cooking pot|c|.42 .28 .42|red steel navy|s|show canteen
 armour|Suit of armour|b|.78 1.94 .5|steel|f|manor props
-paintA|Painting|b|1.05 .8 .06|brass|w|manor props
-paintB|Portrait|b|1.05 .8 .06|brass|w|manor props
-paintC|Painting of a ship|b|1.05 .8 .06|brass|w|manor props
+paintA|Painting of fruit|b|1.05 .8 .06|brass|w|manor props
+paintB|Landscape|b|1.05 .8 .06|brass|w|manor props
+paintC|Portrait|b|1.05 .8 .06|brass|w|manor props
 wclock|Wall clock|b|.5 .5 .08|black|w|manor canteen shop
 books|Stack of books|b|.36 .38 .28|red|s|manor props
 sidet|Side table|c|.52 .66 .52|wood dark|f|manor

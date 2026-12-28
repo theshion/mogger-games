@@ -25,7 +25,7 @@ def mesh(name, pos, tri, col, mat, glow=None, uv=None, lit=None):
     if lit is not None and lit.any(): m.materials.append(material(name + 'lit', 1.6)); m.polygons.foreach_set('material_index', lit.astype(np.int32)) # only what glows counts as a lamp
     o = bpy.data.objects.new(name, m); sc.collection.objects.link(o); return o
 from PIL import Image
-SK = np.asarray(Image.open(OUT + 'skins.png')); lay = D['layer'] & 63; tint, glow = D['tint'], D['glow'].astype(int); lay_ = np.minimum(lay, len(MEAN) - 1); take = TAKE[lay_][:, None]; col = np.clip(MEAN[lay_]*(1 - take + take*tint), 0, 1)**2.; col = np.minimum(col, .80); col[lay == 61] = (.02, .07, .09); see = D['cls'] > 0; T3 = D['idx']; l3 = lay[T3[:, 0]]
+SK = np.asarray(Image.open(OUT + 'skins.png')); lay = D['layer'].astype(int) & 63; tint, glow = D['tint'], D['glow'].astype(int); lay_ = np.minimum(lay, len(MEAN) - 1); take = TAKE[lay_][:, None]; col = np.clip(MEAN[lay_]*(1 - take + take*tint), 0, 1)**2.; col = np.minimum(col, .80); col[lay == 61] = (.02, .07, .09); see = D['cls'] > 0; T3 = D['idx']; l3 = lay[T3[:, 0]]
 real = see & (l3 != 62) & (l3 != L['cut']); T_ = T3[real] # glass and lattices let the light through
 # what glows sends out the colour of its own picture
 g3 = glow[T3[real][:, 0]]; on = (g3 > 20) & ((g3 % 2 == 0) == BASE); G_ = np.zeros((len(T_), 3)); w = np.nonzero(on)[0]
