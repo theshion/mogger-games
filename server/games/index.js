@@ -23,9 +23,15 @@ Object.assign(GAMES, { cutline });
 Object.assign(TITLES, { cutline: 'Cutline' });
 Object.assign(TIME, { cutline: 0 });
 
+// No Respawn, a 3D shooter with one life a round. Its time is the number of players in the city.
+Object.assign(GAMES, { respawn });
+Object.assign(TITLES, { respawn: 'No Respawn' });
+Object.assign(TIME, { respawn: 10 });
+
 // What the app needs to draw menus.
 export const catalog = Object.fromEntries(Object.entries(GAMES).map(([key, g]) => [key, {
   title: TITLES[key], min: g.min, max: g.max, time: TIME[key], modes: g.modes, rules: g.rules, powers: g.POWERS, times: g.times, timeName: g.timeName, phased: g.phased, live: g.live, crowd: g.crowd,
 }]));
 import * as hollow from './hollow.js';
 import * as last from './last.js';
+import * as respawn from './respawn.js';

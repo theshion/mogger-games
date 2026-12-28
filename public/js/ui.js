@@ -84,6 +84,7 @@ let ctx, on = true;
 try { on = localStorage.getItem('sound') !== 'off'; } catch { /* storage is blocked */ }
 export const soundOn = () => on;
 export function setSound(v) { on = v; try { localStorage.setItem('sound', v ? 'on' : 'off'); } catch { /* fine */ } }
+export const audio = () => (on && ctx?.state === 'running' ? ctx : null); // for games that make their own sounds
 addEventListener('pointerdown', () => { try { ctx ||= new AudioContext(); if (ctx.state === 'suspended') ctx.resume(); } catch { /* no audio */ } }, { capture: true });
 export function tone(f, t, len, vol = 0.12, type = 'triangle', to = f) {
   if (!on || ctx?.state !== 'running') return;

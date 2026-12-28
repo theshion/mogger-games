@@ -12,6 +12,7 @@ import { headline, score } from './airtext.js';
 import * as airchat from './airchat.js';
 import * as night from '../public/js/hollowtext.js';
 import * as show from '../public/js/lasttext.js';
+import * as rounds from '../public/js/respawn/text.js';
 
 export const me = { id: 0, username: '', direct: false, inline: false };
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -42,6 +43,7 @@ const COMMANDS = [['play', 'Pick a game'], ['paw', 'Open a Paw Heist table'], ['
 const IN_GROUP = [...COMMANDS.slice(0, 8), ['begin', 'Start the game, for the host'], ['invite', 'Call people to the table'], ['skipturn', 'Skip a player who takes too long'], ['leave', 'Leave the table'], ['close', 'Close the table'], ...COMMANDS.slice(8)];
 const commandList = (list, scope) => ({ commands: list.map(([command, description]) => ({ command, description })), ...(scope ? { scope } : {}) });
 for (const list of [COMMANDS, IN_GROUP]) list.splice(1, 0, ['last', 'Open Last Alive, a 3D survival show'], ['cutline', 'Open Cutline, a live 3D survival show'], ['hollow', 'Open a Hollow table, a night in a haunted hotel']);
+for (const list of [COMMANDS, IN_GROUP]) list.splice(1, 0, ['respawn', 'Open No Respawn, a 3D team shooter with one life a round']);
 const open = (text, start = '') => ({ text, web_app: { url: `${cfg.url}/${start ? `?start=${start}` : ''}` }, style: 'primary' });
 const cover = (name) => path.join(ROOT, 'public', 'img', `${name}.jpg`);
 
@@ -66,6 +68,11 @@ export function tableText(room) {
   if (room.phase === 'end' && room.game === 'mafia' && room.chat) return `${head}\n\n${town.endText(room)}`;
   if (room.phase === 'end' && room.game === 'air') return `${head}\n\n<b>${headline(room.g)}</b>\n<blockquote>${names.map((n, s) => `<b>${n}</b>  ${score(room.g, s)}`).join('\n')}</blockquote>`;
   if (room.phase === 'end' && room.game === 'last') return `${head}\n\n<b>${esc(show.headline(room.g))}</b>\n${show.why(room.g)}\n<blockquote>${names.map((n, s) => `<b>${n}</b>  ${show.score(room.g, s)}`).join('\n')}</blockquote>`;
+  if (room.game === 'respawn' && room.g && room.phase !== 'lobby') {
+    const g = room.G.view(room.g, -1), list = (more) => `<blockquote>${names.map((n, s) => `<b>${n}</b>${more(s)}`).join('\n')}</blockquote>`;
+    if (room.phase === 'end') return `${head}\n\n<b>${esc(rounds.headline(g))}</b>\n${esc(rounds.why(g))}\n${list((s) => `  ${rounds.score(g, s)}`)}`;
+    return `${head}\n\n<b>Playing now</b> · ${rounds.now(g)}\n${list((s) => (g.K === 2 && !g.opts.duel ? ` · Team ${g.team[s] + 1}` : ''))}`;
+  }
   if (room.phase === 'end' && room.game === 'hollow') return `${head}\n\n<b>${night.headline(room.g)}</b>\n${night.why(room.g)}\n<blockquote>${names.map((n, s) => `<b>${n}</b>  ${night.score(room.g, s)}`).join('\n')}</blockquote>`;
   if (room.phase === 'end') {
     const lines = room.result.map((r) => `<b>${r.place}</b>  ${r.seats.map((s) => names[s]).join(' + ')}`);
@@ -145,7 +152,8 @@ const pickKeys = [['paw', 'air'], ['uno', 'ludo'], ['snakes', 'mafia']].map((row
 pickKeys.unshift([{ text: 'Hollow', callback_data: 'new:hollow:classic', style: 'primary' }]);
 pickKeys.unshift([{ text: 'Last Alive', callback_data: 'new:last:classic', style: 'primary' }]);
 pickKeys.splice(1, 0, [{ text: 'Cutline', callback_data: 'new:cutline:classic', style: 'primary' }]);
-const withHollow = (text) => text.replace('Dead Air, Uno, Ludo', 'Last Alive, Cutline, Hollow, Dead Air, Uno, Ludo').replace(/ open in the app\./, ' and Hollow open in the app.').replace(/Ludo and Snakes &amp; Ladders and Hollow/, 'Last Alive, Cutline, Hollow, Ludo and Snakes &amp; Ladders');
+pickKeys.unshift([{ text: 'No Respawn', callback_data: 'new:respawn:classic', style: 'primary' }]);
+const withHollow = (text) => text.replace('Dead Air, Uno, Ludo', 'No Respawn, Last Alive, Cutline, Hollow, Dead Air, Uno, Ludo').replace(/ open in the app\./, ' and Hollow open in the app.').replace(/Ludo and Snakes &amp; Ladders and Hollow/, 'No Respawn, Last Alive, Cutline, Hollow, Ludo and Snakes &amp; Ladders');
 
 // A voice chat has just started. In a group that plays already, once a night at most; the message leaves after a minute.
 async function nightcall(m) {

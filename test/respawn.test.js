@@ -1,0 +1,125 @@
+// No Respawn: the city, the shared physics, what a phone may not do, rounds, cards, storm, whole matches, and two people on a real server.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import WebSocket from 'ws';
+import * as R from '../server/games/respawn.js';
+import * as nav from '../server/games/respawnnav.js';
+import { World, body, step, eye, way, meets, barrier, stormAt, arm, health, uses, GUNS, TOOLS, CARDS, RUN } from '../public/js/respawn/play.js';
+import { PLACES, STARTS, S, HALF } from '../public/js/respawn/map.js';
+import { WHERE, ABOUT, headline, why, score, now } from '../public/js/respawn/text.js';
+
+const rng = (a) => (n) => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) % n; };
+const match = (n = 2, mode = 'classic', opts = {}, seed = 1) => { const rnd = rng(seed), g = R.create(n, { ...R.modes[mode].opts, talk: 6, ...opts }, rnd); g.names = ['Meher', 'Zoya', 'Kabir', 'Arjun'].slice(0, n); const auto = []; return { g, rnd, auto, tick: (k = 1) => { for (; k > 0; k--) R.tick(g, 50, rnd, auto); }, till: (p) => { for (let i = 0; i < 9000 && g.phase !== p && !g.over; i++) R.tick(g, 50, rnd, auto); assert.equal(g.phase, p); } }; };
+// Everybody stands still on the open square, people on one side and their opponents on the other.
+const field = (x, gap = 8) => { const { g } = x; x.till('play'); g.auto.fill(false); g.storm = [[0, 0, 62, 300], [999, 0, 62, 300]]; const at = [0, 0]; for (const i of R.all(g)) { const t = g.team[i] === g.team[0] ? 0 : 1; Object.assign(g.b[i], body(22 + at[t]++ * 1.4, 0, t ? 50 + gap : 50)); g.hist[i] = []; g.hp[i] = 100; g.st[i] = 0; } x.tick(2); return g; };
+const say = (g, s, m = {}) => { const b = g.b[s]; return R.walk(g, s, m.x ?? b.x, m.y ?? b.y, m.d ?? 0, true, { r: g.r, w: g.warp[s], p: 0, z: m.z ?? b.z, ...m }); };
+const aim = (g, s, j, up = 1.1) => { const a = g.b[s], b = g.b[j], y = eye(a), l = Math.hypot(b.x - a.x, b.y + up - y, b.z - a.z); return [Math.round(g.q * 1000), Math.atan2(b.x - a.x, b.z - a.z), Math.asin((b.y + up - y) / l)]; };
+const foe = (g, s = 0) => R.all(g).find((i) => R.foes(g, s, i)), mate = (g, s = 0) => R.all(g).find((i) => i !== s && !R.foes(g, s, i));
+
+test('every place has words, and ground under everybody at the start', () => {
+  const w = new World(); assert.deepEqual(Object.keys(WHERE).sort(), [...PLACES.map((p) => p.k), 'city'].sort()); assert.deepEqual(Object.keys(ABOUT).sort(), Object.keys(WHERE).sort());
+  for (const [x, z, y = 0] of STARTS) { const f = w.floor(x, y + 0.6, z); assert.ok(f && Math.abs(f.y - y) < 0.7, `nothing under ${x} ${y} ${z}`); }
+  for (const mode of ['classic', 'last', 'squads', 'duel']) for (let seed = 1; seed < 8; seed++) { const x = match(3, mode, { talk: 12 }, seed); x.till('ready'); const on = R.all(x.g).filter((i) => x.g.st[i] === 0); for (const i of on) { const b = x.g.b[i]; assert.ok(w.fits(b.x, b.y + 0.02, b.z, 0.05), `${mode}, ${x.g.place}: somebody stands in a wall at ${[b.x, b.y, b.z]}`); } assert.ok(on.length === (mode === 'duel' ? 2 : 12)); }
+});
+
+test('the net for the computer players joins the whole city', () => {
+  nav.build(); assert.ok(nav.count > 20000); const r = rng(7), one = () => { const i = r(nav.count); return i; };
+  for (let k = 0; k < 40; k++) { const a = one(), b = one(); if (Math.abs(nav.X[a]) > HALF || Math.abs(nav.X[b]) > HALF) continue; assert.ok(nav.path(a, b), `no way from ${nav.X[a]} ${nav.Y[a]} ${nav.Z[a]} to ${nav.X[b]} ${nav.Y[b]} ${nav.Z[b]}`); }
+});
+
+test('running, jumping, sliding, climbing and the hook feel the same at any speed of the phone', () => {
+  const w = new World(), run = (fps, s, go, b) => { let top = b.y; const seen = new Set(); for (let t = 0; t < s - 1e-6; t += 1 / fps) { const e = step(b, go(t), 1 / fps, w); if (e) seen.add(e); top = Math.max(top, b.y); } return { b, top, seen }; }, open = () => body(-3, 0, 52);
+  const a = run(60, 1, () => ({ x: 1, z: 0 }), open()).b, c = run(20, 1, () => ({ x: 1, z: 0 }), open()).b; assert.ok(a.x + 3 > RUN * 0.8 && a.x + 3 < RUN * 1.05, `${a.x}`); assert.ok(Math.abs(a.x - c.x) < 0.45, `${a.x} ${c.x}`);
+  for (const fps of [20, 60]) { const j = run(fps, 1.4, (t) => ({ x: 0, z: 0, jump: t === 0 }), open()); assert.ok(j.top > 1.1 && j.top < 1.7, `jump ${j.top}`); assert.equal(j.b.on, 1); }
+  const s = run(60, 1.2, (t) => ({ x: 1, z: 0, duck: t > 0.5 }), open()); assert.ok(s.seen.has('slide')); assert.ok(s.b.x > a.x + 1, 'sliding is faster');
+  const box = S.find((q) => q.k === 'b' && !q.ghost && !q.a && q.y0 < 0.05 && q.y1 > 1 && q.y1 < 1.4 && q.x1 - q.x0 > 0.9 && q.x1 - q.x0 < 3 && w.fits(q.x0 - 1.4, 0.05, (q.z0 + q.z1) / 2) && w.floor(q.x0 - 1.4, 0.6, (q.z0 + q.z1) / 2)?.y === 0); assert.ok(box, 'a crate to climb on'); const up = run(60, 1.6, (t) => ({ x: t < 0.85 ? 1 : 0, z: 0, jump: t > 0.05 && t < 0.1 }), body(box.x0 - 1.4, 0, (box.z0 + box.z1) / 2)); assert.ok(up.top >= box.y1 - 0.05, `top ${up.top} of ${box.y1}`);
+  const h = body(22.9, 0, 60); h.hook = { x: 22.9, y: 5.15, z: 81.1, t: 1.5 }; const k = run(60, 2.2, () => ({ x: 0, z: 1 }), h); assert.ok(k.b.y > 3.5 && k.b.z > 78, `the hook ended at ${k.b.x} ${k.b.y} ${k.b.z}`);
+});
+
+test('nobody runs or falls through a wall', () => {
+  const w = new World(), r = rng(3); for (let k = 0; k < 160; k++) { const i = r(nav.count), a = r(628) / 100, b = body(nav.X[i], nav.Y[i], nav.Z[i]); for (let t = 0; t < 3; t += 1 / 20) step(b, { x: Math.sin(a), z: Math.cos(a), jump: r(12) === 0, duck: r(20) === 0 }, 1 / 20, w); assert.ok(Math.abs(b.x) < HALF + 1 && Math.abs(b.z) < HALF + 1 && b.y > -13, `left the city at ${b.x} ${b.y} ${b.z}`); assert.ok(w.fits(b.x, b.y + 0.05, b.z, 0.12), `stuck in something at ${b.x} ${b.y} ${b.z}`); }
+});
+
+test('a phone cannot run too fast, fly, walk through walls or send nonsense', () => {
+  const x = match(); x.till('ready'); const { g } = x, b0 = { ...g.b[0] }; say(g, 0, { x: b0.x + 1 }); assert.equal(g.b[0].x, b0.x, 'nobody moves before the start'); field(x);
+  const b = g.b[0], x0 = b.x; assert.equal(say(g, 0, { x: x0 - 0.3 }), true); assert.ok(Math.abs(b.x - x0 + 0.3) < 1e-9); assert.equal(say(g, 0, { x: x0 - 30 }), false, 'too far'); assert.equal(say(g, 0, { y: 9 }), false, 'too high');
+  for (const v of [NaN, Infinity, undefined, 'a', null]) { assert.equal(R.walk(g, 0, v, 0, 0, true, { r: g.r, w: g.warp[0], p: 0, z: 0 }), false); assert.equal(R.walk(g, 0, 0, 0, 0, true, { r: g.r, w: g.warp[0], p: v, z: 0 }), false); }
+  assert.equal(say(g, 0, { x: 0, w: g.warp[0] - 1 }), true, 'an old message is only ignored'); assert.ok(Math.abs(b.x - x0) < 1); assert.equal(R.walk(g, 0, 0, 0, 0, true, { r: g.r + 1 }), true);
+  let gone = 0; for (let i = 0; i < 60; i++) { x.tick(); const q = b.z; if (say(g, 0, { z: q - 0.9 })) gone += 0.9; } assert.ok(gone < 3 * RUN * 1.6 + 6, `${gone} m in 3 seconds`);
+  const w = new World(); nav.build(); let wall = null; for (let i = 5; i < nav.count && !wall; i += 37) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const p = [nav.X[i], nav.Y[i], nav.Z[i]], h = w.ray(p[0], p[1] + 1, p[2], dx, 0, dz, 1.4), q = h && [p[0] + dx * (h.t + 0.9), p[1], p[2] + dz * (h.t + 0.9)]; if (h && w.fits(q[0], q[1] + 0.05, q[2]) && !w.open([p[0], p[1] + 1, p[2]], [q[0], q[1] + 1, q[2]]) && !w.open([p[0], p[1] + 1.6, p[2]], [q[0], q[1] + 1.6, q[2]])) wall = [p, q]; }
+  assert.ok(wall, 'a wall with room on both sides'); Object.assign(b, { x: wall[0][0], y: wall[0][1], z: wall[0][2] }); g.room[0] = 5; assert.equal(say(g, 0, { x: wall[1][0], z: wall[1][2] }), false, 'through a wall');
+  for (const m of [{}, { a: 'x' }, { a: 'gun', c: 99 }, { a: 'gun', c: '1' }, { a: 'card', c: 7 }, { a: 'tool', c: -1 }]) assert.doesNotThrow(() => R.act(g, 0, m));
+  for (const f of [[], [[]], [[1, 2]], [['a', 'b', 'c', 1, 1, 1]], [[0, 0, 0, 99, 0, 1]], [[0, 0, 0, -5, 0, 1]], 'x', [null]]) assert.doesNotThrow(() => say(g, 0, { f })); for (const u of [[], ['a'], [0, 0, 0], [NaN, 1]]) assert.doesNotThrow(() => say(g, 0, { u }));
+});
+
+test('a shot counts when it can hit: not through walls, not mates, not faster than the weapon', () => {
+  const x = match(2); const g = field(x), j = foe(g), m = mate(g); g.gun[0] = 0; const hit = (i, n = 1, head = 0, up) => { const f = aim(g, 0, i, up); return say(g, 0, { f: Array.from({ length: n }, () => [...f, i, head, 1]) }); };
+  hit(j); assert.equal(g.hp[j], 100 - GUNS[0].dmg); x.tick(6); hit(j, 1, 1); assert.ok(Math.abs(g.hp[j] - (100 - GUNS[0].dmg * (1 + GUNS[0].head))) < 1e-9, 'a hit on the head'); hit(m); assert.equal(g.hp[m], 100, 'mates are safe');
+  g.hp[j] = 100; g.heat[0] = 3; g.mag[0] = 28; hit(j, 6); assert.ok(g.hp[j] >= 100 - 3 * GUNS[0].dmg - 1e-9, 'six shots at once are three'); x.tick(20); g.hp[j] = 100; const f = aim(g, 0, j); say(g, 0, { f: [[f[0], f[1] + 1.2, f[2], j, 0, 1]] }); assert.equal(g.hp[j], 100, 'looked somewhere else');
+  x.tick(20); g.hp[j] = 100; const a = g.b[0], b = g.b[j]; g.walls.push(barrier((a.x + b.x) / 2, 0, (a.z + b.z) / 2, Math.atan2(b.x - a.x, b.z - a.z), 77)); g.b[j].low = 1; g.hist[j] = []; hit(j, 1, 0, 0.6); assert.equal(g.hp[j], 100, 'behind the shield'); const hp = g.walls[0].hp; say(g, 0, { f: [[...aim(g, 0, j), -77, 0, 1]] }); assert.ok(g.walls[0].hp < hp, 'the shield takes it');
+  g.walls = []; g.mag[0] = 0; hit(j); assert.equal(g.hp[j], 100, 'an empty weapon'); say(g, 0, { l: 1 }); x.tick(45); assert.equal(g.mag[0], arm(0, g.cards[0]).mag);
+});
+
+test('down, picked up, out: one life a round', () => {
+  const x = match(2, 'classic', { talk: 6 }), g = field(x), j = foe(g), m = mate(g); R.harm(g, m, 500, j, { gun: 0 }); assert.equal(g.st[m], 1, 'down, not out'); Object.assign(g.b[0], { x: g.b[m].x + 1, z: g.b[m].z }); g.hist[0] = [];
+  for (let i = 0; i < 90 && g.st[m] === 1; i++) { say(g, 0, { h: m }); x.tick(); } assert.equal(g.st[m], 0, 'a mate picks up'); assert.equal(g.stat[0].up, 1); assert.ok(g.hp[m] > 0);
+  R.harm(g, m, 500, j); assert.equal(g.st[m], 1); x.tick(20 * 23); assert.equal(g.st[m], 2, 'nobody came'); assert.equal(g.phase, 'play'); for (const i of R.all(g).filter((q) => g.team[q] === g.team[0])) { R.harm(g, i, 500, j); R.harm(g, i, 500, j); } x.tick(); assert.equal(g.phase, 'after'); assert.equal(g.score[g.team[j]], 1); assert.ok(g.stat[j].out >= 2); assert.equal(g.log.length, 1); assert.equal(g.log[0][1], g.team[j]);
+  x.till('ready'); assert.ok(R.all(g).every((i) => g.st[i] === 0), 'everybody is back in the next round');
+});
+
+test('tools: each one does its thing and then has to wait', () => {
+  const x = match(2), g = field(x), j = foe(g), tool = (k) => { g.tool[0] = TOOLS.findIndex((t) => t.k === k); g.uses[0] = uses(g.tool[0], g.cards[0]).n; g.wait[0] = 0; }, [, yaw] = aim(g, 0, j);
+  tool('frag'); say(g, 0, { u: [yaw, 0.1] }); assert.equal(g.shells.length, 1); say(g, 0, { u: [yaw, 0.1] }); assert.equal(g.shells.length, 1, 'not again at once'); Object.assign(g.shells[0], { x: g.b[j].x, y: 0.4, z: g.b[j].z, vx: 0, vy: 0, vz: 0 }); x.tick(50); assert.equal(g.shells.length, 0); assert.ok(R.all(g).some((i) => R.foes(g, 0, i) && g.hp[i] < 100), 'it bursts');
+  tool('smoke'); say(g, 0, { u: [yaw, 0.1] }); x.tick(60); assert.equal(g.smoke.length, 1); assert.equal(R.world(g).open([g.smoke[0].x - 5, 1.5, g.smoke[0].z], [g.smoke[0].x + 5, 1.5, g.smoke[0].z], true), false, 'nobody sees through'); x.tick(200); assert.equal(g.smoke.length, 0);
+  tool('med'); g.hp[0] = 20; say(g, 0, { u: [0, 0] }); x.tick(50); assert.ok(g.hp[0] > 85, `${g.hp[0]}`); tool('wall'); say(g, 0, { u: [yaw, 0] }); assert.equal(g.walls.length, 1); tool('scout'); say(g, 0, { u: [0, 0] }); assert.ok(g.fxq.some((e) => e[0] === 'scout' && e[2].includes(j)));
+  tool('hook'); const b = g.b[0]; assert.equal(R.use(g, 0, [0, 0, b.x, 4, b.z + 60]), false, 'too far away'); assert.equal(R.use(g, 0, [0, 0, b.x, 5, b.z + 20]), true); tool('dash'); const free = g.room[0]; say(g, 0, { u: [0, 0] }); assert.ok(g.room[0] > free);
+});
+
+test('cards: three to choose from, four for those who lost, and they work', () => {
+  const x = match(2), g = field(x), j = foe(g); for (const i of R.all(g)) if (g.team[i] === g.team[j]) { R.harm(g, i, 900, 0); R.harm(g, i, 900, 0); } x.tick(); x.till('pick'); assert.equal(g.offer[0].length, 3); assert.equal(g.offer[1 === j ? 1 : j].length, 4); assert.equal(R.view(g, 0).offer.length, 3); assert.equal(R.view(g, -1).offer, null);
+  const k = g.offer[0][1]; R.act(g, 0, { a: 'card', c: 1 }); assert.deepEqual(g.cards[0], [k]); R.act(g, 0, { a: 'card', c: 0 }); assert.equal(g.cards[0].length, 1, 'only one'); R.act(g, 0, { a: 'gun', c: 3 }); assert.equal(g.gun[0], 3); x.till('ready'); assert.ok(R.all(g).every((i) => g.cards[i].length === 1), 'whoever does not choose gets one');
+  assert.ok(health(['thick']) > health([])); assert.ok(arm(0, ['big']).mag > GUNS[0].mag); assert.ok(arm(0, ['quick']).load < GUNS[0].load); assert.equal(new Set(CARDS.map((c) => c.k)).size, CARDS.length);
+  const p = match(2, 'classic', { plain: true }), h = field(p); for (const i of R.all(h)) if (R.foes(h, 0, i)) { R.harm(h, i, 900, 0); R.harm(h, i, 900, 0); } p.tick(); p.till('pick'); assert.equal(h.offer[0], null); const s = match(2, 'classic', { same: true }); s.till('pick'); assert.equal(new Set(s.g.gun).size, 1); R.act(s.g, 0, { a: 'gun', c: (s.g.gun[0] + 1) % 8 }); assert.equal(new Set(s.g.gun).size, 1);
+});
+
+test('the storm closes and hurts everybody outside', () => {
+  for (const mode of ['classic', 'last', 'duel']) { const x = match(2, mode, { talk: 12 }); x.till('play'); const l = x.g.storm; assert.equal(l.at(-1)[3], 0, 'at the end nothing is safe'); for (let i = 1; i < l.length; i++) { assert.ok(l[i][0] > l[i - 1][0]); assert.ok(l[i][3] <= l[i - 1][3]); assert.ok(Math.hypot(l[i][1] - l[i - 1][1], l[i][2] - l[i - 1][2]) <= l[i - 1][3] + 0.01, 'the next circle lies in the last one'); } }
+  const x = match(2), g = field(x); g.storm = [[0, 60, 60, 5], [999, 60, 60, 5]]; const a = g.hp[0]; x.tick(40); assert.ok(g.hp[0] < a - 4); assert.deepEqual(stormAt([[0, 0, 0, 10], [10, 10, 0, 0]], 5), [5, 0, 5]);
+});
+
+test('the phones are not told what others may choose or how hurt an opponent is', () => {
+  const x = match(2), g = field(x), j = foe(g); R.harm(g, j, 37, 0); const p = R.snap(g, 0).p, k = p.findIndex((v, i) => i % 8 === 0 && v === j); assert.equal(p.length % 8, 0); assert.equal(p[k + 7], -1); const v = JSON.stringify(R.view(g, 0)); for (const w of ['"mind"', '"skill"', '"seed"', '"hist"', '"offer":[[']) assert.ok(!v.includes(w), w); assert.ok(JSON.stringify(R.snap(g, 0)).length < 900);
+});
+
+test('duel: the winner stays, the loser goes to the end of the line', () => {
+  const x = match(3, 'duel'), { g } = x; assert.equal(g.N, 3); x.till('play'); g.auto.fill(false); const [a, b] = g.pair, c = R.all(g).find((i) => i !== a && i !== b); assert.equal(g.st[c], 2); R.harm(g, b, 900, a); x.tick(); assert.equal(g.score[g.team[a]], 1); x.till('ready'); assert.deepEqual([...g.pair].sort(), [a, c].sort());
+});
+
+for (const [mode, m] of Object.entries(R.modes)) test(`computers finish a whole match, also after it was saved: ${m.name}`, { concurrency: true }, () => {
+  for (const [n, talk] of mode === 'classic' || mode === 'last' ? [[4, 10]] : [[1, 4], [5, 12]]) {
+    const rnd = rng(n * 77 + talk), auto = Array.from({ length: n }, (_, s) => s); let g = R.create(n, { ...m.opts, talk }, rnd); g.names = auto.map((s) => `Player${s}`); let step50 = 0;
+    for (; step50 < 48000 && !g.over; step50++) { R.tick(g, 50, rnd, auto); if (step50 % 1900 === 900) g = JSON.parse(JSON.stringify(g)); if (step50 % 80 === 0) for (const b of g.b) assert.ok([b.x, b.y, b.z].every(Number.isFinite), 'a place that is no number'); }
+    assert.ok(g.over, `${mode} with ${n}`); const min = g.now / 60000; assert.ok(min > (mode === 'duel' ? 1.5 : 2.2) && min < 26, `${min.toFixed(1)} minutes`); assert.ok(g.winner != null && g.log.length === g.r + 1); assert.deepEqual(R.result(g).flat().sort((a, b) => a - b), auto);
+    for (const you of [-1, ...auto]) { const v = R.view(g, you); for (const t of [headline(v), why(v), now(v), ...auto.map((s) => score(v, s))]) assert.ok(t && !/undefined|null|NaN/.test(t), t); }
+  }
+});
+
+test('two people on the server: play, are stopped when they cheat, and keep their place after a restart', async (t) => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'respawn-')), until = async (f, ms = 14000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 15))) { const x = f(); if (x) return x; } throw new Error(`timed out: ${f}`); };
+  let app, port;
+  const boot = async () => { app = spawn(process.execPath, ['--no-warnings', 'server/index.js'], { env: { ...process.env, DEV: '1', PORT: '0', HOST: '127.0.0.1', BOT_TOKEN: '', DATA_DIR: data }, stdio: ['ignore', 'pipe', 'inherit'] }); let out = ''; app.stdout.on('data', (d) => { out += d; }); port = await until(() => /on port (\d+)/.exec(out)?.[1]); };
+  const halt = () => new Promise((r) => { app.on('exit', r); app.kill('SIGTERM'); });
+  const join = async (name, start) => { const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`), p = { got: [], room: null, w: null, n: 0, bytes: 0, send: (m) => ws.send(JSON.stringify(m)) }; ws.on('message', (d) => { const m = JSON.parse(d); if (m.t === 'w') { p.w = m; p.n++; p.bytes += d.length; } else p.got.push(m); if (m.t === 'room') p.room = m.room ?? m; }); await new Promise((r) => ws.on('open', r)); p.send({ t: 'hello', guest: name, start }); await until(() => p.got.some((m) => m.t === 'ready')); return p; };
+  t.after(async () => { await halt(); fs.rmSync(data, { recursive: true, force: true }); });
+  await boot(); let a = await join('Meher'); a.send({ t: 'create', game: 'respawn', mode: 'quick', kind: 'friends' }); await until(() => a.room?.code); const code = a.room.code, b = await join('Zoya', `r_${code}`); await until(() => a.room.seats.length === 2); a.send({ t: 'opts', time: 4 }); await until(() => a.room.time === 4); a.send({ t: 'start' });
+  await until(() => a.room.phase === 'play' && b.room?.phase === 'play'); assert.equal(a.room.g.N, 4); assert.notEqual(a.room.g.team[0], a.room.g.team[1], 'two friends play against each other'); const go = async (f) => { await until(() => a.room.g.phase === f && b.room.g.phase === f); };
+  for (const f of ['board', 'pick']) { await go(f); for (const p of [a, b]) p.send({ t: 'move', m: { a: 'ready' } }); } await go('ready'); await go('play'); await until(() => a.w?.q > 100 && a.w.me);
+  const [x, y, z, warp] = a.w.me; assert.equal(a.w.p.length, 3 * 8); a.send({ t: 'p', r: 0, w: warp, x: x / 50 + 0.2, y: y / 50, z: z / 50, d: 0, p: 0 }); await until(() => Math.abs(a.w.me[0] - x - 10) < 3 || a.w.me[3] > warp); a.send({ t: 'p', r: 0, w: a.w.me[3], x: 0, y: 5, z: 0, d: 0, p: 0 }); await until(() => a.w.me[3] > warp); assert.ok(Math.hypot(a.w.me[0] - x, a.w.me[2] - z) < 400, 'no jump across the city');
+  const n = a.n, k = a.bytes; await new Promise((r) => setTimeout(r, 1000)); assert.ok(a.n - n >= 13, `${a.n - n} pictures a second`); assert.ok((a.bytes - k) / 1024 < 24, `${Math.round((a.bytes - k) / 1024)} KB a second`);
+  const team = a.room.g.team.join(); await halt(); await boot(); a = await join('Meher', `r_${code}`); await until(() => a.room?.phase === 'play' && a.w); assert.equal(a.room.g.team.join(), team);
+  for (const [f, type] of [['img/respawn/city.bin', /octet/], ['img/respawn/skins.webp', /webp/], ['js/respawn/client.js', /javascript/], ['css/respawn.css', /css/], ['fonts/archivo.woff2', /font|woff/]]) { const r = await fetch(`http://127.0.0.1:${port}/${f}`); assert.equal(r.status, 200, f); assert.match(r.headers.get('content-type'), type, f); }
+});

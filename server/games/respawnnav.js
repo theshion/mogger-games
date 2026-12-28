@@ -12,7 +12,7 @@ export function build() {
     const x = i - HALF + 0.5, z = j - HALF + 0.5, tops = [];
     for (const s of W.near(x, z)) if (!s.end && gap(s, x, z)[0] <= 0) tops.push(topAt(s, x, z));
     tops.sort((a, b) => a - b); const own = []; let last = -99;
-    for (const y of tops) { if (y - last < 0.3) { if (own.length && W.fits(x, y + 0.01, z, 0.3) && y > last) { ys[own.at(-1)] = y; last = y; } continue; } if (!W.fits(x, y + 0.01, z, 0.3)) continue; own.push(xs.length); xs.push(x); ys.push(y); zs.push(z); last = y; }
+    for (const y of tops) { if (y - last < 0.3) { if (own.length && W.fits(x, y + 0.01, z, 0.3) && y > last) { ys[own.at(-1)] = y; last = y; } continue; } if (!W.fits(x, y + 0.1, z, 0.3)) continue; own.push(xs.length); xs.push(x); ys.push(y); zs.push(z); last = y; }
     cells.push(own);
   }
   const n = xs.length, out = Array.from({ length: n }, () => []);

@@ -16,6 +16,19 @@ if 'light' in what:
         if os.path.exists(OUT + f'light-{t}.npy'): a = np.load(OUT + f'light-{t}.npy').astype(np.float32); print(t, 'light above the scale', round(float((a.max(-1) > GAIN[t]).mean())*100, 2), '%', 'middle', np.round(np.median(a.reshape(-1, 3), 0), 3)); Image.fromarray((np.sqrt(np.clip(a/GAIN[t], 0, 1))*255 + .5).astype(np.uint8)).save(TO + f'light-{t}.webp', quality=84, method=6)
 if 'sky' in what:
     for t in TIMES: Image.open(OUT + f'sky-{t}.png').save(TO + f'sky-{t}.webp', quality=88, method=6)
+if 'people' in what: # one picture with the colours and the shade in the folds, one with the bumps, one that says what takes which colour
+    import shutil; g = lambda k, m='RGB': np.asarray(Image.open(OUT + f'runner-{k}.png').convert(m)).astype(np.float32)/255; c, ao = g('c')**2.2, g('o', 'L')[..., None]
+    from PIL import ImageFilter
+    full = g('o', 'L') + g('c').sum(-1) > .02; out = np.clip(c*(.30 + .70*np.clip(ao*1.15, 0, 1)), 0, 1)**.5
+    def spread(a, n=12): # no black beside the pieces
+        a = a.copy(); f = full.copy()
+        for _ in range(n):
+            w = f.astype(np.float32); s_ = sum(np.roll(a*w[..., None], d, x) for d, x in ((1, 0), (-1, 0), (1, 1), (-1, 1))); k = sum(np.roll(w, d, x) for d, x in ((1, 0), (-1, 0), (1, 1), (-1, 1))); new = (~f) & (k > 0); a[new] = s_[new]/k[new][:, None]; f |= new
+        return a
+    im = lambda a: Image.fromarray(np.round(np.clip(a, 0, 1)*255).astype(np.uint8))
+    im(spread(out)).save(TO + 'runner-c.webp', quality=78, method=6); im(spread(g('n'))).save(TO + 'runner-n.webp', quality=82, method=6); im(spread(g('m'))).save(TO + 'runner-m.webp', quality=74, method=6); shutil.copy(OUT + 'runner.bin', TO); shutil.copy(OUT + 'guns.bin', TO)
+    for n in ('rifle', 'smg', 'shotgun', 'long', 'burst', 'heavy', 'hand', 'boom'):
+        if os.path.exists(OUT + f'gun-{n}.png'): Image.open(OUT + f'gun-{n}.png').save(TO + f'gun-{n}.webp', quality=82, method=6)
 if 'city' in what:
     import bpy; from mathutils.bvhtree import BVHTree; from mathutils import Vector
     D = np.load(OUT + 'city.npz'); J = json.load(open(OUT + 'city.json')); M = json.load(open(OUT + 'map.json')); high = int(math.ceil(int(D['high'])/8)*8)

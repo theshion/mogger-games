@@ -235,13 +235,13 @@ class Wall: # draws on a wall: x to the right, y up, z out of it
         C = curve(w, w*tip, 6); y1 = y + h - w*tip; q = lambda u, v: ((u/w + .5), (v - y)/h) if uv01 else (u/SIZE[lay], v/SIZE[lay]); st = lambda a, b: (a + self.o[0], b + self.o[1]); a = [(-w/2, y), (w/2, y), (w/2, y1), (-w/2, y1)]; quad([self.p(u, v, z) for u, v in a], [q(u, v) for u, v in a], [st(u, v) for u, v in a], self.c, t, L[lay], g)
         for (u0, v0), (u1, v1) in zip(C, C[1:]): a = [(0, y1), (u1, y1 + v1), (u0, y1 + v0)]; tri([self.p(u, v, z) for u, v in a], [q(u, v) for u, v in a], [st(u, v) for u, v in a], self.c, t, L[lay], g)
     def ring(self, w, h, y, z, e, lay, t, tip=.36): # the frame around it, from floor to floor
-        C = [(-w/2, y - (y + h - w*tip))] + curve(w, w*tip, 6) + [(w/2, y - (y + h - w*tip))]; y1 = y + h - w*tip; k = SIZE.get(lay, 1.); st = lambda a, b: (a + self.o[0], b + self.o[1]); s = 0
+        r = w*tip; w -= .05; e += .025; C = [(-w/2, -h + r)] + curve(w, r - .02, 7) + [(w/2, -h + r)]; y1 = y + h - r; k = SIZE.get(lay, 1.); st = lambda a, b: (a + self.o[0], b + self.o[1]); s = 0
         def far(u, v): n = math.hypot(u, max(v, 0)) or 1; return (u + e*(u/n if v > 0 else math.copysign(1, u)), v + (e*max(v, 0)/n*1.25))
         for (u0, v0), (u1, v1) in zip(C, C[1:]):
-            (a0, b0), (a1, b1) = far(u0, v0), far(u1, v1); l = math.dist((u0, v0), (u1, v1)); q = [(u0, v0), (u1, v1), (a1, b1), (a0, b0)]; q = q[::-1]; uv = [(s/k, e/k), ((s + l)/k, e/k), ((s + l)/k, 0), (s/k, 0)]
+            (a0, b0), (a1, b1) = far(u0, v0), far(u1, v1); l = math.dist((u0, v0), (u1, v1)); q = [(u0, v0), (u1, v1), (a1, b1), (a0, b0)]; uv = [(s/k, e/k), ((s + l)/k, e/k), ((s + l)/k, 0), (s/k, 0)]
             quad([self.p(u, y1 + v, z) for u, v in q], uv, [st(u, y1 + v) for u, v in q], self.c, t, L[lay])
-            quad([self.p(a0, y1 + b0, 0), self.p(a0, y1 + b0, z), self.p(a1, y1 + b1, z), self.p(a1, y1 + b1, 0)][::-1], uv, [st(a0, y1 + b0), st(a0, y1 + b0), st(a1, y1 + b1), st(a1, y1 + b1)], self.c, shade(t, .8), L[lay])
-            quad([self.p(u0, y1 + v0, z), self.p(u0, y1 + v0, .015), self.p(u1, y1 + v1, .015), self.p(u1, y1 + v1, z)][::-1], uv, [st(u0, y1 + v0), st(u0, y1 + v0), st(u1, y1 + v1), st(u1, y1 + v1)], self.c, shade(t, .7), L[lay]); s += l
+            quad([self.p(a0, y1 + b0, 0), self.p(a0, y1 + b0, z), self.p(a1, y1 + b1, z), self.p(a1, y1 + b1, 0)], uv, [st(a0, y1 + b0), st(a0, y1 + b0), st(a1, y1 + b1), st(a1, y1 + b1)], self.c, shade(t, .8), L[lay])
+            quad([self.p(u0, y1 + v0, z), self.p(u0, y1 + v0, -.05), self.p(u1, y1 + v1, -.05), self.p(u1, y1 + v1, z)], uv, [st(u0, y1 + v0), st(u0, y1 + v0), st(u1, y1 + v1), st(u1, y1 + v1)], self.c, shade(t, .7), L[lay]); s += l
 WOODS = [(.24, .42, .50), (.45, .27, .17), (.20, .33, .56), (.55, .34, .20), (.30, .44, .34)]
 def window(w, at, u, v, r, kind, trim, wood, lit):
     W = Wall(w, at, u, v - .3, 2.3, 2.6); g = lit
@@ -385,8 +385,10 @@ def awning(d):
             u0, u1, v0, v1 = [-1 + 2*q/n for q in (i, i + 1, j, j + 1)]; q = [(u0, v1), (u1, v1), (u1, v0), (u0, v0)]; st = [((u + 1)*w, (v + 1)*l) for u, v in q]; uv = [((v*l if d['a'] else u*w)/k, (u*w if d['a'] else v*l)/k) for u, v in q]; quad([f(*e) for e in q], uv, st, c, lt, L['awning']); q2 = [(p[0], p[1] - .015, p[2]) for p in (f(*e) for e in q[::-1])]; quad(q2, uv[::-1], st[::-1], c2, shade(lt, .72), L['awning'])
     for way, sg in (('x', 1), ('x', -1), ('z', 1), ('z', -1)): # the hanging edge
         for i in range(n):
-            a, b = -1 + 2*i/n, -1 + 2*(i + 1)/n; p, q = (f(a, sg), f(b, sg)) if way == 'x' else (f(sg, a), f(sg, b)); m = ((p[0] + q[0])/2, (p[1] + q[1])/2 - .3, (p[2] + q[2])/2); c = chart(.4, .3, 5.); e = [(p[0], p[1] - .16, p[2]), (q[0], q[1] - .16, q[2]), q, p]; o = [(0, 0), (.4, 0), (.4, .2), (0, .2)]; uv = [(0, 0), (.25, 0), (.25, .1), (0, .1)]
-            for r in (0, 1): quad(e[::-1] if r else e, uv[::-1] if r else uv, o[::-1] if r else o, c, lt, L['awning']); tri([m, e[1], e[0]] if r else [m, e[1], e[0]][::-1], uv[:3], o[:3], c, lt, L['awning'])
+            a, b = -1 + 2*i/n, -1 + 2*(i + 1)/n; p, q = (f(a, sg), f(b, sg)) if way == 'x' else (f(sg, a), f(sg, b)); m = ((p[0] + q[0])/2, (p[1] + q[1])/2 - .3, (p[2] + q[2])/2); o = [(0, 0), (.4, 0), (.4, .2), (0, .2)]; uv = [(0, 0), (.25, 0), (.25, .1), (0, .1)]
+            for r in (0, 1): # two sides, a finger apart, so that each gets its own light
+                gap = (-.007 if r else .007)*(1 if way == 'x' else -1); off = lambda k: (k[0], k[1], k[2] + gap) if way == 'x' else (k[0] + gap, k[1], k[2]); e = [off(k) for k in ((p[0], p[1] - .16, p[2]), (q[0], q[1] - .16, q[2]), q, p)]; c = chart(.4, .3, 5.); n_ = off(m)
+                quad(e[::-1] if r else e, uv[::-1] if r else uv, o[::-1] if r else o, c, lt, L['awning']); tri([n_, e[1], e[0]] if r else [n_, e[1], e[0]][::-1], uv[:3], o[:3], c, lt, L['awning'])
 def boxes(s):
     x0, x1, y0, y1, z0, z1, m = s['x0'], s['x1'], s['y0'], s['y1'], s['z0'], s['z1'], s['m']; t = TINT[m]
     if s.get('crate') or m == 'crate':

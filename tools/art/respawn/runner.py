@@ -159,9 +159,9 @@ def low(c, tris): # one light mesh from all pieces
         o = mesh('bit', v, f); full = sum(len(q) - 2 for q in f); want = max(14, tris*s/total); m = o.modifiers.new('t', 'TRIANGULATE'); m = o.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, want/full); bpy.context.view_layer.update(); d = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); V += [q.co[:] for q in d.vertices]; F += [[n + i for i in q.vertices] for q in d.polygons]; n = len(V); bpy.data.objects.remove(o)
     o = mesh('low', V, F, plain('bake', (.5, .5, .5))); bpy.context.view_layer.objects.active = o; o.select_set(True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False) if 0 else None; bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.004, area_weight=.4); bpy.ops.object.mode_set(mode='OBJECT'); print('triangles', len(o.data.polygons)); return o
 def bake(c, o, name, size=1024):
-    s = bpy.context.scene; s.cycles.samples = 40; n = o.data.materials[0].node_tree; tex = n.nodes.new('ShaderNodeTexImage'); n.nodes.active = tex; b = s.render.bake; b.use_selected_to_active = True; b.cage_extrusion = .020; b.max_ray_distance = .045; b.margin = 6
+    s = bpy.context.scene; n = o.data.materials[0].node_tree; tex = n.nodes.new('ShaderNodeTexImage'); n.nodes.active = tex; b = s.render.bake; b.use_selected_to_active = True; b.cage_extrusion = .020; b.max_ray_distance = .045; b.margin = 6
     def go(kind, nm, prep=None, **k):
-        i = bpy.data.images.new(nm, size, size, float_buffer=False, is_data=kind != 'DIFFUSE'); tex.image = i; prep and prep()
+        i = bpy.data.images.new(nm, size, size, float_buffer=False, is_data=kind != 'DIFFUSE'); tex.image = i; prep and prep(); bpy.ops.object.select_all(action='DESELECT'); s.cycles.samples = 56 if kind == 'AO' else 8
         for q, *_ in c.parts: q.select_set(True)
         o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.bake(type=kind, **k); i.filepath_raw = OUT + nm + '.png'; i.file_format = 'PNG'; i.save(); print('baked', nm, flush=True)
     go('NORMAL', name + '-n'); go('DIFFUSE', name + '-c', pass_filter={'COLOR'}); s.world.light_settings.distance = .22; go('AO', name + '-o')
@@ -192,7 +192,7 @@ def lighter(o, tris): # the same surface with fewer triangles, for people far aw
 
 if __name__ == '__main__':
     fresh(samples=48); what = sys.argv[1]; c = Runner(sys.argv[2] if len(sys.argv) > 2 else 'male')
-    if what == 'bake': o = low(c, 5000); far = lighter(o, 1500); far.hide_render = True; bake(c, o, 'runner'); pack(c, [o, far], 'runner'); bpy.ops.wm.save_as_mainfile(filepath=OUT + 'runner.blend')
+    if what == 'bake': o = low(c, 5000); bake(c, o, 'runner'); far = lighter(o, 1500); pack(c, [o, far], 'runner'); bpy.ops.wm.save_as_mainfile(filepath=OUT + 'runner.blend')
     if what == 'still':
         world((.30, .27, .30), 1.); m = c.accent.node_tree; b = m.nodes['Principled BSDF']; [m.links.remove(l) for l in list(b.inputs['Base Color'].links)]; b.inputs['Base Color'].default_value = (.02, .55, .80, 1); m = c.cloth.node_tree; b = m.nodes['Principled BSDF']; q = b.inputs['Base Color'].links[0].from_socket; x = m.nodes.new('ShaderNodeMixRGB'); x.blend_type = 'MULTIPLY'; x.inputs[0].default_value = 1; x.inputs[2].default_value = (.16, .17, .21, 1); m.links.new(q, x.inputs[1]); m.links.new(x.outputs[0], b.inputs['Base Color'])
         m = c.under.node_tree; b = m.nodes['Principled BSDF']; q = b.inputs['Base Color'].links[0].from_socket; x = m.nodes.new('ShaderNodeMixRGB'); x.blend_type = 'MULTIPLY'; x.inputs[0].default_value = 1; x.inputs[2].default_value = (.16, .17, .21, 1); m.links.new(q, x.inputs[1]); m.links.new(x.outputs[0], b.inputs['Base Color'])
