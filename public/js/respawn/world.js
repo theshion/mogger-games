@@ -8,7 +8,7 @@ const SKYG = { golden: 4, dusk: 2.8, night: 0.8 }, DIR = '/img/respawn/', clamp 
 export const AIR = {
   golden: { a: [0.80, 0.62, 0.58], b: [1.5, 0.92, 0.52], fog: 0.0034, exp: 0.60, shade: [0.40, 0.33, 0.36], dark: 0.92, lamp: 0.10, dust: [0.98, 0.62, 0.36], sun: [2.6, 1.82, 1.04], sky: [0.62, 0.60, 0.70], low: [0.52, 0.36, 0.25] },
   dusk: { a: [0.22, 0.17, 0.31], b: [1.05, 0.42, 0.22], fog: 0.0028, exp: 1.30, shade: [0.2, 0.2, 0.2], dark: 0, lamp: 0.85, dust: [0.46, 0.25, 0.19], sun: [0.34, 0.15, 0.09], sky: [0.30, 0.24, 0.38], low: [0.16, 0.11, 0.11] },
-  night: { a: [0.040, 0.052, 0.095], b: [0.066, 0.084, 0.14], fog: 0.0050, exp: 2.5, shade: [0.052, 0.062, 0.10], dark: 0.6, lamp: 1, dust: [0.12, 0.095, 0.10], sun: [0.085, 0.108, 0.138], sky: [0.060, 0.076, 0.130], low: [0.050, 0.044, 0.046] },
+  night: { a: [0.040, 0.052, 0.095], b: [0.066, 0.084, 0.14], fog: 0.0050, exp: 2.1, shade: [0.052, 0.062, 0.10], dark: 0.6, lamp: 1, dust: [0.12, 0.095, 0.10], sun: [0.085, 0.108, 0.138], sky: [0.060, 0.076, 0.130], low: [0.050, 0.044, 0.046] },
 };
 const picture = async (n) => { const r = await fetch(DIR + n); if (!r.ok) throw new Error(n); const b = await r.blob(); if (window.createImageBitmap) try { return await createImageBitmap(b); } catch { /* older phones: the plain way */ } const i = new Image(); i.src = URL.createObjectURL(b); await i.decode(); return i; };
 const asTex = (im) => { const t = new T.Texture(im); Object.assign(t, { flipY: false, generateMipmaps: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, colorSpace: T.NoColorSpace, needsUpdate: true }); t.onUpdate = () => { im.close?.(); t.onUpdate = null; }; return t; };

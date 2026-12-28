@@ -24,7 +24,7 @@ export function play(ctx, root, first, progress) {
   let v = first, g = first.g, seat = first.you, K = null, gl = null, cam = null, city = null, people = null, fx = null, ears = null, alive = true, ready = false, broken = '', last = now();
   const world = new World(), me = S.me, them = new Map(), seen = new Map(), cv = h('canvas.nr-view'), pad = h('div.nr-pad'), knob = h('div.nr-stick', { hidden: true }, h('i')), acts = h('div.nr-acts');
   const own = { hp: 100, st: 0, mag: 0, uses: 0, wait: 0 }, IN = { x: 0, y: 0, jump: 0, duck: false, crouch: false, fire: false, aim: false, hold: false, turn: 0 };
-  let off = null, warp = -1, sent = 0, snapAt = 0, shots = [], tool = null, sendLoad = false, lastQ = 0, cool = 0, burst = { n: 0, t: 0 }, loadT = 0, loadS = 0, lastShot = -1e9, toolUntil = 0, toolAt = -1e9, rush = 0, kick = 0, kickX = 0, bloom = 0, shake = 0, camD = 2.8, camS = 0.5, hand = 1, eyeY = null, slow = 1, onT = 0, fell = null, orbit = 0, spot = null, count = -1, tick = 0, fovK = 0, stepN = 0, late = 0, freeLook = 0, lookYaw = 0, lookPitch = 0;
+  let off = null, warp = -1, sent = 0, snapAt = 0, shots = [], tool = null, sendLoad = false, lastQ = 0, cool = 0, burst = { n: 0, t: 0 }, loadT = 0, loadS = 0, lastShot = -1e9, toolUntil = 0, toolAt = -1e9, rush = 0, kick = 0, kickX = 0, bloom = 0, shake = 0, camD = 2.8, camS = 0.5, hand = 1, eyeY = null, slow = 1, onT = 0, fell = null, orbit = 0, spot = null, count = -1, tick = 0, fovK = 0, stepN = 0, stepT = 0, late = 0, freeLook = 0, lookYaw = 0, lookPitch = 0;
   const hud = S.hud = new Hud(S), menu = new Menu(S); root.append(cv, pad, knob, hud.el, acts, menu.el);
 
   // ---------------------------------------------------------------- what the display and the screens ask for
@@ -139,7 +139,7 @@ export function play(ctx, root, first, progress) {
     } else S.helping = -1;
     if (!auto()) { const on = own.st !== 2 && S.inn() && ['play', 'ready', 'after'].includes(g.phase), aim = IN.fire || S.onFoe || S.scoped > 0.3 || IN.aim || IN.hold ? 1 : 0; if (on) { f.update(dt, { x: me.x, y: me.y, z: me.z, yaw: S.yaw, pitch: S.pitch + kick, vx: live ? me.vx : 0, vy: live ? me.vy : 0, vz: live ? me.vz : 0, air: live && !me.on && me.air > 0.07, low: me.low > 0.5, slide: live && me.slide > 0, down: own.st === 1, hook: live && !!me.hook, aim, load: S.loading(), win: g.phase === 'after' && g.last?.team === g.team[seat] }); steps(f, me, seat); f.fade = clamp((camD - 0.95) / 0.6); if (S.scoped > 0.6) f.on = false; } else rest(f, dt); }
   }
-  const steps = (f, p, i) => { if (!f.tap || have(g.cards[i], 'soft')) return; stepN = (stepN + 1) % 4; if (i === seat) sfx(`step${stepN}`, { vol: 0.13, rate: 0.95 + Math.random() * 0.1 }); else sfx(`step${stepN}`, { vol: S.foe(i) ? 0.62 : 0.3, at: [p.x, p.y, p.z], far: 5.5, dull: !world.open([ears.x, ears.y, ears.z], [p.x, p.y + 1, p.z]) }); };
+  const steps = (f, p, i) => { if (!f.tap || have(g.cards[i], 'soft')) return; stepN = (stepN + 1) % 4; if (i === seat) sfx(`step${stepN}`, { vol: 0.13, rate: 0.95 + Math.random() * 0.1 }); else if (now() - stepT > 9) { stepT = now(); sfx(`step${stepN}`, { vol: S.foe(i) ? 0.62 : 0.3, at: [p.x, p.y, p.z], far: 5.5, dull: !world.open([ears.x, ears.y, ears.z], [p.x, p.y + 1, p.z]) }); } }; // one a frame
   const rest = (f, dt) => { if (f.going && f.on) f.update(dt, f.pose || { x: f.pos.x, y: f.pos.y, z: f.pos.z, yaw: f.yaw, pitch: 0, vx: 0, vy: 0, vz: 0 }); else f.on = false; };
 
   // ---------------------------------------------------------------- the others
