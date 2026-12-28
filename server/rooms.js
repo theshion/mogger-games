@@ -147,7 +147,13 @@ export class Room {
     if (!text) return;
     if (this.chat && !this.g.over && this.g.alive[s] && this.g.phase !== 'night' && !this.G.wire && !this.G.live) fail('Talk in the group, everybody is there');
     this.active = Date.now();
-    this.changed(this.G.speak(this.g, s, text));
+    const ev = this.G.speak(this.g, s, text);
+    // The last typed answer should shorten the clock just like the last button tap.
+    if (this.game === 'air' && this.g.opts.easy && this.g.job?.kind === 'caller' && !this.g.over) {
+      this.seats[s].miss = 0;
+      this.plan();
+    }
+    this.changed(ev);
   }
   apply(s, m) {
     const ev = this.G.act(this.g, s, m, rnd);

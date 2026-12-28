@@ -6,7 +6,7 @@ import { rooms } from './rooms.js';
 import { api, link, esc, photo, patient, sendTable } from './telegram.js';
 import { headline, score } from './airtext.js';
 import { echo, describe, view } from './games/air.js';
-import { steps } from '../public/js/airsteps.js';
+import { steps, needVotes, easyGuide, easyResult } from '../public/js/airsteps.js';
 
 const fail = (text) => { throw new Error(text); };
 const plain = (room, s) => [...room.seats[s].name].slice(0, 24).join('');
@@ -19,11 +19,56 @@ const live = (room) => isAir(room) && !!room.g?.opts.chat;
 const KEEP = 60e3; // a round that is over leaves the group after a minute
 
 // ------------------------------------------------------------ texts
-const meter = (g) => { const n = Math.round(g.signal), k = Math.ceil(n / 10); return `Signal <b>${n}</b>  ${'▰'.repeat(k)}${'▱'.repeat(10 - k)}`; };
+const meter = (g) => { const n = Math.round(g.signal), k = Math.min(10, Math.ceil(n / (g.opts.easy ? 3 : 10))); return `Signal <b>${n}</b>  ${'▰'.repeat(k)}${'▱'.repeat(10 - k)}`; };
 const round = (g) => (g.opts.free ? `Round ${g.hour}` : `Round ${g.hour} of ${g.hours}`);
 const mins = (s) => (s < 60 ? `${s} seconds` : s % 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s / 60} ${s === 60 ? 'minute' : 'minutes'}`);
 const names = (room, list) => list.map((s) => name(room, s)).join(', ');
 const step3 = (list) => list.map((t, i) => `<b>${i + 1}.</b> ${esc(t)}`).join('\n');
+
+// These examples are public and never read a live role.
+export const guide = () => [
+  '<b>Dead Air · Easy</b>',
+  'Group mein /deadair easy bhejo. Sab Join dabao. 4 se kam ho toh host Add computer dabaye. Phir Start.',
+  'My role dabao. Role sirf tumhe dikhega. Use chhupa kar Ready dabao.',
+  ...easyGuide.map(([title, line]) => '<b>' + esc(title) + '</b> · ' + esc(line)),
+  'Akele seekhna hai? Mini App mein Dead Air kholo aur Practice karo dabao.',
+].join('\n\n');
+
+function guidedText(room, kind) {
+  const g = room.g, j = g.job, l = g.last;
+  const status = meter(g) + ' · ' + mins(g.len);
+  if (kind === 'intro') return [
+    '<b>Dead Air · Easy</b>',
+    'Signal radio ki battery hai. Crew ko 3 round tak ise 0 se upar rakhna hai. Ek Ghost ise 0 karna chahta hai.',
+    '<b>My role</b> dabao. Apna role kisi ko mat batana. Phir <b>Ready</b> dabao.',
+    g.ready.length + ' ready · ' + status,
+  ].join('\n\n');
+  if (kind === 'job') {
+    const [title, how] = steps(g, j.kind);
+    const q = j.kind === 'same' ? '<b>' + esc(view(g, -1).job.q) + '</b>' : '';
+    const done = Object.keys(j.picks || j.says).length;
+    const progress = done + '/' + g.n + (j.kind === 'caller' ? ' ne jawab diya' : j.kind === 'word' ? ' ne word chuna' : ' ne naam chuna');
+    const hints = j.kind === 'word' ? g.wire.filter(w => w.i > j.wired0).slice(-12) : [];
+    return [
+      '<b>' + round(g) + ' · ' + title + '</b>', q, step3(how),
+      hints.length && '<blockquote>' + hints.map(w => bold(room, w.s) + ' · ' + esc(w.text)).join('\n') + '</blockquote>',
+      progress + ' · ' + status,
+    ].filter(Boolean).join('\n\n');
+  }
+  if (kind === 'news') return [
+    '<b>' + (l.delta > 0 ? '+' : '') + l.delta + ' signal</b>',
+    l.top == null ? 'Kisi ne naam nahi chuna.' : l.most + '/' + l.n + ' ne ' + bold(room, l.top) + ' ko chuna.',
+    'Ab ek sawaal milega. <b>Next round</b> dabao.', status,
+  ].join('\n\n');
+  const answers = here(room).map(s => bold(room, s) + ' · ' + esc(l.says[s] || 'Jawab nahi aaya'));
+  return [
+    '<b>Ab vote karo · Ghost kaun hai?</b>',
+    esc(l.q) + '\n<blockquote>' + answers.join('\n') + '</blockquote>',
+    'Ghost ko poora sawaal nahi dikha. Kiska jawab ajeeb laga? Uska naam dabao. ' + needVotes(g.n) + ' vote chahiye.',
+    'Galat insaan chuna toh 15 signal jayega. Shak nahi? Skip dabao.',
+    Object.keys(g.votes).length + '/' + g.n + ' ne vote diya · ' + status,
+  ].join('\n\n');
+}
 
 // How the last round went.
 function story(room) {
@@ -56,28 +101,34 @@ const texts = {
   },
 };
 // "<Ready>" in the steps above means the name of a button.
-const paint = (room, kind) => texts[kind](room).replace(/&lt;([^&]+)&gt;/g, '<b>$1</b>');
-const endText = (room) => `<b>${headline(room.g)}</b>\n<blockquote>${room.seats.map((_, s) => `${bold(room, s)}  ${score(room.g, s)}`).join('\n')}</blockquote>${room.g.opts.free ? '' : `Signal ${Math.round(room.g.signal)} after ${room.g.hour} ${room.g.hour === 1 ? 'round' : 'rounds'}`}`;
+const paint = (room, kind) => room.g.opts.easy ? guidedText(room, kind) : texts[kind](room).replace(/&lt;([^&]+)&gt;/g, '<b>$1</b>');
+const endText = (room) => `<b>${room.g.opts.easy ? esc(easyResult(room.g)) : headline(room.g)}</b>\n<blockquote>${room.seats.map((_, s) => `${bold(room, s)}  ${score(room.g, s)}`).join('\n')}</blockquote>${room.g.opts.free ? '' : `Signal ${Math.round(room.g.signal)} after ${room.g.hour} ${room.g.hour === 1 ? 'round' : 'rounds'}`}`;
 
 // ------------------------------------------------------------ buttons
 const key = (room, text, act, arg = '', style) => ({ text, callback_data: `a:${room.code}:${room.g.step}:${act}${arg === '' ? '' : `:${arg}`}`, ...(style ? { style } : {}) });
 const pairs = (list) => list.reduce((a, x, i) => { if (i % 2) a.at(-1).push(x); else a.push([x]); return a; }, []);
 const people = (room, act, list) => pairs(list.map((s) => key(room, plain(room, s), act, s)));
 const keys = {
-  intro: (room) => [[...(room.g.opts.free ? [] : [key(room, 'My role', 'me', '', 'primary')]), key(room, 'Ready', 'r', '', 'success')], [...(room.chat.name ? [{ text: 'Voice chat', url: `https://t.me/${room.chat.name}?videochat` }] : []), { text: 'Open in the app', url: link(`r_${room.code}`) }]],
+  intro: (room) => [[...(room.g.opts.free ? [] : [key(room, 'My role', 'me', '', 'primary')]), key(room, 'Ready', 'r', '', 'success')], [...(!room.g.opts.easy && room.chat.name ? [{ text: 'Voice chat', url: `https://t.me/${room.chat.name}?videochat` }] : []), { text: 'Open in the app', url: link(`r_${room.code}`) }]],
   job(room) {
     const j = room.g.job, see = (text) => [key(room, text, 'me', '', 'primary')];
+    if (room.g.opts.easy && j.kind === 'caller') return [see('Show the question')];
     return { same: () => people(room, 'p', here(room)), word: () => [see('Show my word'), ...pairs(j.of.map((t, i) => key(room, t, 'p', i)))], twins: () => [see('Show my place'), ...people(room, 'p', here(room))],
       scale: () => [see('Show my number'), [key(room, 'My number is next', 'n', '', 'success')]], caller: () => [see('Show the question'), [key(room, 'Done', 'r', '', 'success')]] }[j.kind]();
   },
   news: (room) => [[key(room, 'Next round', 'r', '', 'success')]],
-  talk: (room) => { const c = {}; for (const x of Object.values(room.g.votes)) c[x] = (c[x] || 0) + 1; const n = (x) => (c[x] ? ` · ${c[x]}` : ''); return [...pairs(can(room).map((s) => key(room, plain(room, s) + n(s), 'v', s))), [key(room, `Nobody, not sure${n(-1)}`, 'v', -1)], [key(room, 'My role', 'me')]]; },
+  talk: (room) => { const c = {}; for (const x of Object.values(room.g.votes)) c[x] = (c[x] || 0) + 1; const n = (x) => (c[x] ? ` · ${c[x]}` : ''); return [...pairs(can(room).map((s) => key(room, plain(room, s) + n(s), 'v', s))), [key(room, (room.g.opts.easy ? 'Skip' : 'Nobody, not sure') + n(-1), 'v', -1)], [key(room, 'My role', 'me')]]; },
 };
 
 // What only one person may read. Telegram shows at most 200 letters.
 export function secret(room, s) {
   const g = room.g, bad = echo(g, s), j = g.phase === 'job' ? view(g, s).job : null;
   if (j && g.gone.includes(s)) return 'You were voted out. You can listen, but please do not help.';
+  if (g.opts.easy) {
+    if (j?.kind === 'caller') return j.q + '\n\n' + (bad ? 'Ek shabd gayab hai. Andaza lagao.' : 'Sawaal mat batana.') + ' Bot ke message par Reply karke sirf jawab likho.';
+    if (j?.kind === 'word') return bad ? 'Tum Ghost ho. Sabke hint padho aur sahi word dabao.' : 'Tumhara word · ' + j.w + '\n\nBas ek hint do. Word mat batana. Phir apna word dabao.';
+    return bad ? 'Tum Ghost ho. Pehle alag naam chuno. Phir adhoore sawaal ka jawab do. Vote se bacho. Signal 0 hua toh tum jeete.' : 'Tum Crew ho. Signal bachao ya Ghost pakdo. Pehle round mein naam chunna hai, vote baad mein.';
+  }
   if (j?.kind === 'word') return j.w ? `The secret word is: ${j.w}\n\nSay one word about it, but not the word itself. Then tap the word below.` : g.opts.free ? 'You do not know the word. Listen to the others, then tap the word that you think it is.' : 'You are the ghost, so you do not know the word. Act as if you do. Listen, then tap your guess.';
   if (j?.kind === 'twins') return `You are here: ${j.place}\n\nSay something about it, but not its name. ${bad ? 'You are the ghost, nobody else is here.' : 'Somebody else is in the same place. Tap them.'}`;
   if (j?.kind === 'scale') return `Your number: ${j.num}\n\nDo not say it. Say one of the "${j.t}" that fits. 1 is ${j.lo.toLowerCase()}, 99 is ${j.hi.toLowerCase()}. The smallest number taps first.`;
@@ -117,8 +168,9 @@ function refresh(room) {
     p.timer = 0;
     if (feeds.get(room.code)?.live !== p || p.kind !== room.g?.phase) return;
     const text = p.head + paint(room, p.kind);
-    if (text === p.text) return;
-    p.text = text; p.keys = keys[p.kind](room);
+    const buttons = keys[p.kind](room);
+    if (text === p.text && JSON.stringify(buttons) === JSON.stringify(p.keys)) return;
+    p.text = text; p.keys = buttons;
     run(feed(room), () => edit(p));
   }, 2500);
 }
@@ -129,8 +181,8 @@ export function follow(room, ev = []) {
   if (room.phase === 'lobby') { if (room.chat.done) { room.chat.done = false; sendTable(room).catch((e) => log(e.message)); } return; }
   if (!live(room) || !ev.length) return;
   const g = room.g, has = (k) => ev.find((e) => e.e === k), cut = has('cut');
-  const head = cut ? (cut.echo ? `${who(room, cut.s)} <b>was a ghost.</b> Well done.` : `${who(room, cut.s)} <b>is not a ghost.</b> That costs 15 signal. They play on, but cannot vote any more.`) : has('stay') ? 'Nobody was voted out.' : '';
-  if (has('over')) { post(room, 'end', head || (g.last && !cut ? story(room) : '')); room.chat.done = true; feeds.delete(room.code); }
+  const head = g.opts.easy ? (cut ? bold(room, cut.s) + (cut.echo ? ' Ghost tha!' : ' Crew mein tha. 15 signal gaya.') : has('stay') ? 'Koi bahar nahi hua.' : '') : cut ? (cut.echo ? `${who(room, cut.s)} <b>was a ghost.</b> Well done.` : `${who(room, cut.s)} <b>is not a ghost.</b> That costs 15 signal. They play on, but cannot vote any more.`) : has('stay') ? 'Nobody was voted out.' : '';
+  if (has('over')) { post(room, 'end', head || (g.last && !cut && !g.opts.easy ? story(room) : '')); room.chat.done = true; feeds.delete(room.code); }
   else if (has('start')) post(room, 'intro');
   else if (has('job')) { g.job.wired0 = g.lines; post(room, 'job', head); }
   else if (has('talk')) post(room, 'talk');
@@ -142,9 +194,9 @@ export function follow(room, ev = []) {
 const acts = {
   me: (room, s) => ({ alert: true, text: secret(room, s).slice(0, 200) }),
   r(room, s, uid) { room.move(uid, { a: 'ready' }); return 'Got it'; },
-  p(room, s, uid, to) { room.move(uid, { a: 'pick', to: +to }); if (room.g.job?.kind === 'twins') room.move(uid, { a: 'ready' }); return room.g.job?.kind === 'word' ? 'Got it, nobody can see your word' : `You tapped ${plain(room, +to)}. You can change it`; },
+  p(room, s, uid, to) { room.move(uid, { a: 'pick', to: +to }); if (room.g.job?.kind === 'twins') room.move(uid, { a: 'ready' }); if (room.g.opts.easy) return room.g.job?.kind === 'word' ? 'Word chuna ✓' : 'Tumne chuna · ' + plain(room, +to) + '. Ye vote nahi hai.'; return room.g.job?.kind === 'word' ? 'Got it, nobody can see your word' : `You tapped ${plain(room, +to)}. You can change it`; },
   n(room, s, uid) { room.move(uid, { a: 'next' }); return 'You are in the row'; },
-  v(room, s, uid, to) { room.move(uid, { a: 'vote', to: +to }); return to < 0 ? 'Nobody, then' : `You vote for ${plain(room, +to)}`; },
+  v(room, s, uid, to) { room.move(uid, { a: 'vote', to: +to }); if (room.g.opts.easy) return to < 0 ? 'Vote skip kiya' : 'Tumhara vote · ' + plain(room, +to); return to < 0 ? 'Nobody, then' : `You vote for ${plain(room, +to)}`; },
 };
 export async function tap(q) {
   const [, code, step, act, arg] = /^a:([A-Z0-9]+):(\d+):([a-z]+)(?::(-?\d+))?$/.exec(q.data) || [], room = rooms.get(code);
@@ -159,12 +211,14 @@ export async function tap(q) {
   } catch (e) { if (e.constructor !== Error) log(e.stack); out = { alert: true, text: e.constructor === Error ? e.message : 'Something went wrong' }; }
   return api('answerCallbackQuery', { callback_query_id: q.id, text: out.text ?? out, show_alert: !!out.alert });
 }
-// An answer to the question, written as a reply to the message of the round.
+// Replies to the current prompt carry answers and Easy hints to the same table in the app.
 export function heard(m) {
   const to = m.reply_to_message?.message_id;
-  if (!to || !m.text) return false;
+  if (!to || !m.text || m.text.startsWith('/')) return false;
   const room = [...rooms.values()].find((r) => live(r) && r.chat.id === m.chat.id && r.phase === 'play' && feeds.get(r.code)?.live?.id === to);
-  if (!room || room.g.job?.kind !== 'caller' || room.seatOf(m.from.id) < 0) return false;
+  if (!room || room.g.phase !== 'job' || room.seatOf(m.from.id) < 0) return false;
+  const { opts, job } = room.g;
+  if (job.kind !== 'caller' && !(opts.easy && job.kind === 'word')) return false;
   try { room.speak(m.from.id, m.text); } catch (e) { log(e.message); }
   return true;
 }
