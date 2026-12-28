@@ -44,10 +44,10 @@ def studs(w_, a, u0, u1, v0, v1, d=5.): # the back of a set: thin boards on a fr
     if W_ < .12 or H_ < .12: return
     with size(.13):
         k = max(1, round(W_/1.22)); us = [u0 + .035 + (W_ - .07)*i/k for i in range(k + 1)]
-        for i, u in enumerate(us): brd(w_, b, u - .035, u + .035, v0, v1, 0, e, 'grain', shade(PINE, .88 + .2*hs(u, a)), 'lr')
+        for i, u in enumerate(us): brd(w_, b, u - .035, u + .035, v0, v1, 0, e, 'grain', shade(PINE, .88 + .2*hs(u, a)), ('l' if i else '') + ('r' if i < k else ''))
         rows = [v0 + .035, v1 - .035] + [v0 + H_*j/m for j in range(1, m)]
         for v in rows:
-            for p, q in zip(us, us[1:]): brd(w_, b, p + .035, q - .035, v - .035, v + .035, 0, e*.94, 'grain', shade(PINE, .84 + .2*hs(p, v)), 'tb')
+            for p, q in zip(us, us[1:]): brd(w_, b, p + .035, q - .035, v - .035, v + .035, 0, e*.94, 'grain', shade(PINE, .84 + .2*hs(p, v)), ('t' if v < v1 - .04 else '') + ('b' if v > v0 + .04 else ''))
         if W_ > 3 and H_ > 2.4: # one long brace
             h = min(H_, 4.8); p, q = (us[0], us[min(k, max(2, round(h/1.22)))]); c = chart(6, .09, 4.); s3 = lambda u, v, x: spot(w_, b, u, v, x); L3 = [(p, v0 + .1), (q, v0 + h - .1)]; dx, dy = L3[1][0] - L3[0][0], L3[1][1] - L3[0][1]; l = math.hypot(dx, dy); nx, ny = -dy/l*.045, dx/l*.045
             for x0, x1 in ((e, e + .035),):
@@ -87,7 +87,7 @@ def clad(s, w_, a, u0, u1, v0, v1): # one visible piece of one side of a wall
     if base == 'paper' and not s.get('flat') and not s.get('camper') and s.get('trim') != 'skirt' and of(s) not in ('creek',):
         dd = DADO.get(col, TRIM); f = v0 if v0 > .3 and v0 != 4.2 else v0; fy = s['y0'] if s['y0'] in (0, 3.2, 4.2) else (0 if v1 <= 4.6 else 4.2 if v0 >= 4.19 else 0); lo = fy + .95
         for p, q in split(u0, u1, 7.):
-            if v0 < lo - .02: rect(w_, a, p, q, v0, min(v1, lo), 'panel' if sum(dd) > 1.8 else 'grain', dd, 5.)
+            if v0 < lo - .02: rect(w_, a, p, q, v0, min(v1, lo), 'plain' if sum(dd) > 1.8 else 'grain', dd, 5.)
             if v1 > lo + .02: rect(w_, a, p, q, max(v0, lo), v1, 'paper', t, 5.)
         dk = shade(dd, .92)
         if v0 < fy + .02 and v1 > fy + .2: brd(w_, a, u0, u1, fy, fy + .15, 0, .022, 'grain' if sum(dd) < 1.8 else 'plain', dk, 't')
@@ -99,7 +99,12 @@ def clad(s, w_, a, u0, u1, v0, v1): # one visible piece of one side of a wall
         if v0 < .1 and v1 > .9: brd(w_, a, u0, u1, 0, .78, 0, .16, 'plain', TRIM, 'lrt'); brd(w_, a, u0, u1, .78, .92, 0, .09, 'plain', TRIM, 'lrt')
         return
     if s.get('lotwall'): return lotside(s, w_, a, u0, u1, v0, v1, lay, t)
-    if s.get('camper'): rect(w_, a, u0, u1, v0, v1, 'paper' if base == 'paper' else 'panel', t if base == 'paper' else CAMP[s['camper']][0], 5.); return
+    if s.get('camper'):
+        if base == 'paper': rect(w_, a, u0, u1, v0, v1, 'paper', t, 5.); return
+        c = CAMP[s['camper']][0]; rect(w_, a, u0, u1, v0, v1, 'metal', c, 5.); n = max(1, round((u1 - u0)/1.5))
+        with size(.14): [brd(w_, a, u0 + (u1 - u0)*i/n - .012, u0 + (u1 - u0)*i/n + .012, v0, v1, 0, .012, 'metal', shade(c, .86), 'lr') for i in range(1, n)]
+        return
+    if base == 'panel' and of(s) != 'moon': return panels(s, w_, a, u0, u1, v0, v1, t, col)
     big = lay in ('plain', 'fabric', 'panel', 'tile', 'block', 'brick', 'concrete', 'ribs'); k = 7. if big else 6.
     if s.get('gable') and w_ == '-z' and v1 > 7.1: pass
     for p, q in split(u0, u1, k): rect(w_, a, p, q, v0, v1, lay, t if s.get('pic') != 'quiz' else (.24, .13, .38), 5.)
@@ -108,13 +113,35 @@ def clad(s, w_, a, u0, u1, v0, v1): # one visible piece of one side of a wall
         return
     if base in ('panel', 'block', 'lino') or m in ('tile.white', 'tile.mint', 'plain.indigo', 'plain.rust', 'plain.cream', 'plain.violet'): # a dark foot where people kick it
         if s['y0'] in (0, 3.2) and v0 < s['y0'] + .02 and v1 > v0 + .3 and not s.get('flat'): brd(w_, a, u0, u1, v0, v0 + .12, 0, .018, 'plain', (.16, .16, .18) if base != 'tile' else (.22, .36, .36), 't')
-    if base == 'panel' and of(s) in ('manor',) and v1 > v0 + 1.2: # panels of wood in frames
-        n = max(1, round((u1 - u0)/1.0)); g = (u1 - u0)/n
-        for i in range(n):
-            for p, q in ((v0 + .28, v0 + .92), (v0 + 1.12, v1 - .3)):
-                if q > p + .2: frame_(w_, a, u0 + g*i + .13, u0 + g*(i + 1) - .13, p, q, .035, 0, .018, 'plain', shade(t, 1.18))
-        brd(w_, a, u0, u1, v0 + .98, v0 + 1.05, 0, .04, 'plain', shade(t, 1.25), 'tb')
     if base == 'brick' and v1 > 4 and s['y0'] + 0 >= 0 and v1 >= s['y1'] - .01 and of(s) in ('diner', 'cinema') and u1 - u0 > 2: brd(w_, a, u0, u1, v1 - .16, v1, 0, .06, 'concrete', (.66, .65, .63), 'b')
+def panels(s, w_, a, u0, u1, v0, v1, t, col): # painted wood in frames, white tiles with a coloured line, or the padded walls of a control room
+    o, fy = of(s), (4.2 if v0 >= 4.19 and of(s) == 'manor' else 3.2 if v0 >= 3.19 and of(s) != 'manor' else 0.); w, h = u1 - u0, v1 - v0; end = v1 > s['y1'] - .02
+    if o in ('market', 'canteen'):
+        c = (.16, .52, .50) if o == 'canteen' else (.86, .30, .20) if col != 'teal' else (.16, .52, .50); n = 0
+        for p, q in split(u0, u1, 7.):
+            for y0, y1, k, l2, sz in ((0, 1.2, (.96, .96, .94) if col == 'white' else shade(t, 1.0), 'tile', 1.6), (1.2, 1.42, c if col == 'white' else (.95, .93, .86), 'tile', 1.76), (1.42, 99, (.96, .95, .92) if col == 'white' else (.93, .91, .84), 'plain', None)):
+                a0, a1 = max(v0, y0), min(v1, y1)
+                if a1 > a0 + .01: rect(w_, a, p, q, a0, a1, l2, k, 5., size=sz)
+        if v0 < .05 and h > .3: brd(w_, a, u0, u1, 0, .12, 0, .02, 'plain', (.17, .19, .20), 't')
+        if v0 < 1.42 < v1: brd(w_, a, u0, u1, 1.42, 1.46, 0, .02, 'grain', PINE, 'tb')
+        return
+    if o == 'tv': # padded cloth in frames of thin steel
+        n = max(1, round(w/1.24)); g = w/n
+        for p, q in split(u0, u1, 6.2): rect(w_, a, p, q, v0, v1, 'fabric', shade(t, .82), 5.)
+        with size(.14): [brd(w_, a, u0 + g*i - .014, u0 + g*i + .014, v0 + .1 if v0 < fy + .1 else v0, v1, 0, .02, 'metal', (.62, .66, .68), 'lr') for i in range(1, n)]
+        if v0 < fy + .05 and h > .3: brd(w_, a, u0, u1, fy, fy + .12, 0, .03, 'grain', (.42, .30, .23), 't')
+        if v0 < fy + 1.0 < v1: brd(w_, a, u0, u1, fy + .98, fy + 1.04, 0, .035, 'grain', (.56, .40, .29), 'tb')
+        return
+    for p, q in split(u0, u1, 7.): rect(w_, a, p, q, v0, v1, 'plain', t, 5.)
+    if v0 < fy + .05 and h > .3: brd(w_, a, u0, u1, fy, fy + .16, 0, .03, 'plain', shade(t, .78), 't')
+    if end and h > .3: brd(w_, a, u0, u1, v1 - .12, v1, 0, .06, 'plain', shade(t, 1.18), 'b')
+    if h < 1.2 or w < .5: return
+    n = max(1, round(w/1.05)); g = w/n; rows = [(v0 + .28, v0 + .94), (v0 + 1.16, min(v1 - .3, v0 + 3.0))] + ([(v0 + 3.24, v1 - .3)] if v1 - v0 > 4 else [])
+    for i in range(n):
+        for p, q in rows:
+            if q > p + .2 and g > .4: frame_(w_, a, u0 + g*i + .11, u0 + g*(i + 1) - .11, p, q, .035, 0, .018, 'plain', shade(t, 1.16))
+    brd(w_, a, u0, u1, v0 + 1.00, v0 + 1.08, 0, .04, 'plain', shade(t, 1.22), 'tb')
+    if len(rows) > 2: brd(w_, a, u0, u1, v0 + 3.08, v0 + 3.14, 0, .03, 'plain', shade(t, 1.22), 'tb')
 def lotside(s, w_, a, u0, u1, v0, v1, lay, t): # the wall around everything: pillars, a line of green, wire on top
     out = abs(spot(w_, a, 0, 0, 1)['xyz'.index(w_[1])]) > 110
     if out: return
@@ -149,7 +176,7 @@ def shipwalls(s): # the inside of the hull and of its cabin
         elif w_ == '+y' and s['y1'] in (3.1, 4.9): rect(w_, a, u0, u1, v0, v1, 'grain', OAK2, 5.)
 
 # ---------------------------------------------------------------- everything that is a plain box
-UNDER = dict(manor=('plain', (.94, .91, .84)), tv=('panel', (.86, .87, .88)), props=('ply', (.94, .90, .82)), creek=('plank', (.58, .44, .33)), ship=('plank', (.50, .38, .29)))
+UNDER = dict(manor=('plain', (.94, .91, .84)), tv=('plain', (.86, .87, .88)), props=('ply', (.94, .90, .82)), creek=('plank', (.58, .44, .33)), ship=('plank', (.50, .38, .29)))
 LIDS = dict(diner=(.93, .89, .80), cinema=(.90, .82, .72), camp=(.93, .92, .88), gate=(.90, .90, .86), canteen=(.95, .94, .90))
 def boxes(s):
     lay, t = mat(s['m'].split('/')[0]); o = of(s)
@@ -168,7 +195,7 @@ def boxes(s):
 def walk(s): # a pavement of boards: they lie across
     x0, x1, y1, z0, z1 = s['x0'], s['x1'], s['y1'], s['z0'], s['z1']; t = mat(s['m'])[1]
     for a, b in split(x0, x1, 6.): rect('+y', y1, a, b, -z1, -z0, 'plank', t, 5., uv=[(-z1/2.2, a/2.2), (-z1/2.2, b/2.2), (-z0/2.2, b/2.2), (-z0/2.2, a/2.2)])
-    for w_, a, u0, u1, v0, v1 in faces(s, ('+x', '-x', '+z', '-z')): brd(w_, a, u0, u1, v0, v1, -.02, .03, 'plank', shade(t, .8), 't')
+    for w_, a, u0, u1, v0, v1 in faces(s, ('+x', '-x', '+z', '-z')): brd(w_, a, u0, u1, v0, v1, 0, .03, 'plank', shade(t, .8), 't')
 def roof(s): # of boards, over a pavement
     x0, x1, y0, y1, z0, z1 = [s[k] for k in ('x0', 'x1', 'y0', 'y1', 'z0', 'z1')]; t = (.62, .50, .40)
     for a, b in split(x0, x1, 6.): rect('+y', y1, a, b, -z1, -z0, 'plank', shade(t, .9), 4., uv=[(-z1/2.2, a/2.2), (-z1/2.2, b/2.2), (-z0/2.2, b/2.2), (-z0/2.2, a/2.2)]); rect('-y', y0, a, b, z0, z1, 'plank', shade(t, .7), 4., uv=[(z0/2.2, a/2.2), (z0/2.2, b/2.2), (z1/2.2, b/2.2), (z1/2.2, a/2.2)])
@@ -180,7 +207,7 @@ def kerb(s):
     t = (.80, .79, .77)
     for w_, a, u0, u1, v0, v1 in faces(s, cuts=[('x', x) for x in np.arange(s['x0'] + 6, s['x1'] - 1, 6)]):
         if w_ == '+y': rect(w_, a, u0, u1, v0, v1, 'concrete', t, 5., size=2.4)
-        else: brd(w_, a, u0, u1, v0, v1 + .004, -.16, .012, 'concrete', (.66, .66, .66), 't')
+        else: brd(w_, a, u0, u1, v0, v1 + .006, -.16, .012, 'concrete', (.66, .66, .66), 't')
 def pave(s): # a raised square of the tiny city: a dark edge and light slabs
     x0, x1, z0, z1, y1 = s['x0'], s['x1'], s['z0'], s['z1'], s['y1']; rect('+y', y1, x0 + .16, x1 - .16, -z1 + .16, -z0 - .16, 'tile', (.70, .70, .72), 5., size=2.2)
     for a, b, c, d in ((x0, x1, z0, z0 + .16), (x0, x1, z1 - .16, z1), (x0, x0 + .16, z0 + .16, z1 - .16), (x1 - .16, x1, z0 + .16, z1 - .16)): rect('+y', y1, a, b, -d, -c, 'concrete', (.62, .62, .64), 5.)
@@ -197,8 +224,8 @@ def lids(s): # a flat roof: a ceiling below, gravel and an edge above
     if o == 'diner': c = {(-14, -15): c, (4, -15): (.13, .11, .22), (18, -12): (.44, .32, .25), (-16, 14): (.20, .13, .12)}.get((round(p[0]), -15 if p[1] < -14 else round(p[1]) if p[1] < 0 else 14 if p[0] < -10 else 13), c)
     if o == 'cinema': c = (.28, .10, .13) if p[1] < 0 else c if p[0] < 0 else (.64, .64, .62)
     for a, b in split(x0, x1, 6.):
-        for e, d in split(z0, z1, 6.): rect('-y', y0, a, b, e, d, 'panel' if o in ('canteen', 'gate') else 'plain', c, 4.); rect('+y', y1, a, b, -d, -e, 'concrete', (.46, .46, .48), 1.5)
-    for w_, a, u0, u1 in (('+z', z1, x0, x1), ('-z', z0, -x1, -x0), ('+x', x1, -z1, -z0), ('-x', x0, z0, z1)): [brd(w_, a, p, q, y0, y1 + .16, -.14, .05, 'metal', (.42, .43, .46), 'tb') for p, q in split(u0, u1, 8.)]
+        for e, d in split(z0, z1, 6.): rect('-y', y0, a, b, e, d, 'tile' if o in ('canteen', 'gate') else 'plain', c, 4., size=4.8 if o in ('canteen', 'gate') else None); rect('+y', y1, a, b, -d, -e, 'concrete', (.46, .46, .48), 1.5)
+    for w_, a, u0, u1 in (('+z', z1, x0, x1), ('-z', z0, -x1, -x0), ('+x', x1, -z1, -z0), ('-x', x0, z0, z1)): [brd(w_, a, p, q, y0 + .012, y1 + .16, -.14, .05, 'metal', (.42, .43, .46), 'tb') for p, q in split(u0, u1, 8.)]
 def trusses(x0, x1, z0, z1):
     t = (.24, .25, .28); n = 7; m = 10
     with size(.16):
@@ -211,7 +238,7 @@ def posts(s):
     lay, t = mat(s['m']); h = s['y1'] - s['y0']
     if s['k'] == 'b':
         x, z, w, d = mid(s)
-        with size(.11 if s.get('thinly') else None) if s.get('thinly') else size(NOW[0]): bx(x, s['y0'], z, w, h, d, lay, t if not s.get('thinly') else (.50, .52, .55), 0, faces=SIDE + '+y')
+        with size(.11 if s.get('thinly') else None) if s.get('thinly') else size(NOW[0]): bx(x, s['y0'], z, w + (.012 if s.get('thinly') else 0), h, d + (.012 if s.get('thinly') else 0), lay, t if not s.get('thinly') else (.50, .52, .55), 0, faces=SIDE + '+y')
         return
     r = s['r']
     with at(s['x'], s['y0'], s['z']):
@@ -241,7 +268,7 @@ def ramps(s): # stairs and slopes
             flat([(-w/2, lo, l/2), (w/2, lo, l/2), (w/2, hi, -l/2), (-w/2, hi, -l/2)], lay, t, 5.); b = s['y0'] if not s.get('thin') else lo - .2; [flat(p, lay, shade(t, .84), 5.) for p in ([(w/2, lo, l/2), (w/2, b, l/2), (w/2, b, -l/2), (w/2, hi, -l/2)], [(-w/2, b, l/2), (-w/2, lo, l/2), (-w/2, hi, -l/2), (-w/2, b, -l/2)])]; return
         n = max(2, round(r/.20)) if not s.get('broad') else max(3, round(r/.32)); g, e = l/n, r/n; metal = lay == 'metal'; solid = not s.get('thin')
         for i in range(n):
-            y = lo + e*(i + 1); z = l/2 - g*i; tt = shade(t, .94 + .12*hs(i, x0))
+            y = lo + e*(i + 1) - (.004 if i == n - 1 else 0); z = l/2 - g*i; tt = shade(t, .94 + .12*hs(i, x0))
             if metal: block(-w/2 + .05, w/2 - .05, y - .035, y, z - g - .02, z, 'worn', (.66, .68, .70), 5., '+z+y-y')
             else:
                 nose = .03 if not s.get('broad') else 0; rect('+y', y, -w/2, w/2, -(z + nose), -(z - g), lay if not s.get('broad') else lay, tt, 5.); rect('+z', z, -w/2, w/2, y - e, y - (.05 if nose else 0), lay, shade(t, .82), 5.)
@@ -382,7 +409,7 @@ def holes(d):
     if k == 'd':
         if d.get('glass'): # the door of a shop: metal, a pane above, the leaf stands open inside
             t = (.72, .74, .76) if o == 'diner' else (.80, .62, .32); lined(d, 'metal', t, .05)
-            for w_ in fro(d): frame_(w_, jamb(d, w_), *uu(w_, d['a'], d['b']), y0, y1, .05, -.01, .02, 'metal', t, False)
+            for w_ in fro(d): frame_(w_, jamb(d, w_), *uu(w_, d['a'], d['b']), y0, y1, .05, .012, .022, 'metal', t, False)
             return
         for w_ in fro(d):
             m = sidecol(d, w_); b = m.split('.')[0]; u = uu(w_, d['a'], d['b'])
@@ -512,7 +539,7 @@ def bigdoor(d): # the way in for lorries: a frame of steel, the leaf stands besi
     brd(w_, a, v[0], v[1], .12, hh, .10, .24, 'metal', shade(c, .6), 'lrtb', front=False)
     for x in (v[0] + .7, v[1] - .7): brd(w_, a, x - .09, x + .09, hh - .06, y1 + .44, .16, .30, 'metal', (.62, .64, .66), 'lrtb')
     # a lamp that says whether they are filming
-    x = (u[0] - .75) if side_ == 'r' else (u[1] + .75); brd(w_, a, x - .22, x + .22, 2.5, 2.9, 0, .16, 'metal', (.20, .21, .22), 'lrtb'); brd(w_, a, x - .15, x + .15, 2.56, 2.84, .16, .24, 'plain', (1., .22, .16), 'lrtb', g=255)
+    x = sum(u)/2; brd(w_, a, x - .30, x + .30, y1 + .62, y1 + 1.12, 0, .16, 'metal', (.20, .21, .22), 'lrtb'); brd(w_, a, x - .22, x + .22, y1 + .70, y1 + 1.04, .16, .26, 'plain', (1., .22, .16), 'lrtb', g=255)
 
 # ---------------------------------------------------------------- the halls themselves
 def halls(d):
@@ -530,7 +557,8 @@ def halls(d):
             if all(not (e[0] - .8 < p < e[1] + .8) for e in doors): brd(w_, a, p - .4, p + .4, 1.3, 2.2, 0, .22, 'metal', (.50, .52, .50), 'lrtb')
     # the gable: the name of the firm nowhere, only vents on the roof
     for i in range(3): x = x0 + (x1 - x0)*(i + 1)/4; bx(x, 11., (z0 + z1)/2, 2.2, 1.1, 2.2, 'metal', (.42, .43, .46), .08)
-def backdrops(d): # painted cloth on a frame
+def backdrops(d): # painted cloth on a frame, in front of its boards
+    d = {**d, **{'e': dict(x1=d['x1'] + .03), 'w': dict(x0=d['x0'] - .03), 's': dict(z1=d['z1'] + .03), 'n': dict(z0=d['z0'] - .03)}[d['look']]}
     b = dict(x0=d['x0'], x1=d['x1'], y0=d['y0'], y1=d['y1'], z0=d['z0'], z1=d['z1']); w_ = {'e': '+x', 'w': '-x', 's': '+z', 'n': '-z'}[d['look']]; a = {'e': d['x1'], 'w': d['x0'], 's': d['z1'], 'n': d['z0']}[d['look']]; u = uu(w_, *((d['z0'], d['z1']) if w_[1] == 'x' else (d['x0'], d['x1']))); scene_(w_, a, u[0], u[1], d['y0'], d['y1'], d['pic'], d['y1'] - d['y0']); brd(w_, a, u[0] - .1, u[1] + .1, d['y1'], d['y1'] + .14, -.1, .06, 'metal', (.2, .2, .22), 'lrtb')
 
 # ---------------------------------------------------------------- the lamps themselves: only the housing, the light is made in bake.py
@@ -576,13 +604,45 @@ def nearwall(x, y, z, e=.6):
     return best and best[1:]
 LIGHT = dict(gold=(1., .74, .38), warm=(1., .82, .56), fire=(1., .56, .22), safe=(1., .92, .78), cool=(.72, .88, 1.), moon=(.66, .78, 1.), violet=(.70, .40, 1.), pink=(1., .40, .72), day=(1., .97, .92), orange=(1., .58, .20), leaf=(.62, 1., .52), cyan=(.36, .92, 1.), sodium=(1., .66, .28), amber=(1., .70, .26), green=(.40, 1., .56), red=(1., .24, .18), wine=(.86, .16, .30), fluo=(.86, 1., .94))
 
+# ---------------------------------------------------------------- the town around the lot, and the hill with the name of the studio
+STROKES = dict(N=((0, 0, 0, 1), (.7, 0, .7, 1), (0, 1, .7, 0)), I=((.35, 0, .35, 1),), G=((0, 0, 0, 1), (0, 1, .7, 1), (0, 0, .7, 0), (.7, 0, .7, .5), (.38, .5, .7, .5)), H=((0, 0, 0, 1), (.7, 0, .7, 1), (0, .5, .7, .5)), T=((0, 1, .7, 1), (.35, 0, .35, 1)), J=((.7, 0, .7, 1), (0, 0, .7, 0), (0, 0, 0, .34)), A=((0, 0, 0, 1), (.7, 0, .7, 1), (0, 1, .7, 1), (0, .48, .7, .48)), R=((0, 0, 0, 1), (0, 1, .7, 1), (.7, .52, .7, 1), (0, .52, .7, .52), (.3, .52, .7, 0)))
+def beyond():
+    r = np.random.default_rng(31); dark = (.36, .37, .44)
+    for x0, x1, z0, z1 in ((-420, 420, -300, -110.6), (-420, 420, 110.6, 300), (-420, -110.6, -110.6, 110.6), (110.6, 420, -110.6, 110.6)): rect('+y', -.06, x0, x1, -z1, -z0, 'concrete', dark, .3, size=30.)
+    for side, w_ in enumerate(('+z', '-z', '+x', '-x')): # north, south, west and east of it. They look towards the lot
+        for row, (d0, d1, hs2) in enumerate(((124, 134, (7, 9, 9, 12, 14)), (150, 168, (15, 20, 26, 33, 42)))):
+            u = -178. - 10*row
+            while u < 178 + 10*row:
+                w = r.uniform(13, 27); h = float(r.choice(hs2)); a = -r.uniform(d0, d1); dp = r.uniform(12, 18); q = int(r.integers(0, 4)); j = r.uniform(.42, .72); sg = 1 if w_[0] == '+' else -1; gap = r.uniform(.5, 5) if r.random() < .7 else r.uniform(9, 16)
+                if side == 0 and row == 1 and -70 < u < 60: h = min(h, 14.) # the hill behind them is to be seen
+                f = sorted((sg*u, sg*(u + w))) if w_[1] == 'z' else sorted((-sg*u, -sg*(u + w))); t = (j, j, j*1.08); sh = {0: 30., 1: 24., 2: 21., 3: 34.}[q]
+                quarter_(w_, sg*a, f[0], f[1], 0, h, 'city', q, 17., sh, t, 120, .4, f[0]); W2 = {'z': ('+x', '-x'), 'x': ('+z', '-z')}[w_[1]]; c0, c1 = (sg*a, sg*(a - dp)); lo, hi = sorted((c0, c1)); u0, u1 = u, u + w
+                for ww in W2:
+                    s2 = 1 if ww[0] == '+' else -1; at_ = u1 if s2 > 0 else u0
+                    v = (lo, hi) if ww in ('+z', '-x') else (-hi, -lo); quarter_(ww, at_, v[0], v[1], 0, h, 'city', q, 17., sh, shade(t, .8), 120, .3, v[0])
+                X = (u0, u1, lo, hi) if w_[1] == 'z' else (lo, hi, u0, u1); rect('+y', h, X[0], X[1], -X[3], -X[2], 'concrete', shade(dark, .8), .3, size=10.)
+                if r.random() < .55: k = r.uniform(2, 4); mx, mz = X[0] + (X[1] - X[0])*r.uniform(.3, .7), X[2] + (X[3] - X[2])*r.uniform(.3, .7); block(mx - k, mx + k, h, h + r.uniform(2, 4), mz - k*.7, mz + k*.7, 'concrete', shade(dark, 1.2), .3, '+x-x+z-z+y')
+                if h > 30: glow(X[0] + 2, h + .8, X[2] + 2, .9, .9, .9, (1., .16, .12), 254)
+                u += w + gap
+    # the hill, far behind the first hall
+    n = 40; H_ = [8 + 40*math.exp(-((i - 18)/9.)**2) + 9*math.sin(i*.9) + 5*math.sin(i*2.3 + 1) for i in range(n + 1)]; X = lambda i: -330 + 660*i/n; g = (.17, .21, .22)
+    for i in range(n):
+        for (z0, k0), (z1, k1) in (((-196, 0), (-232, .45)), ((-232, .45), (-262, 1.))): flat([(X(i), max(-1, H_[i]*k0 - 1), z0), (X(i + 1), max(-1, H_[i + 1]*k0 - 1), z0), (X(i + 1), H_[i + 1]*k1, z1), (X(i), H_[i]*k1, z1)], 'moss', shade(g, .85 + .3*hs(i, k0)), .3, size=26.)
+    x = -58.; k = 10.5
+    for ch in 'NIGHTJAR': # letters as high as a house, with lamps at their feet
+        b = 25 + 2.4*math.sin(x*.11); z = -231.5; wd = .7 if ch != 'I' else .3; e = .085
+        for a0, b0, a1, b1 in STROKES[ch]:
+            if ch == 'I': a0 = a1 = .15
+            p0, p1 = np.array([x + a0*k, b + b0*k]), np.array([x + a1*k, b + b1*k]); d = p1 - p0; l = np.linalg.norm(d); d /= l; o = np.array([-d[1], d[0]])*e*k; p0 -= d*e*k; p1 += d*e*k; q = [p0 - o, p1 - o, p1 + o, p0 + o]; flat([(float(v[0]), float(v[1]), z) for v in q], 'plain', (.98, .95, .88), .4, g=150)
+        x += (wd + .34)*k
+
 # ---------------------------------------------------------------- everything, one after the other
 FUN = 'shelf counter kitchen vanity fire fridge deli till stand bench paintbench judges news diningtable bed bath bars fence gable forge tank edge tray bigbook ruler lampfoot mug toyblock tent tower viaduct bridge hill rim boulder leg lander ladder tube tier inn cliff ropebridge column lintel trunk awning stall marquee lift podium mast gang quay lighthouse grate mesh pillar basin grand basinrim pylon gatesign arm towerleg container truckbed ramp buffet firering camperlid'.split()
 OWN_ = dict(rail=rails, walk=walk, roof=roof, kerb=kerb, pave=pave, lid=lids, board=boards, post=posts)
 WHO, OWN, BAD = {}, [], []
-STAY = {'d_streetlamp', 'd_lantern', 'd_harbourlamp', 'd_beacon', 'lighthouse', 'd_guard', 'd_brazier', 'd_campfire', 'firering'} # their light never goes out
+STAY = {'beyond', 'd_streetlamp', 'd_lantern', 'd_harbourlamp', 'd_beacon', 'lighthouse', 'd_guard', 'd_brazier', 'd_campfire', 'firering'} # their light never goes out
 def draw_solid(s):
-    if s['m'] in ('none', 'glass') or s.get('art') == 0 or s.get('wagon') or s.get('cover'): return None
+    if s['m'] in ('none', 'glass') or s.get('art') == 0 or s.get('wagon') or s.get('cover') or s.get('base'): return None
     if s.get('top') and not s.get('wall'): top_(s); return 'top'
     if s.get('round'): round__(s); return 'round'
     if s.get('booth') not in (None, 0): booth(s); return 'booth'
@@ -618,8 +678,7 @@ def build():
         elif 'd_' + n in globals(): step('d_' + n, globals()['d_' + n], d)
         else: BAD.append(('no drawing for ' + n,))
     step('floor', floors); step('streets', streets); step('stars', starpave); step('water', waters); step('lamps', lampbodies)
-    p0 = len(P)
-    for l in M['LAMPS']: pass
+    if not os.environ.get('PLACES'): step('beyond', beyond)
 
 # ---------------------------------------------------------------- only what somebody can ever see: rays from many places in all directions, and rays to every face from the places next to it (as in the city of No Respawn)
 def look(job): # how far is the nearest eye that sees each face? (inf: nobody)
@@ -696,7 +755,7 @@ def report():
             seen.add(b[:4]); print('  ', b)
 if __name__ == '__main__':
     import time; t0 = time.time(); K = float(os.environ.get('DENSITY', '1')); build(); report(); print('faces', len(IX), 'points', len(P), 'charts', len(CHART), 'leaves', len(LEAF), f'{time.time() - t0:.0f} s', flush=True); print('drawn:', ', '.join(f'{a} {b}' for a, b in sorted(WHO.items(), key=lambda e: -e[1])[:60]))
-    if '--shape' in sys.argv: np.savez(OUT + 'shape.npz', pos=np.array(P, np.float32), uv=np.array(UV, np.float32), tint=np.array(TI, np.float32), layer=np.array(LA, np.uint8), glow=np.array(GL, np.uint8), idx=np.array(IX, np.uint32), far=np.array(FAR, np.uint8), size=np.array(SZ, np.float32), leaf=np.array([[*p, *u, *v, l, kd] for p, u, v, l, kd in LEAF], np.float32)); sys.exit()
+    if '--shape' in sys.argv: np.save(OUT + 'own-all.npy', np.array(OWN)); np.savez(OUT + 'shape.npz', pos=np.array(P, np.float32), uv=np.array(UV, np.float32), tint=np.array(TI, np.float32), layer=np.array(LA, np.uint8), glow=np.array(GL, np.uint8), idx=np.array(IX, np.uint32), far=np.array(FAR, np.uint8), size=np.array(SZ, np.float32), leaf=np.array([[*p, *u, *v, l, kd] for p, u, v, l, kd in LEAF], np.float32)); sys.exit()
     T = np.array(IX); size_ = np.array(SZ); far = np.array(FAR) == 1; own = np.array(OWN); lay6 = np.array(LA, np.uint8) & 63; solid = lay6[T[:, 0]] < 60; hard = solid & (lay6[T[:, 0]] != L['cut']); dist, behind = cull(hard) if '--all' not in sys.argv else (np.full(len(T), 5.), np.full(len(T), np.inf)); print('looked at', f'{time.time() - t0:.0f} s', flush=True)
     # thin things that somebody sees from behind get a back: the same face the other way round
     V = np.array(P); b = np.nonzero(np.isfinite(behind) | (lay6[T[:, 0]] == L['cut']))[0]; k0 = len(P); hold = NOW[3]; NOW[3] = 0

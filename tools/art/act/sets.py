@@ -66,9 +66,9 @@ def shelf(s):
     lay, t = ('grain', (.40, .26, .18) if of(s) == 'manor' else (.62, .44, .30)) if book or west else ('metal', (.88, .88, .86)); n = max(1, round((h - .1)/(.42 if not book else .40))); y0 = .1; gap = (h - y0 - .04)/n; tag = [RED, (.95, .78, .2), LEAF_, NAVY, (.9, .5, .2)][c % 5]
     with A:
         for x in np.linspace(-w/2, w/2, max(2, round(w/1.35) + 1)): X = cl(x, -w/2 + .02, w/2 - .02); bx(X, 0, 0, .04, h, d, lay, t, 0)
-        bx(0, 0, 0, w, y0, d - .06, lay, shade(t, .5 if not book else .8), 0)
-        if both: bx(0, y0, 0, w, h - y0, .05, lay, shade(t, .9), 0)
-        else: bx(0, y0, -d/2 + .02, w, h - y0, .04, lay, shade(t, .7), 0)
+        bx(0, 0, 0, w - .02, y0, d - .06, lay, shade(t, .5 if not book else .8), 0)
+        if both: bx(0, y0, 0, w - .02, h - y0 - .02, .05, lay, shade(t, .9), 0)
+        else: bx(0, y0, -d/2 + .025, w - .02, h - y0 - .02, .04, lay, shade(t, .7), 0)
         for sd in ((1, -1) if both else (1,)):
             zf = d/2 if sd > 0 else -d/2; w_ = '+z' if sd > 0 else '-z'
             for i in range(n + 1):
@@ -82,7 +82,7 @@ def shelf(s):
 def counter(s):
     k = s['counter']; A, w, d = fr(s, long_(s)); h = s['y1'] - s['y0']
     if s['y0'] > .5: # only a board: the hatch of the kiosk
-        with A: bx(0, 0, 0, w, h, d + .1, 'grain', (.70, .50, .34), .03)
+        with A: bx(0, 0, 0, w, h + .014, d + .1, 'grain', (.70, .50, .34), .03, under=True)
         return
     with A:
         if k == 2: # the diner: chrome and red
@@ -124,7 +124,7 @@ def fire(s): # a fireplace, its fire is on
 def fridge(s): # glass doors with light behind them
     A, w, d = fr(s, s['fridge']); h = s['y1'] - s['y0']; n = round(w/.8); g = w/n
     with A:
-        bx(0, 0, -.1, w, h, d - .2, 'plain', (.90, .92, .93), 0); bx(0, h - .3, 0, w, .3, d, 'plain', (.20, .34, .60), 0); bx(0, 0, 0, w, .3, d, 'metal', (.4, .42, .45), 0)
+        bx(0, .3, -.1, w - .01, h - .6, d - .2, 'plain', (.90, .92, .93), 0); bx(0, h - .3, 0, w, .3, d, 'plain', (.20, .34, .60), 0, under=True); bx(0, 0, 0, w, .3, d, 'metal', (.4, .42, .45), 0)
         for i in range(n):
             x = -w/2 + g*(i + .5); r = (i*3) % 4
             for j in range(4): y = .34 + j*.41; v0, v1 = 1 - ((r + j) % 4 + 1)*.25 + 6/512, 1 - ((r + j) % 4)*.25 - 2/512; q = i*.21; rect('+z', d/2 - .16, x - g/2, x + g/2, y, y + .40, 'goods', (1., 1., 1.), 5., 105, uv=[(q, v0), (q + g/1.7, v0), (q + g/1.7, v1), (q, v1)])
@@ -263,11 +263,11 @@ def edge(s): # the top of the desk
             brd(w_, a, -u, u, h*.30, h*.52, 0, .05, 'grain', shade(t, .9)); brd(w_, a, -u, u, h*.86, h*1.0, 0, .035, 'grain', shade(t, 1.15), 'b')
 def tray(s):
     A, w, d = fr(s, 's'); t = (.84, .68, .47)
-    with A: bx(0, 0, 0, w, .1, d, 'grain', t, 0); bx(0, 0, d/2 - .1, w + .1, .42, .2, 'grain', (.56, .37, .25), .05); [bx(sx*(w/2 - .08), 0, -.1, .16, .34, d - .2, 'grain', t, .03) for sx in (-1, 1)]; ball(0, .26, d/2 + .22, .2, None, None, 'metal', BRASS, 12, 8)
+    with A: bx(0, 0, -.1, w - .02, .1, d - .2, 'grain', t, 0); bx(0, 0, d/2 - .1, w + .1, .42, .2, 'grain', (.56, .37, .25), .05); [bx(sx*(w/2 - .08), 0, -.1, .16, .34, d - .2, 'grain', t, .03) for sx in (-1, 1)]; ball(0, .26, d/2 + .22, .2, None, None, 'metal', BRASS, 12, 8)
 def bigbook(s):
     A, w, d = fr(s, 's'); h = s['y1'] - s['y0']; t = {'red': (.62, .16, .16), 'navy': (.16, .23, .42), 'green': (.17, .37, .28), 'mustard': (.80, .56, .20)}[s['m'].split('.')[1]]; i = s['bigbook']; c = min(.05, h*.12)
     with A:
-        bx(0, 0, 0, w, c, d, 'leather', t, .015); bx(0, h - c, 0, w, c, d, 'leather', t, .015); bx(0, c, -.03, w - .16, h - 2*c, d - .14, 'plain', (.93, .89, .78), 0); [bx(0, c + (h - 2*c)*k, -.03, w - .15, .012, d - .13, 'plain', (.74, .69, .58), 0) for k in (.2, .4, .6, .8)]; bx(0, 0, d/2 - .06, w, h, .12, 'leather', shade(t, 1.08), .05); [bx(x, 0, d/2 - .05, .10, h + .012, .13, 'plain', (.86, .68, .32), .03) for x in (-w*.36, w*.36)]
+        bx(0, 0, 0, w, c, d, 'leather', t, .015); bx(0, h - c, 0, w, c, d, 'leather', t, .015); bx(0, c, -.03, w - .16, h - 2*c, d - .14, 'plain', (.93, .89, .78), 0); [bx(0, c + (h - 2*c)*k, -.03, w - .15, .012, d - .13, 'plain', (.74, .69, .58), 0) for k in (.2, .4, .6, .8)]; bx(0, 0, d/2 - .06, w, h, .12, 'leather', shade(t, 1.08), .05); [bx(x, .012, d/2 - .05, .10, h, .134, 'plain', (.86, .68, .32), .03) for x in (-w*.36, w*.36)]
         if h > .4: a, b = 2.6*h, .37*h; art('+z', d/2, -a/2, a/2, h/2 - b/2, h/2 + b/2, 'spine%d' % (i % 4 + 1), .012, 0)
 def ruler(s): # a slope of wood with marks: a bridge from the floor to the desk
     x0, x1, z0, z1 = s['x0'], s['x1'], s['z0'], s['z1']; ya, yb = s['ya'], s['yb']; y = lambda z: ya + (yb - ya)*(z - z0)/(z1 - z0); t = (.94, .78, .42); e = .16
@@ -853,8 +853,8 @@ def d_car(d): # 4.3 m long, from the time when cars had fins
             st = [(-2.13, .70, .42, .66, .10), (-2.06, .82, .32, .80, .10), (-1.60, .87, .26, .86, .09), (-.6, .88, .24, .88, .07), (.7, .88, .24, .87, .07), (1.5, .86, .26, .83, .10), (1.98, .80, .32, .76, .12), (2.10, .68, .42, .64, .12)]
             loft([(z, ring(w, b, h, c, .08)) for z, w, b, h, c in st], 'plain', lambda j, i: t if j not in (0,) else (.08, .08, .09), caps='+-')
             for sx in (-1, 1): # fins, a line of chrome, doors, handles
-                w_ = '+x' if sx > 0 else '-x'; f = lambda z: -z if sx > 0 else z; frus(sx*.80 - .05, sx*.80 + .05, -2.04, -.7, .82, sx*.82 - .015, sx*.82 + .015, -2.10, -1.7, 1.0, 'plain', t); a, b = sorted((f(-1.9), f(1.86))); brd(w_, sx*.876, a, b, .60, .635, 0, .014, 'metal', CHROME)
-                a, b = sorted((f(-1.95), f(-.4))); brd(w_, sx*.872, a, b, .64, .80, 0, .008, 'plain', t2, '')
+                w_ = '+x' if sx > 0 else '-x'; f = lambda z: -z if sx > 0 else z; frus(sx*.80 - .05, sx*.80 + .05, -2.04, -.7, .82, sx*.82 - .015, sx*.82 + .015, -2.10, -1.7, 1.0, 'plain', t); a, b = sorted((f(-1.9), f(1.86))); brd(w_, sx*.876, a, b, .60, .635, 0, .016, 'metal', CHROME)
+                a, b = sorted((f(-1.95), f(-.4))); brd(w_, sx*.872, a, b, .64, .80, 0, .0115, 'plain', t2, '')
                 for z in (.62, -.36): a, b = sorted((f(z - .006), f(z + .006))); brd(w_, sx*.878, a, b, .30, .86, 0, .004, 'plain', shade(t, .4), '')
                 a, b = sorted((f(-.28), f(-.12))); brd(w_, sx*.878, a, b, .72, .75, 0, .03, 'metal', CHROME)
                 for z in (-1.36, 1.32): # the wheel in its dark arch
@@ -894,7 +894,7 @@ def d_truck(d, l=9.2): # the box is 6.6 m long
         bx(0, .56, -1.1, 1.5, .34, 6.6, 'metal', (.15, .16, .17), 0, under=True); [bx(sx*.92, .42, -.9, .34, .44, 1.2, 'metal', (.42, .43, .46), .04, under=True) for sx in (-1, 1)]; bx(0, .48, -4.52, 2.3, .16, .12, 'metal', (.80, .24, .18), 0, under=True); [bx(sx*.95, .68, -4.6, .26, .10, .05, 'plain', (.9, .1, .08), .01, g=130) for sx in (-1, 1)]
         [tyre(sx*.98, .46, z, .46, .28, hub=(.80, .80, .78), n=14) for sx in (-1, 1) for z in (3.35, -2.5, -3.5)]
 def d_truckcab(d):
-    with at(d['x'], d['y'], d['z'], d['a']), shiny(1): cab(PAINT[d['c']], 1.14, -1.05, 1.10, 2.74); [tyre(sx*.98, .46, .15, .46, .28, hub=(.80, .80, .78), n=14) for sx in (-1, 1)]; bx(0, .56, -5., 1.4, .30, 9.6, 'metal', (.15, .16, .17), 0, under=True); [tyre(sx*.98, .43, z, .43, .28, hub=(.80, .80, .78), n=14) for sx in (-1, 1) for z in (-7.2, -8.2)]
+    with at(d['x'], d['y'], d['z'], d['a']), shiny(1): cab(PAINT[d['c']], 1.14, -1.05, 1.10, 2.74); [tyre(sx*.98, .46, .15, .46, .28, hub=(.80, .80, .78), n=14) for sx in (-1, 1)]; bx(0, .56, -5., 1.4, .285, 9.6, 'metal', (.15, .16, .17), 0, under=True); [tyre(sx*.98, .43, z, .43, .28, hub=(.80, .80, .78), n=14) for sx in (-1, 1) for z in (-7.2, -8.2)]
 def d_tourbus(d): # for the guests of the studio
     a, b = (.93, .90, .80), (.16, .50, .48); w, l, h = 1.25, 9.0, 3.25
     with at(d['x'], 0, d['z'], d['a']), shiny(1), fine(-w, w, .3, h, -l/2, l/2, 'panel', a):

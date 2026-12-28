@@ -6,7 +6,7 @@ args = [a for a in sys.argv[1:] if a not in ('top', 'dark', 'bare')]; TOP, DARK,
 z = np.load(OUT + 'shape.npz'); V, T, LAY, FARS = z['pos'], z['idx'], z['layer'] & 63, z['far']
 def find(place, n=2): # where one sees the most: points and directions
     from embreex import rtcore_scene as rs; from embreex.mesh_construction import TriangleMesh
-    sc = rs.EmbreeScene(robust=True); t = T[FARS == 0]; TriangleMesh(sc, V.astype(np.float32), t.astype(np.int32)); eyes = np.array(json.load(open(OUT + 'eyes.json')), np.float32); p = M['PLACES'][PL.index(place)]; m = (abs(eyes[:, 0] - p['x']) < 24) & (abs(eyes[:, 2] - p['z']) < 23) & (eyes[:, 1] > 1.2) & (eyes[:, 1] < 3.2); e = eyes[m]; r = np.random.default_rng(4); e = e[r.choice(len(e), min(len(e), 260), replace=False)]; best = []
+    sc = rs.EmbreeScene(robust=True); t = T[FARS == 0]; TriangleMesh(sc, V.astype(np.float32), t.astype(np.int32)); eyes = np.array(json.load(open(OUT + 'eyes.json')), np.float32); p = M['PLACES'][PL.index(place)]; m = (abs(eyes[:, 0] - p['x']) < 20.5) & (abs(eyes[:, 2] - p['z']) < 19.5) & (eyes[:, 1] > 1.2) & (eyes[:, 1] < 3.2); e = eyes[m]; r = np.random.default_rng(4); e = e[r.choice(len(e), min(len(e), 260), replace=False)]; best = []
     a = np.arange(36)/36*2*np.pi; hs_ = (-.18, 0, .16); d = np.array([(math.sin(w), h, math.cos(w)) for w in a for h in hs_], np.float32); o = np.repeat(e, len(d), 0).astype(np.float32); l = np.asarray(sc.run(o, np.tile(d, (len(e), 1)), output=1)['tfar']); l = np.minimum(np.where(np.isfinite(l), l, 40.), 26.).reshape(len(e), 36, 3)
     for q, l_ in zip(e, l):
         s = l_.mean(1); lo = l_.min(1)

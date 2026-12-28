@@ -55,9 +55,11 @@ def cabled():
     for x in (-.2, .2):
         with at(x - .025, .36, 0, lie='x'): cy(0, 0, 0, .36, .05, 'ply', (.86, .70, .48), 20, .008, under=True)
     with at(-.18, .36, 0, lie='x'): lathe(0, 0, [(.24, 0)] + [(.24 + .022*(i % 2), .018 + i*.027) for i in range(13)] + [(.24, .36)], 'plain', O_, 16)
-    [knob(0, .36, z, .001, .001) for z in ()]; [pipe([(x, .36, 0), (x + .03*(1 if x > 0 else -1), .36, 0)], .05, 'metal', STEEL, 10) for x in (-.22, .22)]; pipe([(0, .10, .24), (.05, .03, .34), (.16, .02, .36)], .013, 'plain', O_, 6)
+    [knob(0, .36, z, .001, .001) for z in ()]; [pipe([(x, .36, 0), (x + .03*(1 if x > 0 else -1), .36, 0)], .05, 'metal', STEEL, 10) for x in (-.22, .22)]; pipe(bend((.02, .10, .245), (.03, .03, .30), (.10, .022, .20), 5) + [(.13, .022, .10)], .014, 'plain', O_, 6)
 @kind
-def sandbag(): [round_(x, .0, 0, .25, .17, .34, .07, 2, 'fabric', O_, False, 0, 0, .02) for x in (-.13, .13)]; bx(0, .12, 0, .06, .05, .26, 'fabric', shade(O_, .7), .02); pipe([(0, .16, -.07), (0, .20, 0), (0, .16, .07)], .01, 'fabric', (.1, .1, .1), 5)
+def sandbag(): # two halves joined by a strap, over the foot of a stand
+    for x in (-.135, .135): ball(x, .082, 0, .128, .088, .18, 'fabric', shade(O_, 1.0 if x > 0 else .95), 14, 8); [ball(x, .075, sz*.165, .085, .035, .04, 'fabric', shade(O_, .72), 8, 4) for sz in (-1, 1)]
+    bx(0, .10, 0, .10, .035, .24, 'fabric', shade(O_, .7), .012); pipe([(0, .13, -.07), (0, .20, -.05), (0, .20, .05), (0, .13, .07)], .012, 'fabric', (.1, .1, .1), 6)
 @kind
 def ladder():
     for x in (-1, 1): bar((x*.29, 0, .5), (x*.2, 1.86, .03), .045, 'metal', O_, .03); bar((x*.27, 0, -.5), (x*.2, 1.84, -.04), .035, 'metal', shade(O_, .85), .025)

@@ -20,7 +20,7 @@ const match = (opts = {}, { n = 2, sides = [0, 1], cpu = [[1, 1], [1]], seed = 1
 const say = (g, s, m = {}) => { const b = g.b[s]; return A.walk(g, s, m.x ?? b.x, m.y ?? b.y, m.d ?? g.yaw[s], true, { r: g.r, w: g.warp[s], p: m.p ?? 0, z: m.z ?? b.z, ...m }); };
 const put = (g, s, x, y, z) => { Object.assign(g.b[s], body(x, y, z)); g.hist[s] = []; A.fit(g, s); };
 // A clear floor to try things on: the car park by the main gate has none, the street between two halls does.
-const open = (g) => { const w = A.world(g); for (let x = -100; x < 100; x += 2.5) for (let z = -100; z < 100; z += 2.5) { let ok = true; for (let q = -11; q <= 11 && ok; q += 1) { const f = w.floor(x + 0.4, 0.4, z + q, 0.2); ok = !!f && Math.abs(f.y) < 0.05 && w.fits(x + 0.4, 0.05, z + q, 1.4); } if (ok) return [x + 0.4, z]; } assert.fail('nothing free'); };
+const open = (g) => { const w = A.world(g); for (let x = -100; x < 100; x += 2.5) for (let z = -100; z < 100; z += 2.5) { let ok = true; for (let q = -11; q <= 11 && ok; q += 1) { const f = w.floor(x + 0.4, 0.4, z + q, 0.2); ok = !!f && Math.abs(f.y) < 0.05 && w.fits(x + 0.4, 0.05, z + q, 1.4); } if (ok && w.fits(x + 3.4, 0.05, z + 3.5, 0.5)) return [x + 0.4, z]; } assert.fail('nothing free'); };
 const at = (g, s, x, y, z) => { const b = g.b[s], dx = x - b.x, dz = z - b.z; return [Math.atan2(dx, dz), Math.atan2(y - eye(b), Math.hypot(dx, dz))]; };
 const settled = (g, s) => { const a = g.as[s], b = g.b[s], q = settle(A.world(g), a.kind, a.tint, b.x, b.y, b.z, a.a); assert.ok(q, 'room for it'); assert.equal(say(g, s, { s: [q.x, q.y, q.z, q.a] }), true); return a; };
 // Hider 0 as a chair in the open, the crew 7 m away and looking at it.

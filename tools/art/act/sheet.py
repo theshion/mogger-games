@@ -19,7 +19,7 @@ def material():
     c = node('CombineXYZ'); l.new(U, c.inputs[0]); l.new(V, c.inputs[1]); t = node('TexImage', image=img, interpolation='Linear'); l.new(c.outputs[0], t.inputs[0]); t2 = node('TexImage', image=im2, interpolation='Linear'); l.new(c.outputs[0], t2.inputs[0]); art = math_('GREATER_THAN', lr, ART - .5)
     mx = node('Mix', data_type='RGBA', blend_type='MULTIPLY'); l.new(t.outputs['Color'], mx.inputs[6]); l.new(ti, mx.inputs[7]); a_ = math_('ADD', math_('MULTIPLY', t2.outputs['Color'], math_('SUBTRACT', 1, art)), art); l.new(a_, mx.inputs[0]); g = node('Gamma'); l.new(mx.outputs[2], g.inputs[0]); g.inputs[1].default_value = 2.
     b = node('BsdfPrincipled'); l.new(g.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .5; e = math_('MULTIPLY', gl, math_('ADD', math_('MULTIPLY', t2.outputs['Color'], art), math_('SUBTRACT', 1, art))); l.new(g.outputs[0], b.inputs['Emission Color']); l.new(math_('MULTIPLY', e, 2.2), b.inputs['Emission Strength'])
-    tr = node('BsdfTransparent'); ms = node('MixShader'); cut = math_('MULTIPLY', math_('GREATER_THAN', lr, L['sprig'] - .5), math_('LESS_THAN', t2.outputs['Color'], .5)); l.new(cut, ms.inputs[0]); l.new(b.outputs[0], ms.inputs[1]); l.new(tr.outputs[0], ms.inputs[2]); o = node('OutputMaterial'); l.new(ms.outputs[0], o.inputs[0]); return m
+    tr = node('BsdfTransparent'); ms = node('MixShader'); cut = math_('MULTIPLY', math_('MULTIPLY', math_('GREATER_THAN', lr, L['sprig'] - .5), math_('LESS_THAN', lr, L['cut'] + .5)), math_('LESS_THAN', t2.outputs['Color'], .5)); l.new(cut, ms.inputs[0]); l.new(b.outputs[0], ms.inputs[1]); l.new(tr.outputs[0], ms.inputs[2]); o = node('OutputMaterial'); l.new(ms.outputs[0], o.inputs[0]); return m
 def mesh(k, tint, near=True):
     make(k); f = np.array(FAR); s = np.array(SZ); keep = (f == 0) if near else ((f == 1) | (s > .23)); ix = np.array(IX)[keep]; p = np.array(P, float); me = bpy.data.meshes.new(k); v = np.stack([p[:, 0], -p[:, 2], p[:, 1]], 1); me.from_pydata(v.tolist(), [], ix.tolist())
     def attr(n, t, a): q = me.attributes.new(n, t, 'POINT'); q.data.foreach_set({'FLOAT': 'value', 'FLOAT_VECTOR': 'vector', 'FLOAT_COLOR': 'color'}[t], np.asarray(a, np.float32).ravel())
@@ -31,12 +31,12 @@ def scene(w, h, spp=24):
 if __name__ == '__main__':
     from PIL import Image, ImageDraw, ImageFont; args = sys.argv[1:]; per = 28; near = 'far' not in args; args = [a for a in args if a != 'far']
     names = [c['k'] for c in cat] if args and args[0].isdigit() else args; pages = [int(args[0])] if args and args[0].isdigit() else [0]
-    BYK = {c['k']: c for c in cat}
+    BYK = {c['k']: c for c in cat}; BYK.update({k: dict(k=k, w=.24, h=.30, d=.2, tints=[cat[0]['tints'][0]], up=.62) for k in EXTRA})
     for pg in pages:
         part = names[pg*per:(pg + 1)*per] if args[0].isdigit() else names; nx = 7 if len(part) > 12 else min(len(part), 4); ny = math.ceil(len(part)/nx); W, HH = 1680, int(1680/nx*ny*1.02)
         sc, key = scene(W, HH, 24 if len(part) > 12 else 40); mat = material(); fl = bpy.data.materials.new('floor'); fl.use_nodes = True; fl.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.16, .17, .19, 1); info = []
         for i, k in enumerate(part):
-            c = BYK[k]; tint = TIN[c['tints'][0]]; me, n = mesh(k, tint, near); me.materials.append(mat); o = bpy.data.objects.new(k, me); sc.collection.objects.link(o); q = 1/max(c['w'], c['h'], c['d'])*.86; o.scale = (q, q, q); X, Y = (i % nx)*1.5, -(i//nx)*1.5; o.location = (X, 0, Y); o.rotation_euler = (0, 0, math.radians(-28)); info.append((k, n, c))
+            c = BYK[k]; tint = TIN[c['tints'][0]]; me, n = mesh(k, tint, near); me.materials.append(mat); o = bpy.data.objects.new(k, me); sc.collection.objects.link(o); q = 1/max(c['w'], c['h'], c['d'])*.86; o.scale = (q, q, q); X, Y = (i % nx)*1.5, -(i//nx)*1.5; o.location = (X, 0, Y + c.get('up', 0)); o.rotation_euler = (0, 0, math.radians(-28)); info.append((k, n, c))
             pm = bpy.data.meshes.new('f'); pm.from_pydata([(X - .74, -.8, Y - .001), (X + .74, -.8, Y - .001), (X + .74, .8, Y - .001), (X - .74, .8, Y - .001), (X + .74, .8, Y + 1.4), (X - .74, .8, Y + 1.4)], [], [(0, 1, 2, 3), (3, 2, 4, 5)]); pm.materials.append(fl); fo = bpy.data.objects.new('f', pm); sc.collection.objects.link(fo)
         cx, cz = (nx - 1)*.75, -(ny - 1)*.75 + .44; cam = bpy.data.cameras.new('c'); cam.type = 'ORTHO'; cam.ortho_scale = nx*1.5; co = bpy.data.objects.new('c', cam); sc.collection.objects.link(co); el = math.radians(20); co.location = (cx, -20*math.cos(el), cz + 20*math.sin(el)); co.rotation_euler = (math.pi/2 - el, 0, 0); sc.camera = co
         if max(cam.ortho_scale, 0) and HH > W: cam.ortho_scale = nx*1.5*HH/W
