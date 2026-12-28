@@ -6,7 +6,7 @@ import { all, foes, harm, reload, use, stormAt, speed, far } from './respawn.js'
 
 const IDEAL = { rifle: [10, 30], smg: [4, 13], shotgun: [1.5, 7], long: [26, 70], burst: [12, 36], heavy: [9, 28], hand: [7, 22], boom: [9, 24] }, turn = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const W0 = new World();
-export const prepare = () => N.build();
+export const prepare = () => N.build(), warm = () => N.warm();
 // A place to stand near a point.
 export function spot(x, y, z) { N.build(); const f = W0.floor(x, y + 0.6, z); if (f && Math.abs(f.y - y) < 0.7 && W0.fits(x, f.y + 0.02, z)) return [x, f.y, z]; const n = N.node(x, y, z); return n < 0 ? [x, y, z] : [N.X[n], N.Y[n], N.Z[n]]; }
 export function told(g, i, j) { const m = g.mind[i], b = g.b[j]; (m.see ||= {})[j] = { at: g.q, x: b.x, y: b.y, z: b.z }; }
@@ -48,7 +48,7 @@ function plan(g, i, w, r) {
   if (m.path && m.k < m.path.length && q < (m.keep || 0)) { m.why = 'roam'; return; }
   if (q < (m.hold || 0)) { m.why = 'hold'; m.path = null; return; }
   const [sx, sz, sr] = stormAt(g.storm, q + 14); let n = -1;
-  if (g.opts.solo || g.opts.squad) { for (let t = 0; t < 6 && n < 0; t++) { const p = PLACES[Math.floor(r() * PLACES.length)]; if (Math.hypot(p.x - sx, p.z - sz) < sr) n = N.around(p.x, p.z, 20, r); } if (n < 0) n = N.around(sx, sz, sr * 0.8, r); m.stay = m.brave > 0.68 ? r() * 2 : 2 + r() * 8; }
+  if (g.opts.solo || g.opts.squad) { for (let t = 0; t < 6 && n < 0; t++) { const p = PLACES[Math.floor(r() * PLACES.length)]; if (Math.hypot(p.x - sx, p.z - sz) < sr && Math.hypot(p.x - b.x, p.z - b.z) < 120) n = N.around(p.x, p.z, 24, r); } if (n < 0) { const u = Math.min(1, 90 / (Math.hypot(sx - b.x, sz - b.z) || 1)); n = N.around(b.x + (sx - b.x) * u, b.z + (sz - b.z) * u, Math.min(60, sr * 0.8), r); } m.stay = m.brave > 0.68 ? r() * 2 : 2 + r() * 8; }
   else { // from the own end to the middle in steps: some run, some hold a corner, some go around
     const p = PLACES.find((o) => o.k === g.place), t = g.opts.duel ? g.pair.indexOf(i) : g.team[i], [own, their] = (t === 0) !== !!g.flip ? [p.a, p.b] : [p.b, p.a]; m.way ??= m.brave > 0.68 ? 'run' : r() < 0.5 ? 'post' : 'side'; m.far = Math.min(1, (m.far ?? (m.way === 'run' ? 0.35 : 0.12)) + (m.way === 'run' ? 0.22 : 0.13) * (0.6 + r() * 0.8));
     const f = m.far, dx = their[0] - own[0], dz = their[1] - own[1], l = Math.hypot(dx, dz) || 1, s = m.way === 'side' ? (m.side || 1) * p.r * 0.62 * Math.sin(Math.PI * Math.min(1, f * 1.1)) : (r() - 0.5) * p.r * 0.8; let x = own[0] + dx * f + (dz / l) * s, z = own[1] + dz * f - (dx / l) * s; const c = Math.hypot(x - p.x, z - p.z); if (c > p.r * 0.9) { x = p.x + ((x - p.x) / c) * p.r * 0.9; z = p.z + ((z - p.z) / c) * p.r * 0.9; }

@@ -134,8 +134,85 @@ def signs():
         else: [d.polygon([(x + 128, y + 30 + k*34), (x + 220, y + 122 + k*34), (x + 220, y + 142 + k*34), (x + 128, y + 50 + k*34), (x + 36, y + 142 + k*34), (x + 36, y + 122 + k*34)], fill=b) for k in range(3)]
     c = np.asarray(im.resize((N, N), Image.LANCZOS), np.float32)/255; put('signs', c*(.9 + .14*fbm(1.6, 281, 4))[..., None], 0.)
 
+def brick(): # burnt by hand: no two the same
+    d, i, k = courses(30, 10, 301, .45); e = cl((d - .5)/1.6); s = tone(i, k, 302, .20)*(.86 + .22*g1)*lit(e*1.1 + g2*.45, .9); w = tone(i, k, 303, .16); soot = smooth(.60, .85, fbm(2.1, 304, 2)); c = rgb(s, (.80, .47, .33)); c[..., 1] *= w; c[..., 2] *= w*(.9 + .1*w); black = (np.random.default_rng(305).random(k) < .07)[i]; c = np.where(black[..., None], c*np.array([.62, .66, .78]), c); c = mix(rgb(.70*(.9 + .2*g1), (1, .89, .76)), c, e); put('brick', c*(1 - .22*soot)[..., None], .45)
+def gravel(): # broken stone, small between big
+    r = np.random.default_rng(312).random((1600, 3)); a, b, w = points(1100, 311); a2, b2, w2 = points(1600, 313); e = cl((b - a)/9.)**.7; e2 = cl((b2 - a2)/6.)**.7; up = e > .34; tilt = (r[w][..., 1] - .5)*(Xx % 31 - 15)/15*.10; s = np.where(up, (.60 + .34*r[w][..., 0])*(.74 + .26*e) + tilt, (.40 + .22*r[w2][..., 0])*(.55 + .45*e2))*(.88 + .24*g1)*lit(blur(np.where(up, e + .5, e2*.4), .9)*1.7, .9); c = rgb(s, (1, .94, .86)); c[..., 0] *= .94 + .13*r[w][..., 2]; put('gravel', c*(1 - .10*smooth(.55, .8, big))[..., None], .85)
+def asphalt(): # an old road: patches, cracks, dust in the hollows
+    st = smooth(.62, .80, fbm(.35, 321, 60)); s = .60*(.90 + .16*big)*(.92 + .16*g1)*(1 + .30*st); a, b, w = points(16, 322); wob = (fbm(1.8, 323, 4) - .5)*26; ck = np.exp(-(np.abs((b - a) + wob*.5)/1.1)**2)*smooth(.42, .62, fbm(2., 324, 1.5)); fine = np.exp(-(np.abs(fbm(2., 325, 5) - .5)/.0045)**2)*smooth(.55, .7, big2); s *= 1 - .50*np.clip(ck + fine*.8, 0, 1)
+    x, y = np.minimum(np.abs(U - .30), 1 - np.abs(U - .30)), np.abs(V - .62); pt_ = np.maximum(x/.13, y/.085); s = np.where(pt_ < 1, s*.80, s)*(1 - .35*smooth(.045, .0, np.abs(pt_ - 1))); track = np.exp(-((np.abs(((U*2) % 1) - .5) - .24)/.075)**2); s *= 1 - .10*track; dust = smooth(.50, .80, fbm(2.2, 326, 1.5))*.62*(1 - .5*track); put('asphalt', mix(rgb(s, (.98, .97, 1)), rgb(.86*(.9 + .2*g1), (1, .90, .76)), dust), .8)
+def straw():
+    a = fbm(1.0, 331, 5, 1e9, 6., .16); b = fbm(.8, 332, 8, 1e9, 4., .3); s = (.52 + .62*a)*(.72 + .5*b)*(.94 + .1*g1); lay = (V*4 + (fbm(1.8, 333, 3) - .5)*.35) % 1; s *= .74 + .36*lay**.7; put('straw', rgb(s*1.04, (1, .86, .55)), .7)
+def ribs(): # wavy steel sheet
+    n = 12; w = .5 + .5*np.cos(U*n*2*math.pi); s = .80*(.90 + .12*big)*(.96 + .06*g1)*(.66 + .46*np.roll(w, 6, 1) + .10*w); jo = smooth(.010, .003, np.abs(V - .02)) + smooth(.010, .003, np.abs(V - .98)); s *= 1 - .45*jo; ru = smooth(.60, .74, fbm(1.9, 341, 3, 1e9, 1.6, .6)*.86 + .16*smooth(.16, .0, np.minimum(V, 1 - V))); dr = smooth(.6, .85, fbm(1.7, 342, 2, 1e9, 3., .3)); put('ribs', mix(rgb(s*(1 - .16*dr), (1, 1, .99)), rgb(.60*(.6 + .5*g1)*(.7 + .4*w), (.90, .52, .32)), ru*.9), 1 - ru*.85)
+def font(s, w=800, x=100):
+    f = ImageFont.truetype(FONT, s) if FONT else ImageFont.load_default(s)
+    if FONT: f.set_variation_by_axes([w, x])
+    return f
+def fit(d, t, wide, s, w=800, x=100):
+    f = font(s, w, x)
+    while d.textlength(t, f) > wide and s > 12: s -= 3; f = font(s, w, x)
+    return f
+def truck(): # painted by hand: side, back, front, and a band for all edges. What is white in the fourth channel takes the colour of the truck
+    K = 1024; im = Image.new('RGB', (K, K), (255, 255, 255)); al = Image.new('L', (K, K), 255); d, a = ImageDraw.Draw(im), ImageDraw.Draw(al)
+    def poly(p, c, t=0): d.polygon(p, fill=c); a.polygon(p, fill=t)
+    def box(q, c, t=0): d.rectangle(q, fill=c); a.rectangle(q, fill=t)
+    def ell(x, y, r, c, t=0, k=1.): d.ellipse((x - r, y - r*k, x + r, y + r*k), fill=c); a.ellipse((x - r, y - r*k, x + r, y + r*k), fill=t)
+    cream, red, blue, gold, green, ink = (250, 236, 204), (196, 44, 40), (26, 78, 140), (246, 184, 58), (34, 122, 84), (30, 26, 40)
+    def rose(x, y, r, c):
+        for j in range(7): q = j/7*6.283; ell(x + math.cos(q)*r*.62, y + math.sin(q)*r*.62, r*.46, c)
+        for j in range(5): q = j/5*6.283 + .4; ell(x + math.cos(q)*r*.30, y + math.sin(q)*r*.30, r*.34, tuple(min(255, int(v*1.22 + 16)) for v in c))
+        ell(x, y, r*.2, gold)
+    def leaf(x, y, l, q, c=green): poly([(x + math.cos(q + t)*l*r, y + math.sin(q + t)*l*r) for t, r in ((0, 1), (.42, .55), (0, 0), (-.42, .55))], c)
+    def band(x0, x1, y0, y1, n, cs): # a row of diamonds between two lines
+        box((x0, y0, x1, y1), cs[0]); h = y1 - y0
+        for j in range(n): x = x0 + (x1 - x0)*(j + .5)/n; w = (x1 - x0)/n*.44; poly([(x - w, (y0 + y1)/2), (x, y0 + h*.12), (x + w, (y0 + y1)/2), (x, y1 - h*.12)], cs[1 + j % 2]); ell(x, (y0 + y1)/2, h*.13, cream)
+        box((x0, y0, x1, y0 + h*.07), cream); box((x0, y1 - h*.07, x1, y1), cream)
+    # side: a view with hills and the sun in a frame, roses in the corners (upper left)
+    band(0, 512, 0, 62, 10, (red, gold, blue)); band(0, 512, 450, 512, 10, (blue, gold, red)); box((0, 62, 14, 450), cream); box((498, 62, 512, 450), cream); ell(256, 256, 172, cream, 0, .80); ell(256, 256, 158, (250, 176, 82), 0, .80); ell(256, 216, 46, (255, 236, 160))
+    hill = lambda c, p: poly([(x, y) for x, y in p if ((x - 256)/158)**2 + ((y - 256)/126)**2 <= 1.02], c); xs = np.linspace(98, 414, 80); hill((96, 118, 170), [(x, 268 - 44*abs(math.sin(x*.021 + .4))) for x in xs] + [(256 + 158*math.cos(q), 256 + 126*math.sin(q)) for q in np.linspace(.10, 3.04, 40)]); hill((40, 116, 96), [(x, 312 - 14*math.sin(x*.05)) for x in xs] + [(256 + 158*math.cos(q), 256 + 126*math.sin(q)) for q in np.linspace(.44, 2.70, 40)])
+    for x, y, sx, sy in ((74, 122, 1, 1), (438, 122, -1, 1), (74, 392, 1, -1), (438, 392, -1, -1)): [leaf(x, y, 66, q) for q in ((.2, 1.2, -.6) if sx*sy > 0 else (2.9, 1.9, 3.8))]; rose(x, y, 34, red if sx*sy > 0 else (214, 74, 128))
+    # back: words, stars, two eyes (upper right)
+    box((512, 0, 1024, 512), (255, 255, 255), 255); band(512, 1024, 0, 54, 9, (green, gold, red)); band(512, 1024, 458, 512, 9, (red, gold, green)); box((540, 82, 996, 206), gold); box((550, 92, 986, 196), ink); d.text((768, 145), 'HORN PLEASE', font=fit(d, 'HORN PLEASE', 410, 82, 900, 92), fill=gold, anchor='mm')
+    for x in (610, 926): rose(x, 330, 50, red); [leaf(x, 330, 96, q) for q in (0, 1.57, 3.14, 4.71)]; rose(x, 330, 40, (214, 74, 128))
+    ell(768, 330, 74, cream); ell(768, 330, 64, blue); d.text((768, 332), 'OK', font=font(66, 900, 100), fill=cream, anchor='mm')
+    # front: glass with a garland, grille, lamps (lower left)
+    box((0, 512, 512, 1024), (255, 255, 255), 255); band(0, 512, 512, 560, 9, (red, gold, blue)); box((34, 578, 478, 742), cream); box((44, 588, 250, 732), (38, 52, 66)); box((262, 588, 468, 732), (38, 52, 66)); poly([(60, 732), (150, 588), (190, 588), (100, 732)], (72, 92, 108))
+    for j in range(17): x = 50 + j*25.7; y = 590 + 34*(1 - ((x - 256)/210)**2); ell(x, y, 13, (gold, red, cream)[j % 3])
+    box((120, 776, 392, 914), ink); [box((130, 786 + j*21, 382, 796 + j*21), (150, 150, 148)) for j in range(6)]
+    for x in (66, 446): ell(x, 846, 42, cream); ell(x, 846, 34, (250, 240, 200)); ell(x, 846, 16, (255, 255, 240))
+    band(0, 512, 944, 1000, 9, (blue, gold, red)); box((0, 1000, 512, 1024), ink)
+    # a band for the edges, and stripes (lower right)
+    for j, cs in enumerate(((red, gold, blue), (blue, gold, red), (green, gold, red), (ink, red, gold))): band(512, 1024, 512 + j*64, 576 + j*64, 8, cs)
+    box((512, 768, 1024, 1024), (255, 255, 255), 255); [poly([(max(512, min(1024, x)), y) for x, y in ((512 + j*64, 1024), (544 + j*64, 1024), (608 + j*64, 768), (576 + j*64, 768))], cream if j % 2 else gold) for j in range(0, 7)]
+    f = lambda q, m=Image.LANCZOS: np.asarray(q.resize((N, N), m), np.float32)/255; wear = smooth(.62, .78, fbm(1.7, 351, 4)); c = f(im)*(.88 + .14*fbm(1.8, 352, 3))[..., None]; put('truck', mix(c, rgb(.72*np.ones((N, N)), (1, .92, .80)), wear*.35), f(al)*(1 - .4*wear))
+def bills(): # big boards by the road and over the doors: two across, four down. The last row has four posters
+    im = Image.new('RGB', (1024, 1024), (30, 30, 40)); d = ImageDraw.Draw(im); at = lambda i: (i % 2*512, i//2*256)
+    x, y = at(0); d.rectangle((x, y, x + 512, y + 256), fill=(238, 184, 44)); d.ellipse((x + 22, y + 24, x + 230, y + 232), fill=(26, 26, 30)); d.ellipse((x + 74, y + 76, x + 178, y + 180), fill=(214, 214, 208)); d.ellipse((x + 104, y + 106, x + 148, y + 150), fill=(60, 60, 64)); [d.line([(x + 126 + math.cos(q)*92, y + 128 + math.sin(q)*92), (x + 126 + math.cos(q)*104, y + 128 + math.sin(q)*104)], fill=(238, 184, 44), width=6) for q in np.linspace(0, 6.283, 25)]; d.text((x + 372, y + 98), 'Banjara', font=fit(d, 'Banjara', 250, 78, 900, 84), fill=(26, 26, 30), anchor='mm'); d.text((x + 372, y + 172), 'TYRES', font=font(66, 900, 110), fill=(182, 36, 30), anchor='mm')
+    x, y = at(1); d.rectangle((x, y, x + 512, y + 256), fill=(24, 96, 140)); [d.pieslice((x + 306, y + 32, x + 490, y + 216), q, q + 62, fill=(246, 236, 214)) for q in (0, 90, 180, 270)]; d.ellipse((x + 374, y + 100, x + 422, y + 148), fill=(236, 150, 50)); d.arc((x + 294, y + 20, x + 502, y + 228), 0, 360, fill=(246, 236, 214), width=7); d.text((x + 152, y + 94), 'Thandi', font=fit(d, 'Thandi', 262, 84, 900, 84), fill=(246, 236, 214), anchor='mm'); d.text((x + 152, y + 174), 'FANS', font=font(78, 900, 110), fill=(246, 190, 80), anchor='mm')
+    x, y = at(2); d.rectangle((x, y, x + 512, y + 256), fill=(20, 120, 84)); d.polygon([(x + 70, y + 236), (x + 70, y + 112), (x + 92, y + 72), (x + 92, y + 26), (x + 128, y + 26), (x + 128, y + 72), (x + 150, y + 112), (x + 150, y + 236)], fill=(180, 226, 96)); d.rectangle((x + 70, y + 136, x + 150, y + 196), fill=(250, 244, 220)); d.ellipse((x + 88, y + 144, x + 132, y + 188), fill=(246, 210, 50)); d.rectangle((x + 90, y + 14, x + 130, y + 30), fill=(230, 190, 60)); d.text((x + 336, y + 98), 'Nimboo', font=fit(d, 'Nimboo', 300, 92, 900, 84), fill=(250, 244, 220), anchor='mm'); d.text((x + 336, y + 178), 'SODA', font=font(78, 900, 110), fill=(246, 214, 70), anchor='mm')
+    def bulbs(x, y, w, h, c, n, m): [d.ellipse((p - 7, q - 7, p + 7, q + 7), fill=c) for p, q in [(x + 14 + (w - 28)*k/n, v) for k in range(n + 1) for v in (y + 14, y + h - 14)] + [(v, y + 14 + (h - 28)*k/m) for k in range(m + 1) for v in (x + 14, x + w - 14)]]
+    for i, t, bg, c, b in ((3, 'Talkies', (40, 10, 22), (255, 92, 84), (255, 214, 130)), (4, 'Mela', (24, 14, 52), (255, 190, 70), (255, 120, 180)), (5, 'Dhaba', (10, 32, 34), (110, 245, 190), (255, 180, 90))): x, y = at(i); d.rectangle((x, y, x + 512, y + 256), fill=bg); f = fit(d, t, 400, 170, 900, 96); [d.text((x + 256, y + 132), t, font=f, fill=tuple(int(v*k) for v in c), anchor='mm', stroke_width=w) for w, k in ((9, .34), (4, .62))]; d.text((x + 256, y + 132), t, font=f, fill=c, anchor='mm'); bulbs(x, y, 512, 256, b, 16, 8)
+    for i, (t, bg, c, k) in enumerate((('One Life', (198, 62, 40), (250, 214, 140), 0), ('Last Light', (28, 44, 92), (250, 176, 96), 1), ('Sand & Steel', (222, 160, 60), (60, 26, 34), 2), ('Night Mail', (18, 60, 62), (240, 226, 190), 3))): # films that nobody has made yet
+        x, y = i*256, 768; d.rectangle((x, y, x + 256, y + 256), fill=bg)
+        if k == 0: d.ellipse((x + 60, y + 26, x + 196, y + 162), fill=c); d.polygon([(x + 128, y + 52), (x + 158, y + 176), (x + 98, y + 176)], fill=bg); d.ellipse((x + 112, y + 46, x + 144, y + 78), fill=bg)
+        if k == 1: d.pieslice((x + 48, y + 40, x + 208, y + 200), 180, 360, fill=c); [d.rectangle((x + 48 + j*8, y + 126 + j*12, x + 208 - j*8, y + 132 + j*12), fill=c) for j in range(5)]
+        if k == 2: [d.polygon([(x + 128, y + 24 + j*34), (x + 222, y + 100 + j*34), (x + 222, y + 118 + j*34), (x + 128, y + 42 + j*34), (x + 34, y + 118 + j*34), (x + 34, y + 100 + j*34)], fill=c) for j in range(3)]
+        if k == 3: d.ellipse((x + 68, y + 30, x + 188, y + 150), fill=c); d.ellipse((x + 88, y + 50, x + 168, y + 130), fill=bg); d.ellipse((x + 112, y + 74, x + 144, y + 106), fill=(250, 200, 90)); [d.polygon([(x + 128 + s*20, y + 158), (x + 128 + s*34, y + 158), (x + 128 + s*96, y + 190), (x + 128 + s*66, y + 190)], fill=c) for s in (-1, 1)]
+        d.text((x + 128, y + 220), t, font=fit(d, t, 232, 60, 900, 78), fill=c, anchor='mm')
+    c = np.asarray(im.resize((N, N), Image.LANCZOS), np.float32)/255; put('bills', c*(.9 + .14*fbm(1.6, 361, 4))[..., None], 0.)
+def names(): # the new quarters, numbers for the platforms, the face of a clock
+    im = Image.new('RGB', (1024, 1024), (228, 214, 188)); d = ImageDraw.Draw(im)
+    for i, (t, c) in enumerate((('Fort', (128, 66, 34)), ('Station', (24, 66, 110)), ('Mill', (118, 44, 34)), ('Talkies', (112, 24, 58)), ('Fair', (170, 96, 14)), ('Truck stop', (30, 78, 66)), ('Lake palace', (18, 86, 104)), ('Ghats', (70, 74, 120)), ('Observatory', (120, 56, 76)), ('Caravan yard', (150, 88, 26)), ('Kilns', (142, 52, 30)))): x, y = i % 4*256, i//4*256; d.rectangle((x, y, x + 256, y + 256), fill=c); d.rectangle((x + 8, y + 72, x + 248, y + 184), outline=(244, 226, 190), width=3); d.text((x + 128, y + 128), t, font=fit(d, t, 214, 60, 780, 84), fill=(250, 236, 206), anchor='mm')
+    for i in range(4): x, y = (11 + i) % 4*256, (11 + i)//4*256; d.rectangle((x, y, x + 256, y + 256), fill=(240, 190, 60)); d.rectangle((x + 14, y + 14, x + 242, y + 242), outline=(30, 28, 34), width=6); d.text((x + 128, y + 132), str(i + 1), font=font(190, 900, 100), fill=(30, 28, 34), anchor='mm')
+    x, y = 768, 768; d.rectangle((x, y, x + 256, y + 256), fill=(40, 34, 40)); d.ellipse((x + 6, y + 6, x + 250, y + 250), fill=(70, 48, 40)); d.ellipse((x + 16, y + 16, x + 240, y + 240), fill=(250, 238, 208)); [d.line([(x + 128 + math.sin(q)*r, y + 128 - math.cos(q)*r) for r in ((82 if j % 3 else 72), 102)], fill=(40, 30, 40), width=6 if j % 3 else 11) for j, q in enumerate(np.linspace(0, 6.283, 13)[:-1])]; d.line([(x + 128, y + 128), (x + 128 - 46, y + 128 + 26)], fill=(40, 30, 40), width=13); d.line([(x + 128, y + 128), (x + 128 + 34, y + 128 - 70)], fill=(40, 30, 40), width=9); d.ellipse((x + 116, y + 116, x + 140, y + 140), fill=(170, 60, 40))
+    c = np.asarray(im.resize((N, N), Image.LANCZOS), np.float32)/255; put('names', c*(.9 + .14*fbm(1.6, 371, 4))[..., None], 0.)
+
+def one(n): T.clear(); globals()[n](); return dict(T)
+
 if __name__ == '__main__':
-    for f in (plaster, old, sand, carved, pave, step, roof, wood, marble, tile, metal, leaves, bark, clay, crate, lattice, door, shutter, jali, grass, earth, check, awning, rug, sprig, cobble, cloth, goods, flat, signs): f()
+    import multiprocessing as mp # four at a time
+    with mp.get_context('fork').Pool(4) as pool: [T.update(t) for t in pool.imap_unordered(one, ('plaster', 'old', 'sand', 'carved', 'pave', 'step', 'roof', 'wood', 'marble', 'tile', 'metal', 'leaves', 'bark', 'clay', 'crate', 'lattice', 'door', 'shutter', 'jali', 'grass', 'earth', 'check', 'awning', 'rug', 'sprig', 'cobble', 'cloth', 'goods', 'flat', 'signs', 'brick', 'gravel', 'asphalt', 'straw', 'ribs', 'truck', 'bills', 'names'))]
     assert set(T) == set(LAYERS), set(LAYERS) ^ set(T); c = 6; r = math.ceil(len(LAYERS)/c); A = np.zeros((r*N, c*N, 4), np.float32)
     for i, n in enumerate(LAYERS): A[i//c*N:i//c*N + N, i % c*N:i % c*N + N] = T[n]
     im = Image.fromarray((cl(A)*255 + .5).astype(np.uint8)); im.save(OUT + 'skins.png'); im.convert('RGB').resize((c*300, r*300), Image.LANCZOS).save(OUT + 'look.jpg', quality=88); np.save(OUT + 'mean.npy', np.array([(T[n][..., :3].reshape(-1, 3)*(T[n][..., 3:].reshape(-1, 1) if n == 'sprig' else 1)).sum(0)/(T[n][..., 3].sum() if n == 'sprig' else N*N) for n in LAYERS])); np.save(OUT + 'take.npy', np.array([T[n][..., 3].mean() for n in LAYERS])); print('painted', len(T))

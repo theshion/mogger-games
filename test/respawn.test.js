@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import WebSocket from 'ws';
 import * as R from '../server/games/respawn.js';
 import * as nav from '../server/games/respawnnav.js';
-import { World, body, step, eye, way, meets, barrier, stormAt, arm, health, uses, GUNS, TOOLS, CARDS, RUN } from '../public/js/respawn/play.js';
+import { World, body, step, eye, tall, way, meets, barrier, stormAt, arm, health, uses, GUNS, TOOLS, CARDS, RUN } from '../public/js/respawn/play.js';
 import { PLACES, STARTS, S, HALF } from '../public/js/respawn/map.js';
 import { WHERE, ABOUT, headline, why, score, now } from '../public/js/respawn/text.js';
 
@@ -27,7 +27,7 @@ test('every place has words, and ground under everybody at the start', () => {
 });
 
 test('the net for the computer players joins the whole city', () => {
-  nav.build(); assert.ok(nav.count > 20000); const r = rng(7), one = () => { const i = r(nav.count); return i; };
+  nav.build(); assert.ok(nav.count > 100000); const r = rng(7), one = () => { const i = r(nav.count); return i; };
   for (let k = 0; k < 40; k++) { const a = one(), b = one(); if (Math.abs(nav.X[a]) > HALF || Math.abs(nav.X[b]) > HALF) continue; assert.ok(nav.path(a, b), `no way from ${nav.X[a]} ${nav.Y[a]} ${nav.Z[a]} to ${nav.X[b]} ${nav.Y[b]} ${nav.Z[b]}`); }
 });
 
@@ -41,7 +41,7 @@ test('running, jumping, sliding, climbing and the hook feel the same at any spee
 });
 
 test('nobody runs or falls through a wall', () => {
-  const w = new World(), r = rng(3); for (let k = 0; k < 160; k++) { const i = r(nav.count), a = r(628) / 100, b = body(nav.X[i], nav.Y[i], nav.Z[i]); for (let t = 0; t < 3; t += 1 / 20) step(b, { x: Math.sin(a), z: Math.cos(a), jump: r(12) === 0, duck: r(20) === 0 }, 1 / 20, w); assert.ok(Math.abs(b.x) < HALF + 1 && Math.abs(b.z) < HALF + 1 && b.y > -13, `left the city at ${b.x} ${b.y} ${b.z}`); assert.ok(w.fits(b.x, b.y + 0.05, b.z, 0.12), `stuck in something at ${b.x} ${b.y} ${b.z}`); }
+  const w = new World(), r = rng(3); for (let k = 0; k < 4000; k++) { const i = r(nav.count), a = r(628) / 100, b = body(nav.X[i], nav.Y[i], nav.Z[i]); const fps = k % 2 ? 60 : 25; for (let t = 0; t < 3; t += 1 / fps) step(b, { x: Math.sin(a), z: Math.cos(a), jump: r(12) === 0, duck: r(20) === 0 }, 1 / fps, w); assert.ok(Math.abs(b.x) < HALF + 1 && Math.abs(b.z) < HALF + 1 && b.y > -13, `left the city at ${b.x} ${b.y} ${b.z}`); assert.ok(w.fits(b.x, b.y + 0.05, b.z, 0.12, tall(b) - 0.1), `stuck in something at ${b.x} ${b.y} ${b.z}`); }
 });
 
 test('a phone cannot run too fast, fly, walk through walls or send nonsense', () => {

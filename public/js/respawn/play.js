@@ -52,7 +52,7 @@ export const weaker = (g, d) => (d <= g.near ? 1 : d >= g.far ? g.low : 1 - ((d 
 // ---------------------------------------------------------------- the world
 const SOLID = S.filter((s) => !s.ghost);
 export const topAt = (s, x, z) => { if (s.k !== 'r') return s.y1; const q = s.ax === 'x' ? (x - s.x0) / (s.x1 - s.x0) : (z - s.z0) / (s.z1 - s.z0); return s.ya + (s.yb - s.ya) * Math.max(0, Math.min(1, q)); };
-const lowAt = (s, x, z) => (s.thin ? topAt(s, x, z) - 0.3 : s.y0);
+export const lowAt = (s, x, z) => (s.thin ? topAt(s, x, z) - 0.3 : s.y0);
 const GRID = new Map();
 SOLID.forEach((s) => { s.n = 0; for (let x = Math.floor((s.x0 + HALF + 3) / CELL); x <= Math.floor((s.x1 + HALF + 5) / CELL); x++) for (let z = Math.floor((s.z0 + HALF + 3) / CELL); z <= Math.floor((s.z1 + HALF + 5) / CELL); z++) { const k = x * N + z; GRID.has(k) ? GRID.get(k).push(s) : GRID.set(k, [s]); } });
 const NONE = [];
@@ -74,6 +74,8 @@ export class World {
   floor(x, y, z, up = 0.1, r = 0.02) { let best = -1e9, s0 = null; for (const s of this.near(x, z)) { if (s.y0 > y + up) continue; const t = topAt(s, x, z); if (t <= y + up && t > best && gap(s, x, z)[0] <= r) { best = t; s0 = s; } } return s0 && { y: best, s: s0 }; }
   // Is there room for somebody to stand?
   fits(x, y, z, r = WIDE - 0.04, tall = TALL) { for (const s of this.near(x, z)) { if (lowAt(s, x, z) >= y + tall || s.y1 <= y + 0.02) continue; const g = gap(s, x, z); if (g[0] < r && (s.k === 'r' ? topAt(s, x - g[1] * Math.max(0, g[0]), z - g[2] * Math.max(0, g[0])) > y + STEP : true)) return false; } return true; }
+  // May somebody who is low stand up here?
+  head(b) { for (const s of this.near(b.x, b.z)) { const low = lowAt(s, b.x, b.z); if (low > b.y + 0.9 && low < b.y + TALL && gap(s, b.x, b.z)[0] < 0.22) return false; } return true; }
   // A straight line: how far until something solid. Returns { t, s, n } or null. d has length 1.
   ray(ox, oy, oz, dx, dy, dz, max) {
     let best = max, hit = null, nx = 0, ny = 0, nz = 0, cx = Math.floor((ox + HALF + 4) / CELL), cz = Math.floor((oz + HALF + 4) / CELL); const sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1, qx = Math.abs(CELL / (dx || 1e-9)), qz = Math.abs(CELL / (dz || 1e-9));
@@ -110,7 +112,8 @@ export function wet(x, y, z) { for (const p of POOLS) if (y < p.y - 0.05 && y > 
 export const body = (x, y, z) => ({ x, y, z, vx: 0, vy: 0, vz: 0, on: 1, air: 0, hop: 0, low: 0, slide: 0, wait: 0, up: 0, hops: 0, push: 0, hook: null, sp: 1, more: 0, long: 0 });
 export const tall = (b) => TALL - b.low * (TALL - LOW);
 export function step(b, go, dt, w) {
-  let what = ''; const l = Math.hypot(go.x, go.z), k = l > 1 ? 1 / l : 1, was = b.y, ground = !!b.on, h = tall(b); b.wait = Math.max(0, b.wait - dt); b.push = Math.max(0, b.push - dt);
+  if (dt > 0.012 && Math.hypot(b.vx, b.vz) * dt > 0.34) { const a = step(b, go, dt / 2, w), c = step(b, { ...go, jump: false }, dt / 2, w); return a || c; } // very fast: two short steps, so that nobody gets past a thin wall
+  let what = ''; const l = Math.hypot(go.x, go.z), k = l > 1 ? 1 / l : 1, was = b.y, ox = b.x, oz = b.z, ground = !!b.on, h = tall(b); b.wait = Math.max(0, b.wait - dt); b.push = Math.max(0, b.push - dt);
   if (b.hook) { // on the way up
     const dx = b.hook.x - b.x, dy = b.hook.y - b.y, dz = b.hook.z - b.z, d = Math.hypot(dx, dy, dz); b.hook.t -= dt;
     if (d < 1.3 || b.hook.t <= 0) { b.vx *= 0.45; b.vz *= 0.45; b.vy = Math.max(b.vy * 0.4, dy > -1 ? 6.6 : 1); b.hook = null; b.air = 1; }
@@ -126,22 +129,33 @@ export function step(b, go, dt, w) {
     if (b.hop && (b.air < 0.1 || b.hops > 0)) { if (b.air >= 0.1) b.hops--; b.vy = JUMP; b.on = 0; b.air = 1; b.hop = 0; if (b.slide > 0) { b.slide = 0; b.wait = Math.min(b.wait, 0.5); } what = 'jump'; }
     b.vy -= (b.vy > 0 ? UP : DOWN) * dt; if (b.vy < -34) b.vy = -34;
   }
-  b.held = !!go.duck; b.low = Math.max(0, Math.min(1, b.low + (go.duck || b.slide > 0 || (b.low > 0.3 && !w.fits(b.x, b.y, b.z, 0.2)) ? dt : -dt) * 8));
+  b.held = !!go.duck; if (b.tight > 0) b.tight -= dt; b.low = Math.max(0, Math.min(1, b.low + (go.duck || b.slide > 0 || b.tight > 0 || (b.low > 0 && !w.head(b)) ? dt : -dt) * 8));
   b.x += b.vx * dt; b.z += b.vz * dt; b.y += b.vy * dt; const jumped = !b.on && ground; b.on = 0;
-  let high = -1e9, wall = null; const reach = ground && !jumped ? STEP : 0.14;
+  let high = -1e9, wall = null, soft = 0, tight = false, block = false; const reach = ground && !jumped ? STEP : 0.14;
   for (const s of w.near(b.x, b.z)) {
     if (b.y > s.y1 + 0.6 || b.y + h < s.y0) continue; const [far, nx, nz] = gap(s, b.x, b.z); if (far >= WIDE) continue;
-    const e = Math.max(0, far), top = s.k === 'r' ? topAt(s, b.x - nx * e, b.z - nz * e) : s.y1, bottom = s.thin ? top - 0.3 : s.y0;
-    if (b.vy <= 0.01 && far < 0.14 && was >= top - reach - 0.02) { if (top > high && (b.y <= top + 0.001 || (ground && !jumped && b.y - top < 0.42))) high = top; continue; }
+    const e = Math.max(0, far), top = s.k === 'r' ? topAt(s, b.x - nx * e, b.z - nz * e) : s.y1, bottom = s.thin ? top - 0.3 : s.y0, old = s.k === 'r' ? Math.min(top, topAt(s, ox, oz)) : top; // old: how high a slope was where somebody comes from
+    if (b.vy * dt <= Math.max(0, top - old) + 0.001 && far < 0.14 && was >= old - reach - 0.02) { if (top > high && (b.y <= top + 0.001 || (ground && !jumped && b.y - top < 0.42))) { high = top; soft = s.spring || 0; } continue; }
     if (b.y >= top - 0.03 || b.y + h <= bottom + 0.02) continue;
-    if (b.vy > 0 && was + h <= bottom + 0.08 && far < 0.22) { b.y = bottom - h; b.vy = 0; b.up = 0; if (b.hook) b.hook.t = 0; continue; }
+    if (b.vy > 0 && was + h <= bottom + 0.14 && far < 0.22) { b.y = bottom - h; b.vy = 0; if (!(b.tight > 0)) b.up = 0; if (b.hook) b.hook.t = 0; continue; }
+    if (s.thin && far <= 0 && was < bottom) { // the head meets a flight of stairs from below: back to where it is higher
+      if (b.vy > 0) { b.vy = 0; b.up = 0; b.y = Math.max(was, Math.min(b.y, bottom - h)); if (b.hook) b.hook.t = 0; } if (b.y + h <= bottom + 0.02) continue;
+      const m = (s.yb - s.ya) / (s.ax === 'x' ? s.x1 - s.x0 : s.z1 - s.z0), d = Math.max(-0.6, Math.min(0.6, (b.y + h - bottom) / m)); tight = true; if (s.ax === 'x') { b.x += d; if (b.vx * d < 0) b.vx = 0; } else { b.z += d; if (b.vz * d < 0) b.vz = 0; } continue;
+    }
     if (top <= was + reach && far > 0.1) continue; // a small step, soon under the feet
+    if (far < -0.1 && (was + h <= bottom + 0.08 || gap(s, ox, oz)[0] > 0)) { block = true; continue; } // the floor rises and the ceiling does not: no way on
     const p = WIDE - far; b.x += nx * p; b.z += nz * p; const v = b.vx * nx + b.vz * nz; if (v < 0) { b.vx -= v * nx; b.vz -= v * nz; if (b.hook && v < -9) b.hook.t = Math.min(b.hook.t, 0.25); }
     if (!wall || top < wall[0]) wall = [top, nx, nz, s];
   }
-  if (high > -1e8 && b.y <= high + 0.42) { b.y = high; if (!ground && b.vy < -5.5) what = what || 'land'; b.vy = 0; b.on = 1; b.air = 0; b.up = 0; }
+  if (high > -1e8 && b.y <= high + 0.42) { b.y = high; if (soft && b.vy < -2.4 && !go.duck) { b.vy = Math.min(12.5, Math.max(8.6, -b.vy * 0.96)); b.air = 1; b.up = 0; what = 'spring'; } // a cloth roof throws everybody up again, and higher with every jump; who ducks stays
+    else { if (!ground && b.vy < -5.5) what = what || 'land'; b.vy = 0; b.on = 1; b.air = 0; b.up = 0; } }
+  if (block) { b.x = ox; b.z = oz; b.vx = b.vz = 0; if (ground && !jumped) { b.y = was; b.vy = 0; b.on = 1; b.air = 0; return what; } }
+  else if (wall || tight) for (const s of w.near(b.x, b.z)) { // pushed out of one thing into another: back to where there was room
+    if (s.y1 <= b.y + STEP || gap(s, b.x, b.z)[0] >= 0.2) continue; const top = s.k === 'r' ? topAt(s, b.x, b.z) : s.y1; if (top <= b.y + STEP + 0.02 || (s.thin ? top - 0.3 : s.y0) >= b.y + h - 0.05) continue;
+    b.x = ox; b.z = oz; b.vx = b.vz = 0; break;
+  }
   // Pull up onto a ledge: in the air, towards a wall whose top is not too high.
-  if (wall && !b.on && !b.up && !b.hook && l > 0.3 && b.vy < 5.2) { const [t, nx, nz] = wall, rise = t - b.y, into = -(go.x * nx + go.z * nz) / l; if (into > 0.55 && rise > 0.2 && rise < 1.72 && w.fits(b.x - nx * 0.62, t + 0.03, b.z - nz * 0.62, 0.2, 1.2)) { b.up = t; b.ux = -nx; b.uz = -nz; b.ut = 0.6; what = 'climb'; } }
+  if (wall && !b.on && !b.up && !b.hook && l > 0.3 && b.vy < 5.2) { const [t, nx, nz] = wall, rise = t - b.y, into = -(go.x * nx + go.z * nz) / l; if (into > 0.55 && rise > 0.2 && rise < 1.72 && w.fits(b.x - nx * 0.62, t + 0.03, b.z - nz * 0.62, 0.2, 1.2) && w.fits(b.x, b.y + 0.5, b.z, 0.2, rise + 0.7)) { b.up = t; b.ux = -nx; b.uz = -nz; b.ut = 0.6; what = 'climb'; if (!w.fits(b.x - nx * 0.62, t + 0.03, b.z - nz * 0.62, 0.2)) b.tight = 0.45; } }
   return what;
 }
 
