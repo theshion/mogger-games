@@ -1,0 +1,7 @@
+"""What the city is made of: the layers of the texture, how big one tile is, and the colours."""
+LAYERS = ['plaster', 'old', 'sand', 'carved', 'pave', 'step', 'roof', 'wood', 'marble', 'tile', 'metal', 'leaves', 'bark', 'clay', 'crate', 'lattice', 'door', 'shutter', 'jali', 'grass', 'earth', 'check', 'awning', 'rug', 'sprig', 'signs', 'cobble', 'cloth', 'goods', 'plain']
+L = {n: i for i, n in enumerate(LAYERS)}
+SIZE = dict(plaster=3.2, old=3.6, sand=2.8, carved=1.4, pave=4.2, step=2.6, roof=4.4, wood=1.8, marble=3.2, tile=1.3, metal=2.2, leaves=1.3, bark=1.0, clay=1.2, grass=3.4, earth=4.6, check=2.4, cobble=3.0, cloth=1.6, plain=2.0, jali=1.2, awning=1.6)
+TINT = dict(cream=(.93, .87, .77), blue=(.42, .57, .82), rose=(.87, .56, .47), ochre=(.90, .71, .45), step=(.95, .84, .68), sand=(.93, .77, .58), pave=(.86, .79, .70), roof=(.88, .83, .75), wood=(.62, .47, .34), marble=(.95, .93, .90), tile=(1, 1, 1), crate=(.80, .64, .45), metal=(.62, .64, .62), hedge=(.62, .74, .42), bark=(.55, .43, .33), clay=(.83, .52, .37), pool=(.30, .56, .56))
+MAT = dict(cream='plaster', blue='plaster', rose='plaster', ochre='plaster', step='step', sand='sand', pave='pave', roof='roof', wood='wood', marble='marble', tile='tile', crate='crate', metal='metal', hedge='leaves', bark='bark', clay='clay', pool='tile')
+CLOTH = dict(indigo=(.16, .22, .55), saffron=(.95, .60, .14), rose=(.86, .22, .36), teal=(.10, .52, .52))
