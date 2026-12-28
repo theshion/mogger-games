@@ -1,6 +1,6 @@
 // No Respawn on the phone: the loop, the camera, the hands, the shots. The own player moves at once, the server checks it.
 import { hold, desk } from '../keys.js';
-import { h, buzz } from '../ui.js';
+import { h, buzz, tg } from '../ui.js';
 import { World, step, body, tall, eye, meets, fly, way, barrier, arm, uses, health, have, stormAt, GUNS, TOOLS, RUN } from './play.js';
 import { LAMPS, PLACES } from './map.js';
 import { Hud, cityPlan } from './hud.js';
@@ -237,7 +237,16 @@ export function play(ctx, root, first, progress) {
 
   // ---------------------------------------------------------------- every picture
   const best = { q: 1, n: 0, t: 0, warm: 0, fps: 0, ups: 0 };
-  function size() { const b = root.getBoundingClientRect(); if (!b.width || !gl) return; S.wide = b.width; S.high = b.height; gl.setPixelRatio(Math.min(devicePixelRatio || 1, best.q)); gl.setSize(b.width, b.height, false); cam.aspect = b.width / b.height; cam.updateProjectionMatrix(); root.classList.toggle('land', b.width > b.height); }
+  function size() { const b = root.getBoundingClientRect(); if (!b.width || !gl) return; S.wide = b.width; S.high = b.height; gl.setPixelRatio(Math.min(devicePixelRatio || 1, best.q)); gl.setSize(b.width, b.height, false); cam.aspect = b.width / b.height; cam.updateProjectionMatrix(); root.classList.toggle('land', b.width > b.height); lay(); }
+  // A phone on its side: Telegram's bar would take a quarter of the height, so the game asks for the whole display.
+  // Only once for each turn. Who leaves full screen again stays out of it.
+  let lies = false, asked = false; const app = tg(), full = S.touch && !!app?.requestFullscreen && app.isVersionAtLeast?.('8.0');
+  function lay() {
+    const lie = innerWidth > innerHeight; if (full && lie !== lies) { try { if (lie && !app.isFullscreen) { asked = true; app.requestFullscreen(); } else if (!lie && asked) { asked = false; if (app.isFullscreen) app.exitFullscreen(); } } catch { /* old Telegram */ } } lies = lie;
+    const e = app?.safeAreaInset || {}, room = innerWidth / 2 - Math.max(e.left || 0, e.right || 0), on = !!(full && lie && app.isFullscreen && room >= 316);
+    document.body.classList.toggle('nr-lie', on); document.body.classList.toggle('nr-near', on && room < 350);
+  }
+  if (full) { app.onEvent('fullscreenChanged', lay); app.onEvent('safeAreaChanged', lay); }
   function pace(dt) { // a slow phone gets fewer points
     if (dt > 0.3 || S.set.quality !== 'auto') return; best.warm += dt; if (best.warm < 1.5) return; best.t += dt; best.n++; if (best.t < 1.5) return; const fps = (best.fps = best.n / best.t); best.t = best.n = 0; if (fps < 45 && best.q > 0.62) { best.q = Math.max(0.6, best.q * (fps < 28 ? 0.7 : 0.84)); best.warm = 0; size(); if (best.q < 0.7) { root.classList.add('slow'); try { localStorage.setItem('nr-slow', '1'); } catch { /* fine */ } } } else if (fps > 58 && best.q < best.top * 0.9 && best.ups < 2) { best.ups++; best.q = Math.min(best.top, best.q * 1.15); best.warm = -6; size(); }
   }
@@ -251,7 +260,7 @@ export function play(ctx, root, first, progress) {
     people.shadows(gl, cam); gl.clear(); gl.render(city.scene, cam); pace(dt0);
   }
   const throwing = () => { const p = clamp(S.pitch + 0.06, -1.5, 1.5), d = way(S.yaw, p), o = { x: me.x + d[0] * 0.5, y: eye(me) - 0.12 + d[1] * 0.5, z: me.z + d[2] * 0.5, vx: d[0] * 17, vy: d[1] * 17 + 2.6, vz: d[2] * 17 }, l = [], c = fx.day([1, 1, 1], 1); for (let i = 0; i < 66; i++) { const w = fly(o, 1 / 50, world, 15, 0.42); if (i % 2) l.push(o.x, o.y, o.z); if (w === 'bounce' && l.length > 6) break; } return { l, c }; };
-  function stop() { if (!alive) return; alive = false; life.abort(); unhold(); ears?.stop(); size1?.disconnect(); document.pointerLockElement && document.exitPointerLock?.(); fx?.clear(); people?.free(); city?.free(); gl?.dispose(); gl?.forceContextLoss?.(); menu.tab?.remove(); }
+  function stop() { if (!alive) return; alive = false; if (full) { app.offEvent('fullscreenChanged', lay); app.offEvent('safeAreaChanged', lay); try { if (asked && app.isFullscreen) app.exitFullscreen(); } catch { /* old Telegram */ } } document.body.classList.remove('nr-lie', 'nr-near'); life.abort(); unhold(); ears?.stop(); size1?.disconnect(); document.pointerLockElement && document.exitPointerLock?.(); fx?.clear(); people?.free(); city?.free(); gl?.dispose(); gl?.forceContextLoss?.(); menu.tab?.remove(); }
   let size1 = null; const fail = (t) => { broken = t; progress(-1, t); };
 
   // ---------------------------------------------------------------- the city comes in while people choose their weapons

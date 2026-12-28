@@ -7,7 +7,7 @@
 @font-face{font-family:Mono;src:url(/fonts/mono.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:Mono;src:url(/fonts/mono-bold.woff2) format("woff2");font-weight:700;font-display:swap}
 :root{--r:#ff2d3f;--y:#ffb800;--g:#00bd78;--b:#2e6bff;
- --top:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px));--bot:max(var(--tg-safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px))}
+ --top:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px));--bot:max(var(--tg-safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px));--sl:max(var(--tg-safe-area-inset-left,0px),env(safe-area-inset-left,0px));--sr:max(var(--tg-safe-area-inset-right,0px),env(safe-area-inset-right,0px))}
 /* Every game is its own print: background, ink, lettering and shape.
    fg text, f1 f2 quiet fills, ln lines, pri what is selected, hot the one loud colour, rad small corners, rl large corners. */
 body,[data-w=home]{--bg:#0b0b0c url(/img/bg-home.webp);--fg:#efece6;--dim:#a3a19c;--f1:#161618;--f2:#29292d;--ln:#ffffff26;--pri:#efece6;--prif:#0b0b0c;--hot:#efece6;--on:#0b0b0c;--sheet:#131315;--bar:#0b0b0c;--fnt:Syne;--fw:800;--fs:.96;--fst:100%;--rad:12px;--rl:18px;color:var(--fg)}
