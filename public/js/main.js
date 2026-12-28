@@ -251,6 +251,14 @@ function room(v) {
   else game.push(v);
 }
 
+// The computer players of a crowd: they sit in the seats nobody has taken. Long rows end with how many more there are.
+function computers(v, opt) {
+  const n = v.size - v.seats.length, at = v.sizes.indexOf(v.size), can = v.host && !v.pub, less = can && v.sizes[at - 1], more = can && v.sizes[at + 1], show = v.cap > 12 ? Math.max(1, 6 - v.seats.length) : n, step = (to) => Math.abs(to - v.size);
+  const face = (t, tag, x) => h('div.seat', null, h('div.ava.cpu', { style: { '--s': '56px' } }, t), h('div.nm', null, tag), h('div.tag', null, 'Computer'), x);
+  const away = less && h('button.x', { 'aria-label': step(less) > 1 ? `Remove ${step(less)} computer players` : 'Remove a computer player', onclick: () => opt({ time: less }) }, icon('close'));
+  return [Array.from({ length: Math.min(show, n) }, (_, i) => { const last = i === Math.min(show, n) - 1; return last && n > show ? face(`+${n - show + 1}`, 'More', away) : face(icon('chip'), `Player ${v.seats.length + i + 1}`, last && away); }),
+    more && h('button.seat.none', { onclick: () => opt({ time: more }) }, h('div.ava', { style: { '--s': '56px' } }, icon('plus')), h('div.tag', null, step(more) > 1 ? `Add ${step(more)} computers` : 'Add computer'))];
+}
 function lobby(v) {
   const g = S.games[v.game], m = g.modes[v.mode], keep = $('.scroll', app)?.scrollTop || 0, free = v.cap - v.seats.length;
   const team = !!v.opts.team, need = m.seats || m.least || g.min, ready = v.seats.length >= need;
@@ -262,14 +270,14 @@ function lobby(v) {
     h('div.scroll', null,
       v.pub ? h('p.note', { style: { 'text-align': 'center', margin: '14px 0' } }, 'Looking for players') : [tile(v.code.slice(0, 8)), h('div.two', null, h('button.btn.bone', { onclick: () => share(v.code) }, icon('share'), 'Invite'), h('button.btn', { onclick: () => copy(`${S.link}r_${v.code}`) }, icon('copy'), 'Copy link'))],
       v.game === 'air' && !v.pub && h('div.vc', null, h('img', { src: '/img/air-mic.webp', alt: '' }), h('div.grow', null, h('b', null, 'Get into the voice chat first'), h('p', null, v.simple ? 'You win by talking. Somebody here plays in the group chat, so you get the rounds that work there.' : 'You win by talking. Every phone shows something different.')), v.vc && h('button.btn', { onclick: () => { const t = tg(); t?.openTelegramLink ? t.openTelegramLink(v.vc) : open(v.vc); } }, 'Open')),
-      v.game === 'cutline' ? cutline.seats(v, send) : h('div.seats', null, v.seats.map(seat), Array.from({ length: Math.min(free, Math.max(8, Math.ceil((v.seats.length + 1) / 4) * 4) - v.seats.length) }, () => (v.host && !v.pub && !g.crowd ? h('button.seat.none', { onclick: () => { buzz('tick'); send({ t: 'bot' }); } }, h('div.ava', { style: { '--s': '56px' } }, icon('plus')), h('div.tag', null, 'Add computer')) : h('div.seat.none', null, h('div.ava', { style: { '--s': '56px' } }), h('div.tag', null, 'Empty'))))),
-      g.crowd && h('p.note', { style: { 'text-align': 'center', margin: '2px 0 12px' } }, v.game === 'respawn' ? respawn.crowd(v) : `Computer players fill up to ${v.time} contestants`),
+      v.game === 'cutline' ? cutline.seats(v, send) : h('div.seats', null, v.seats.map(seat), g.crowd ? computers(v, opt) : Array.from({ length: Math.min(free, Math.max(8, Math.ceil((v.seats.length + 1) / 4) * 4) - v.seats.length) }, () => (v.host && !v.pub ? h('button.seat.none', { onclick: () => { buzz('tick'); send({ t: 'bot' }); } }, h('div.ava', { style: { '--s': '56px' } }, icon('plus')), h('div.tag', null, 'Add computer')) : h('div.seat.none', null, h('div.ava', { style: { '--s': '56px' } }), h('div.tag', null, 'Empty'))))),
+      g.crowd && h('p.note', { style: { 'text-align': 'center', 'text-wrap': 'balance', margin: '2px 0 12px' } }, `${v.game === 'respawn' ? respawn.crowd(v) : `${v.size} contestants`}. ${v.size > v.seats.length ? 'Computer players make room when friends join' : 'No computer players'}`),
       v.pub ? h('div.mode.on', null, h('i'), h('div.grow', null, h('b', null, m.name), h('span', null, m.about))) : [
         h('h2.sec', null, 'Mode'),
         v.host ? h('div.chips', null, Object.entries(g.modes).map(([k, x]) => h('button.chip', { cls: k === v.mode ? 'on' : '', onclick: () => opt({ mode: k }) }, x.name))) : h('div.chips', null, h('span.chip.on', { style: { 'line-height': '38px' } }, m.name)),
         h('p.small.dim', { style: { margin: '8px 0 0' } }, m.about),
-        v.game !== 'cutline' && [!v.opts.duel && h('h2.sec', null, g.timeName || 'Seconds a turn'),
-        !v.opts.duel && h('div.chips', null, (g.times || S.times).filter((t) => v.host || t === v.time).map((t) => h('button.chip', { cls: t === v.time ? 'on' : '', disabled: !v.host, onclick: () => opt({ time: t }) }, t))),
+        v.game !== 'cutline' && [h('h2.sec', null, g.timeName || 'Seconds a turn'),
+        h('div.chips', null, (!g.crowd ? g.times || S.times : v.sizes.length < 9 ? v.sizes : [...new Set([v.sizes[0], ...g.times.filter((t) => v.sizes.includes(t))])]).filter((t) => v.host || t === (v.size || v.time)).map((t) => h('button.chip', { cls: t === (v.size || v.time) ? 'on' : '', disabled: !v.host, onclick: () => opt({ time: t }) }, t))),
         h('h2.sec', null, 'House rules'),
         h('div.list', null, Object.entries(g.rules).filter(([k]) => !(team && k === 'places') && (k !== 'quiet' || v.group)).map(([k, [a, b]]) => h('button.opt', { cls: v.opts[k] ? 'on' : '', disabled: !v.host, onclick: () => opt({ rule: k }) }, h('div.grow', null, h('b', null, a), h('div.small.dim', null, b)), h('i.sw'))))],
       ]),

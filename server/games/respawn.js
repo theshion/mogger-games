@@ -11,7 +11,7 @@ export const modes = {
   quick: { name: 'Short match', about: 'Two teams, first to three rounds, about 6 minutes', opts: { teams: 2, need: 3 } },
   last: { name: 'Last one standing', about: 'Everybody alone. Four rounds, each in another part of the city, the last one in all of it', opts: { solo: true, rounds: 4 } },
   squads: { name: 'Squads', about: 'Teams of three. Three rounds, each in another part of the city, the last one in all of it', opts: { squad: 3, rounds: 3 } },
-  duel: { name: 'Winner stays', about: 'One against one while the others watch. First to five wins', opts: { duel: true, need: 5 } },
+  duel: { name: 'Winner stays', about: 'One against one while the others watch. First to five wins', opts: { duel: true, need: 5, time: 2 } },
 };
 export const rules = {
   tough: ['Tough opponents', 'The computer players aim better and react faster'],
@@ -26,10 +26,16 @@ export const foes = (g, i, j) => i !== j && g.team[i] !== g.team[j], inn = (g, i
 const worlds = new WeakMap();
 export const world = (g) => { let w = worlds.get(g); if (!w) { w = new World(); worlds.set(g, w); } w.walls = g.walls; w.smoke = g.smoke; return w; };
 
+// How many play when n people are there and the host wants this many: two even teams, squads of three, or everybody alone.
+export function size(n, opts, want) {
+  if (opts.duel) return Math.max(2, n, want || 2);
+  if (opts.squad) return Math.max(9, Math.ceil(Math.max(n, want || 12) / opts.squad) * opts.squad);
+  return opts.solo ? Math.max(6, n, want || 12) : Math.max(2, 2 * Math.ceil(Math.max(n, want || 10) / 2));
+}
 setTimeout(() => bots.warm(), 1500).unref(); // once, soon after the start, and on the side: nobody's game has to wait for it
 export function create(n, opts, rnd) {
   bots.warm();
-  const N = opts.duel ? Math.max(2, n) : opts.squad ? Math.max(9, Math.ceil(Math.max(n, opts.talk || 12) / opts.squad) * opts.squad) : opts.solo ? Math.max(n, opts.talk || 12, 6) : Math.max(n + (n % 2), opts.talk || 10), r = () => rnd(1e6) / 1e6;
+  const N = size(n, opts, opts.talk), r = () => rnd(1e6) / 1e6;
   const mix = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }, ids = Array.from({ length: N }, (_, i) => i);
   // Real people are spread over the teams first, computer players fill the rest.
   const K = opts.solo || opts.duel ? N : opts.squad ? N / opts.squad : 2, team = Array(N), order = [...mix(ids.slice(0, n)), ...ids.slice(n)], free = opts.together ? null : 1;

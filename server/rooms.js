@@ -34,6 +34,9 @@ export class Room {
   get away() { return this.phase === 'lobby' && !!this.host && !this.online(this.host) && Date.now() - this.hostAt > AWAY; }
   get stale() { return this.away && Date.now() - this.active > 5 * AWAY; } // nobody came for a long time either
   get G() { return GAMES[this.game]; }
+  // Games with a crowd: how many can play, computer players included. The seats hold only people there.
+  get sizes() { const { G } = this, n = this.seats.length; return G.crowd ? [...new Set(Array.from({ length: G.max }, (_, i) => G.size(n, this.opts, i + 1)))].filter((x) => x <= G.max) : undefined; }
+  get size() { return this.G.crowd ? this.G.size(this.seats.length, this.opts, this.time) : undefined; }
   get cap() { return this.G.modes[this.mode].seats || this.G.max; }
   setMode(mode) {
     const m = Object.hasOwn(this.G.modes, mode) ? mode : 'classic';
@@ -93,6 +96,7 @@ export class Room {
     if (this.phase === 'play') this.plan();
   }
   addBot(quiet) {
+    if (this.G.crowd) { const more = this.sizes.find((x) => x > this.size); if (!more) fail('The table is full'); this.time = more; if (!quiet) this.changed(); return; }
     if (this.seats.length >= this.cap) fail('The table is full');
     const name = this.G.autoFill ? 'Runner ' + String(this.seats.length + 1).padStart(2, '0') : BOTS.find((n) => !this.seats.some((s) => s.bot && s.name === n));
     this.seats.push({ bot: true, name, key: this.G.autoFill ? 'cutline' : name.toLowerCase() });
@@ -305,7 +309,7 @@ export class Room {
   view(user, ev = []) {
     const you = this.seatOf(user.uid);
     return {
-      t: 'room', code: this.code, game: this.game, mode: this.mode, opts: this.opts, time: this.time, pub: this.pub, phase: this.phase, cap: this.cap, seq: this.seq, round: this.round, you, host: this.host === user.uid,
+      t: 'room', code: this.code, game: this.game, mode: this.mode, opts: this.opts, time: this.time, pub: this.pub, phase: this.phase, cap: this.cap, ...(this.G.crowd && this.phase === 'lobby' ? { size: this.size, sizes: this.sizes } : {}), seq: this.seq, round: this.round, you, host: this.host === user.uid,
       seats: this.seats.map((s) => ({ key: s.key, name: s.name, bot: !!s.bot, auto: !!s.auto, left: !!s.left, on: !!s.bot || !!s.chat || !!s.dm || this.online(s.uid), host: !!s.uid && s.uid === this.host })),
       g: this.g ? this.G.view(this.g, you) : null, ev: ev.map((e) => this.G.seen(e, you, this.g)).filter(Boolean), group: !!this.chat, simple: !!this.G.wire && this.seats.some((s) => s.chat), vc: this.G.pulse && this.chat?.name ? `https://t.me/${this.chat.name}?videochat` : undefined,
       ends: this.turnEnds ? Math.max(0, this.turnEnds - Date.now()) : 0, total: this.turnTime, starts: this.autoAt ? Math.max(0, this.autoAt - Date.now()) : 0,
@@ -373,7 +377,7 @@ export function lobby(room, user, m) {
       while (room.seats.length > room.cap) room.seats.splice(room.seats.findLastIndex((s) => s.bot), 1);
     }
     if (m.rule && Object.hasOwn(room.G.rules, m.rule)) { if (room.opts[m.rule]) delete room.opts[m.rule]; else room.opts[m.rule] = true; }
-    if ((room.G.times || TIMES).includes(m.time)) room.time = m.time;
+    if ((room.sizes || room.G.times || TIMES).includes(m.time)) room.time = m.time;
   }
   room.changed();
 }

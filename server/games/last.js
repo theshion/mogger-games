@@ -23,8 +23,10 @@ const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const worlds = new WeakMap();
 const world = (g) => { let w = worlds.get(g); if (!w || w.round !== g.r) { w = new World(g.key, g.seed, g.N); w.round = g.r; w.gone = g.gone; worlds.set(g, w); } w.t = g.q; return w; };
 
+// How many start when n people are there and the host wants this many.
+export const size = (n, opts, want) => Math.max(12, n, Math.min(30, want || 30));
 export function create(n, opts, rnd) {
-  const N = Math.max(n, Math.min(30, opts.talk || 30)), r = () => rnd(1e6) / 1e6, mix = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const N = size(n, opts, opts.talk), r = () => rnd(1e6) / 1e6, mix = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const ids = Array.from({ length: N }, (_, i) => i), mid = mix(POOL).slice(0, opts.rounds - 2), num = new Set(); while (num.size < N) num.add(1 + rnd(399));
   const p = mid.indexOf('pull'); if (p === 0 || p > 3) { const q = 1 + rnd(Math.min(3, mid.length - 1)); [mid[p], mid[q]] = [mid[q], mid[p]]; } // two teams need enough people
   const g = { n, N, opts, plan: opts.only ? [opts.only, 'roof'] : ['eye', ...mid, 'roof'], num: [...num], names: [], r: -1, key: 'eye', seed: 1, now: 0, q: 0, phase: 'board', until: BOARD, places: 0, alive: ids.map(() => true), st: ids.map(() => 0), when: ids.map(() => 0), prog: ids.map(() => 0),

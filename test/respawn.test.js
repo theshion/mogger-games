@@ -123,7 +123,7 @@ test('the phones are not told what others may choose or how hurt an opponent is'
 });
 
 test('duel: the winner stays, the loser goes to the end of the line', () => {
-  const x = match(3, 'duel'), { g } = x; assert.equal(g.N, 3); x.till('play'); g.auto.fill(false); const [a, b] = g.pair, c = R.all(g).find((i) => i !== a && i !== b); assert.equal(g.st[c], 2); R.harm(g, b, 900, a); x.tick(); assert.equal(g.score[g.team[a]], 1); x.till('ready'); assert.deepEqual([...g.pair].sort(), [a, c].sort());
+  const x = match(3, 'duel', { talk: 2 }), { g } = x; assert.equal(g.N, 3); x.till('play'); g.auto.fill(false); const [a, b] = g.pair, c = R.all(g).find((i) => i !== a && i !== b); assert.equal(g.st[c], 2); R.harm(g, b, 900, a); x.tick(); assert.equal(g.score[g.team[a]], 1); x.till('ready'); assert.deepEqual([...g.pair].sort(), [a, c].sort());
 });
 
 for (const [mode, m] of Object.entries(R.modes)) test(`computers finish a whole match, also after it was saved: ${m.name}`, { concurrency: true }, () => {
@@ -167,6 +167,18 @@ test('a phone asks for every file once, and again only when it did not arrive', 
 });
 test('the sounds of the places: made in small steps, not too loud, and no seam where a ring closes', () => {
   for (const n of Object.keys(BEDS)) { const it = row(n); let r, k = 0, top = 0, most = 0; while (!(r = it.next()).done) k++; const a = r.value; for (let i = 0; i < a.length; i++) { assert.ok(Number.isFinite(a[i]), n); top = Math.max(top, Math.abs(a[i])); if (i) most = Math.max(most, Math.abs(a[i] - a[i - 1])); } assert.ok(k > 0 && a.length === Math.round(BEDS[n][0] * 16000), n); assert.ok(Math.abs(top - BEDS[n][1]) < 1e-3, `${n} ${top}`); assert.ok(Math.abs(a[0] - a[a.length - 1]) <= most, n); }
+});
+test('how many play: teams stay even, squads are whole, and nobody is left over', () => {
+  const N = (mode, n, want) => R.size(n, R.modes[mode].opts, want);
+  assert.deepEqual([[1, 10], [2, 2], [3, 2], [5, 4], [11, 4], [1, 1]].map(([n, w]) => N('classic', n, w)), [10, 2, 4, 6, 12, 2]);
+  assert.deepEqual([[1, 1], [10, 9], [2, 12]].map(([n, w]) => N('squads', n, w)), [9, 12, 12]); assert.deepEqual([[1, 1], [8, 6], [2, 11]].map(([n, w]) => N('last', n, w)), [6, 8, 11]); assert.deepEqual([[1, 2], [4, 2], [1, 5]].map(([n, w]) => N('duel', n, w)), [2, 4, 5]);
+});
+test('the lobby: computer players are added and taken away, and make room for a friend', async (t) => {
+  const { Room, enter, lobby } = await import('../server/rooms.js'), room = new Room({ game: 'respawn', mode: 'classic' }), who = (i) => ({ uid: `t${i}`, key: `t${i}`, name: `P${i}` }), a = who(1), b = who(2), con = (user) => ({ user, room: null }); t.after(() => room.close());
+  enter(con(a), room); assert.deepEqual([room.seats.length, room.size], [1, 10]); assert.deepEqual(room.sizes, [2, 4, 6, 8, 10, 12]);
+  lobby(room, a, { t: 'bot' }); assert.deepEqual([room.seats.length, room.size], [1, 12]); assert.throws(() => lobby(room, a, { t: 'bot' }), /full/);
+  lobby(room, a, { t: 'opts', time: 2 }); assert.equal(room.size, 2); lobby(room, a, { t: 'opts', time: 3 }); assert.equal(room.size, 2, 'no team with one more'); enter(con(b), room); assert.deepEqual([room.seats.length, room.size], [2, 2]); assert.equal(room.view(b).size, 2);
+  assert.throws(() => lobby(room, b, { t: 'opts', time: 8 }), /host/); lobby(room, a, { t: 'opts', mode: 'duel' }); assert.equal(room.size, 2); lobby(room, a, { t: 'bot' }); assert.equal(room.size, 3); lobby(room, a, { t: 'start' }); assert.deepEqual([room.g.n, room.g.N], [2, 3]);
 });
 test('two people on the server: play, are stopped when they cheat, and keep their place after a restart', async (t) => {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'respawn-')), until = async (f, ms = 14000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 15))) { const x = f(); if (x) return x; } throw new Error(`timed out: ${f}`); };
