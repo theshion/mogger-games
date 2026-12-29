@@ -44,11 +44,12 @@ export function create(n, { sides, cpu, ...opts }, rnd) {
   let role = Array(N).fill(0); if (sides) role = [...sides, ...cpu.flatMap((l, t) => l.map(() => t))]; else mix(ids).slice(0, crewOf(N)).forEach((i) => { role[i] = 1; });
   if (!role.includes(1)) role[N - 1] = 1; if (!role.includes(0)) role[N - 1] = 0;
   const lvl = ids.map((i) => (i < n ? 1 : cpu?.flat()[i - n] ?? 1)), zero = () => ids.map(() => 0);
-  return { n, N, opts, names: [], bots: mix(NAMES), first: role, role: [...role], many: role.filter(Boolean).length, sought: zero(), r: -1, of: opts.rounds, now: 0, q: 0, phase: 'board', until: BOARD, in: [], rdy: [], serial: 1, fx: [], fxq: [], hx: [], hxq: [], cx: [], cxq: [], wh: [], whq: [],
+  const g = { n, N, opts, names: [], bots: mix(NAMES), first: role, role: [...role], many: role.filter(Boolean).length, sought: zero(), r: -1, of: opts.rounds, now: 0, q: 0, phase: 'board', until: BOARD, in: [], rdy: [], serial: 1, fx: [], fxq: [], hx: [], hxq: [], cx: [], cxq: [], wh: [], whq: [],
     b: ids.map(() => body(0, 0, 0)), yaw: zero(), pitch: zero(), warp: ids.map(() => 1), room: ids.map(() => 3), rise: ids.map(() => 3), loose: ids.map(() => AGO), flag: zero(), auto: ids.map((i) => i >= n), hist: ids.map(() => []), ask: zero(),
     lvl, skill: ids.map((i) => [0, 0.25, 0.5, 0.75][lvl[i]] + r() * [0.5, 0.5, 0.5, 0.25][lvl[i]]), mind: ids.map(() => ({})),
     want: ids.map(() => -1), trick: ids.map(() => rnd(TRICKS.length)), tool: ids.map(() => rnd(TOOLS.length)), ...fresh(N), look: '', off: [], things: [], seen: {}, eyes: [], count: Array(16).fill(0), wrap: [], shut: [], dark: {},
     evs: [], gone: [], score: zero(), pay: zero(), stat: ids.map(() => ({ hid: 0, found: 0, seen: 0, caught: 0, wrong: 0, away: 0, dares: 0, best: 0 })), best: [], over: false, winner: null, order: [], log: [], bonus: null };
+  stage(g, r); return g;
 }
 // What belongs to one round.
 const AGO = -999, fresh = (N) => { const z = (v = 0) => Array(N).fill(v); return { found: z(), as: z(null), bare: z(), lock: z(AGO), fast: z(AGO), safe: z(AGO), hold: z(AGO), coat: z(null), film: z(FILM), back: z(), rest: z(AGO), uses: z(), cool: z(AGO), whis: z(AGO), voice: z(null), mic: z(AGO), gas: z(), pts: z(), stay: z(null), top: z(null), dare: z(null), nerve: z(), lost: z(), range: {}, start: [] }; };
@@ -94,7 +95,7 @@ function needle(g, s) { const b = g.b[s], d = way(g.yaw[s], g.pitch[s]), y = eye
 export function view(g, you) {
   const crew = you >= 0 && g.role[you] === 1, on = ['hide', 'seek', 'reveal', 'crown'].includes(g.phase), open = !crew || ['reveal', 'crown'].includes(g.phase), list = on ? [...g.things.map(rec), ...all(g).filter((i) => g.as[i] && (open || reach(g, you, i))).map((i) => rec(g.as[i]))].sort((a, b) => a[0] - b[0]) : [];
   return { you, n: g.n, N: g.N, opts: g.opts, phase: g.phase, left: Math.max(0, Math.round(g.until - g.now)), r: g.r, of: g.of, names: all(g).map((i) => nameOf(g, i)), role: g.role, found: g.found, first: g.first, score: g.score, pay: g.pay, pts: g.pts.map((p, i) => (crew && g.phase === 'seek' && hides(g, i) ? -1 : Math.round(p))), late: late(g), rdy: g.rdy,
-    want: crew ? null : g.want, trick: you >= 0 ? g.trick[you] : 0, tool: you >= 0 ? g.tool[you] : 0, dress: g.r, off: g.off, list, who: open && on ? all(g).filter((i) => g.as[i]).map((i) => [i, g.as[i].id]) : [], fake: crew && g.toy ? g.toy : 0,
+    want: crew ? null : g.want, trick: you >= 0 ? g.trick[you] : 0, tool: you >= 0 ? g.tool[you] : 0, dress: Math.max(0, g.r), off: g.off, list, who: open && on ? all(g).filter((i) => g.as[i]).map((i) => [i, g.as[i].id]) : [], fake: crew && g.toy ? g.toy : 0,
     count: g.count, shut: g.shut, soon: soon(g), eyes: g.eyes.map((e) => [e.id, e.s, h(e.x), h(e.y), h(e.z)]), seen: crew ? Object.entries(g.seen).filter(([, u]) => u > g.q).map(([id]) => +id) : [], end: g.end || 0, next: g.phase === 'seek' ? g.next || 0 : 0, dare: you >= 0 && g.dare[you] ? [g.dare[you].k, g.dare[you].to ?? -1] : null, look: you < 0 ? g.look : undefined,
     best: g.best, stat: g.stat, over: g.over, winner: g.winner, order: g.order, log: g.log };
 }
@@ -219,11 +220,16 @@ function cast(g, r) {
   g.r++; g.phase = 'pick'; g.until = g.now + PICK + (g.r ? 0 : 4000); g.rdy = []; Object.assign(g, fresh(g.N));
   if (g.r === 0 || g.opts.keep) g.role = [...g.first]; else { const l = all(g).map((i) => [g.sought[i] + (i < g.n && !g.auto[i] ? 0 : 0.5) + r() * 0.4, i]).sort((a, b) => a[0] - b[0]); g.role = all(g).map(() => 0); l.slice(0, g.many).forEach(([, i]) => { g.role[i] = 1; }); }
   for (const i of all(g)) { if (g.role[i]) g.sought[i]++; g.want[i] = -1; g.mind[i] = {}; g.b[i] = body(0, 0, 0); if (i >= g.n || g.auto[i]) { g.trick[i] = bots.trick(g, i, r); g.tool[i] = bots.tool(g, i, r); } }
+  if (g.r) stage(g, r); // the first look of the lot is there from the beginning, everybody can look around while the others come in
+  g.end = g.opts.last ? 480 : g.opts.short ? 150 : g.N <= 8 ? 210 : g.N <= 12 ? 240 : 270; g.wrap = g.opts.open ? [] : closing(g, r);
+}
+// What stands where on the lot in this round.
+function stage(g, r) {
   const w = new World(), { bytes, l } = dress(w, r); g.look = pack(bytes); g.off = []; g.things = []; g.seen = {}; g.eyes = []; g.gone = []; g.count = Array(16).fill(0); g.shut = []; g.dark = {}; g.best = []; g.toy = 0; g.toyAt = 0;
   // Things that only the server knows of, so that not everything new is somebody.
   const free = SLOTS.filter((s, i) => s.base == null && !bytes[i] && r() < 0.32); for (const s of free) { const kind = s.kin[Math.floor(r() * s.kin.length)], T = tints(s, kind), t = stand(s, kind, T[Math.floor(r() * T.length)]); if (!clear(w, s, t)) continue; w.put(t); g.things.push({ id: 0, kind, tint: t.tint, x: t.x, y: t.y, z: t.z, a: t.a, v: -99 }); } for (const o of g.things) o.id = newId(g, r);
   for (let k = 0; k < 14; k++) { const i = Math.floor(r() * l.length), t = l[i]; if (t && SLOTS[i].base == null && !t.kidsOn && !SLOTS[i].on?.length && t.solid && !KINDS[t.kind].wall && r() < 0.8) { const q = settle(w, t.kind, t.tint, t.x + (r() - 0.5) * 1.6, t.y, t.z + (r() - 0.5) * 1.6, t.a + (r() - 0.5) * 1.4, 0, t); if (q && Math.hypot(q.x - t.x, q.z - t.z) > 0.15) { g.off.push(i); w.drop(t); w.put(q); g.things.push({ id: newId(g, r), kind: t.kind, tint: t.tint, x: q.x, y: q.y, z: q.z, a: q.a, v: -99 }); } } } // some real things stand a little oddly too
-  g.end = g.opts.last ? 480 : g.opts.short ? 150 : g.N <= 8 ? 210 : g.N <= 12 ? 240 : 270; g.wrap = g.opts.open ? [] : closing(g, r); kept.delete(g); lot(g);
+  kept.delete(g); lot(g);
 }
 // Closing time: the places farthest from one that is drawn by lot close first, so that what is left hangs together. With few people it goes faster.
 function closing(g, r) {

@@ -31,10 +31,12 @@ export class Hud {
     for (let i = 0; i < 8; i++) { const e = h('div.an-arc', null, h('i'), h('b', null, glyph('ui', 'wave'))); this.ring.append(e); this.arcs.push({ e, t: 9, a: 0, l: 0 }); } this.tag = Array.from({ length: 14 }, () => { const e = h('div.an-tag', null, h('b')); this.tags.append(e); return { e, id: '' }; });
   }
   set(k, v, f) { if (this.was[k] === v) return; this.was[k] = v; f(v); }
-  reset() { this.was = {}; this.feedEl.replaceChildren(); this.mid.replaceChildren(); this.note.textContent = ''; this.note.classList.remove('on'); this.pops.replaceChildren(); this.last.replaceChildren(); this.arcs.forEach((o) => { o.t = 9; o.e.className = 'an-arc'; }); this.red = this.white = 0; }
+  reset() { this.was = {}; this.feedEl.replaceChildren(); this.mid.replaceChildren(); this.note.textContent = ''; this.note.classList.remove('on'); this.pops.replaceChildren(); this.last.replaceChildren(); this.arcs.forEach((o) => { o.t = 9; o.e.className = 'an-arc'; }); this.red = this.white = 0; this.noteEnd = this.sayEnd = 0; }
   // ---- words
-  say(t, sub = '', cls = '', ms = 1800) { clearTimeout(this.sayT); this.mid.className = `an-say ${cls}`; fill(this.mid, h('b', null, t), sub && h('span', null, sub)); this.sayT = setTimeout(() => this.mid.replaceChildren(), ms); }
-  tell(t, ms = 2400) { if (!t) return; clearTimeout(this.noteT); this.note.textContent = t; this.note.classList.remove('on'); void this.note.offsetWidth; this.note.classList.add('on'); this.noteT = setTimeout(() => this.note.classList.remove('on'), ms); }
+  say(t, sub = '', cls = '', ms = 1800) { clearTimeout(this.sayT); this.mid.className = cls ? `an-say s-${cls}` : 'an-say'; fill(this.mid, h('b', null, t), sub && h('span', null, sub)); this.sayT = setTimeout(() => this.mid.replaceChildren(), ms); this.sayEnd = Date.now() + ms; if (this.noteEnd > Date.now()) this.keep(this.noteEnd + ms); }
+  tell(t, ms = 2400) { if (!t) return; this.note.textContent = t; this.note.classList.remove('on'); void this.note.offsetWidth; this.note.classList.add('on'); this.keep(Math.max(Date.now(), this.sayEnd || 0) + ms); } // a hint waits until the big words are gone
+  hush() { clearTimeout(this.noteT); this.noteEnd = 0; this.note.classList.remove('on'); }
+  keep(end) { clearTimeout(this.noteT); this.noteEnd = end; this.noteT = setTimeout(() => this.note.classList.remove('on'), end - Date.now()); }
   feed(...parts) { const S = this.S, line = h('p', null, parts.map((p) => (typeof p === 'number' ? h('b', { cls: p === S.seat ? 'me' : S.g.role[p] ? 'crew' : 'hid' }, S.name(p)) : h('span', null, p)))); if (parts.includes(S.seat)) line.classList.add('an-mine'); this.feedEl.append(line); while (this.feedEl.children.length > 4) this.feedEl.firstChild.remove(); setTimeout(() => line.classList.add('off'), 5600); setTimeout(() => line.remove(), 6100); }
   plus(n, why, cls = '') { const e = h('p', { cls }, h('b', null, `${n > 0 ? '+' : ''}${n}`), why); this.pops.append(e); while (this.pops.children.length > 3) this.pops.firstChild.remove(); setTimeout(() => e.remove(), 2000); }
   hurt(k = 1) { this.red = Math.min(1, k); } flash(k = 1) { this.white = k; }

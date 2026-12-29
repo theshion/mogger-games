@@ -109,7 +109,7 @@ def picture(kind): # white on nothing, 256 points wide
     im = Image.new('L', (S_, S_), 0); d = ImageDraw.Draw(im); c = S_//2
     if kind == 'x': d.rectangle((c - 34, 60, c + 34, S_ - 60), fill=255); d.rectangle((60, c - 34, S_ - 60, c + 34), fill=255)
     if kind == 'o': d.ellipse((70, 70, S_ - 70, S_ - 70), fill=255)
-    if kind == 'crew': g = f('Archivo', 190); g.set_variation_by_axes([900, 112]) if hasattr(g, 'set_variation_by_axes') else 0; d.text((c, c - 40), 'CREW', font=g, fill=255, anchor='mm'); d.rectangle((40, c + 62, S_ - 40, c + 78), fill=255); g = f('Archivo', 62); g.set_variation_by_axes([700, 100]); d.text((c, c + 122), 'Night shift', font=g, fill=255, anchor='mm')
+    if kind == 'crew': g = f('Archivo', 158); g.set_variation_by_axes([900, 112]) if hasattr(g, 'set_variation_by_axes') else 0; d.text((c, c - 40), 'CREW', font=g, fill=255, anchor='mm'); d.rectangle((40, c + 62, S_ - 40, c + 78), fill=255); g = f('Archivo', 62); g.set_variation_by_axes([700, 100]); d.text((c, c + 122), 'Night shift', font=g, fill=255, anchor='mm')
     if kind in ('bird', 'capbird'): bird(d, c, c, 200, 255)
     return np.asarray(im).astype(np.float32)/255
 def bird(d, x, y, r, v): # the bird of the studio: two wings and a small body
@@ -118,7 +118,7 @@ def bird(d, x, y, r, v): # the bird of the studio: two wings and a small body
     d.polygon([(x - 13*k, y - 20*k), (x + 13*k, y - 20*k), (x + 9*k, y + 36*k), (x + 16*k, y + 70*k), (x, y + 58*k), (x - 16*k, y + 70*k), (x - 9*k, y + 36*k)], fill=v); d.ellipse((x - 15*k, y - 48*k, x + 15*k, y - 16*k), fill=v)
 def paint(c, o, name, size=1024): # decals from straight ahead: only what looks towards them takes them
     from PIL import Image
-    P, N_ = places(o, size); ok = ~np.isnan(P[..., 0]); C = np.asarray(Image.open(OUT + name + '-c.png').convert('RGB')).astype(np.float32)/255; M = np.asarray(Image.open(OUT + name + '-m.png').convert('RGB')).astype(np.float32)/255; C, M = C.copy(), M.copy(); pics = {}; P0 = np.nan_to_num(P, nan=99.); SIZE = dict(x=.034, o=.019, crew=.34, bird=.075, capbird=.070)
+    P, N_ = places(o, size); ok = ~np.isnan(P[..., 0]); C = np.asarray(Image.open(OUT + name + '-c.png').convert('RGB')).astype(np.float32)/255; M = np.asarray(Image.open(OUT + name + '-m.png').convert('RGB')).astype(np.float32)/255; C, M = C.copy(), M.copy(); pics = {}; P0 = np.nan_to_num(P, nan=99.); SIZE = dict(x=.034, o=.019, crew=.118, bird=.075, capbird=.070)
     def put(a, col): C[:] = C*(1 - a[..., None]) + np.array(col)*a[..., None]; M[:] = M*(1 - a[..., None])
     for at, d, k in c.marks():
         if isinstance(k, tuple): # a bright strip all around an arm or a leg
