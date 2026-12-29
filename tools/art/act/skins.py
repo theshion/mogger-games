@@ -36,7 +36,7 @@ def block(): # painted blocks
     d, i, k = courses(12, 5, 491, .1); e = cl((d - .8)/2.2); s = tone(i, k, 492, .05)*(.90 + .1*big)*(.95 + .08*g1)*lit(e*1.5 + fbm(1., 493, 20)*.7, .8); put('block', rgb(s*.95*(.62 + .38*e), (1, 1, .985)))
 def quilt(): # what the walls of a sound stage wear: padded blankets, large soft diamonds
     a, b = np.abs(((U + V)*3) % 1 - .5), np.abs(((U - V)*3) % 1 - .5); h = np.sqrt(cl((.5 - a)*2))*np.sqrt(cl((.5 - b)*2)); st = smooth(.478, .5, np.maximum(a, b)); seam = smooth(.4935, .4975, np.abs(((U*2) % 1) - .5)); f = fbm(1.9, 501, 2); fold = fbm(1.8, 502, 3, 1e9, .7, 1.6); s = .80*(.74 + .28*h)*(.90 + .20*f)*(.96 + .07*g1)*lit(h*4 + fold*3, .32)*(1 - .16*st)*(1 - .4*seam); put('quilt', rgb(s, (1, .99, 1.)))
-def ribs(): take('ribs', 'ribs')
+def ribs(): take('ribs', 'ribs'); t = T['ribs']; t[..., 3] = 1 - (1 - t[..., 3])*.30 # the rust takes most of the tint as well, or it would shine under a dark roof
 def check(): # white takes no tint, the other squares take all of it
     n = 4; x, y = U*n, V*n; w = (np.floor(x) + np.floor(y)) % 2; d = np.minimum(np.minimum(x % 1, 1 - x % 1), np.minimum(y % 1, 1 - y % 1))*N/n; e = cl((d - .3)/1.2); v = np.exp(-(np.abs(fbm(2.1, 511, 3) - .5)/.010)**2); s = (.93 + .05*big)*(.97 + .04*g1)*(1 - .10*v); put('check', rgb(s*(.55 + .45*e), (1, .99, .97)), w)
 def tile(): # small glazed tiles
