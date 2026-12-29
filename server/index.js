@@ -55,7 +55,7 @@ function openLink(c, start) {
   const [, kind, game, code] = /^(r|g_([a-z]+))_([A-Z0-9]{4,12})$/.exec(start || '') || [];
   if (!kind) return false;
   let room = R.rooms.get(code);
-  if (!room && game && Object.hasOwn(GAMES, game)) room = new R.Room({ code, game, mode: 'classic' });
+  if (!room && game && Object.hasOwn(GAMES, game)) room = new R.Room({ code, game, mode: game === 'air' ? 'easy' : 'classic' });
   if (!room) { send(c, { t: 'err', text: 'That table is closed, open a new one' }); return false; }
   R.enter(c, room);
   return true;

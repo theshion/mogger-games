@@ -194,7 +194,7 @@ async function ask(room, s, c, what, keys) {
 // ------------------------------------------------------------ buttons under the messages
 export const lobbyKeys = (room) => {
   const cb = (text, act, style) => ({ text, callback_data: `t:${act}:${room.code}`, ...(style ? { style } : {}) });
-  return [[...(room.seats.length < room.cap ? [cb('Join', 'join', 'primary')] : []), cb('Start', 'start', 'success')], [cb(`Mode: ${room.G.modes[room.mode].name}`, 'mode'), cb('Add computer', 'bot')], [{ text: 'Open in the app', url: link(`r_${room.code}`) }, inviteKey(room)], ...(isAir(room) && room.chat.name ? [[{ text: 'Voice chat', url: `https://t.me/${room.chat.name}?videochat` }]] : [])];
+  return [[...(room.seats.length < room.cap ? [cb('Join', 'join', 'primary')] : []), cb('Start', 'start', 'success')], [cb(`Mode: ${room.G.modes[room.mode].name}`, 'mode'), cb('Add computer', 'bot')], [{ text: 'Open in the app', url: link(`r_${room.code}`) }, inviteKey(room)], ...(isAir(room) && !room.opts.easy && room.chat.name ? [[{ text: 'Voice chat', url: `https://t.me/${room.chat.name}?videochat` }]] : [])];
 };
 export const inviteKey = (room) => ({ text: 'Invite', url: `https://t.me/share/url?url=${encodeURIComponent(link(`r_${room.code}`))}&text=${encodeURIComponent(`Come and play ${TITLES[room.game]}. Table code: ${room.code}`)}` });
 

@@ -61,3 +61,22 @@ export const SECRETS = [
 export const SAME = ['Who falls asleep first in the voice chat?', 'Who is always late?', 'Who has the loudest laugh?', 'Who would survive a zombie attack?', 'Who would get lost in their own city?', 'Who spends the most time on the phone?', 'Who would win a cooking show?', 'Who would burn the kitchen?', 'Who tells the best stories?', 'Who forgets birthdays?', 'Who would become famous first?', 'Who says one more game and plays ten?', 'Who would spend all the money in one day?', 'Who is the worst at keeping a secret?', 'Who would cry at a cartoon?', 'Who always says I am coming, and does not come?', 'Who sings when nobody asked?', 'Who gives the best advice?', 'Who would talk their way out of a fine?', 'Who replies after three days?', 'Who would win a staring contest?', 'Who is the most dramatic?', 'Who would be the boss of an office?', 'Who eats the most at a wedding?', 'Who would run first if we saw a real ghost?', 'Who has the best music taste?', 'Who starts every argument?', 'Who would text the wrong group?', 'Who would be the best on a road trip?', 'Who acts innocent but is not?'];
 // For the group chat, where there are no pictures to describe. x: what a computer player says about it.
 export const PLACES = [['A wedding', 'Loud music and free food'], ['A railway station', 'Everybody has bags'], ['A hospital', 'It smells very clean'], ['A swimming pool', 'You get wet'], ['An exam hall', 'Total silence and fear'], ['A gym', 'Mirrors everywhere'], ['A beach', 'Sand in the shoes'], ['A temple', 'Shoes stay outside'], ['A police station', 'You do not want to go there'], ['A lift', 'Small, and nobody talks'], ['A cinema', 'Dark, and somebody is eating'], ['A petrol pump', 'You stop for two minutes'], ['A barber shop', 'You sit and look at yourself'], ['A zoo', 'Something smells there'], ['An airport', 'You wait for hours'], ['A rooftop', 'Nice wind at night'], ['A hostel room', 'Nobody has cleaned it'], ['A bank', 'Come back after lunch'], ['A school bus', 'Everybody wants the window'], ['A vegetable market', 'You have to bargain'], ['A camping tent', 'Mosquitoes'], ['A traffic jam', 'Nobody moves'], ['A dentist', 'Open your mouth'], ['A haunted house', 'Do not go alone']];
+
+// Very short questions for the guided night. Keep the missing word private.
+export const EASY_SAME = [
+  'Kaun hamesha late aata hai?', 'Sabse zyada memes kaun bhejta hai?',
+  'Kaun sabse zor se hasta hai?', 'Sabse pehle kaun so jaata hai?',
+  'Kaun ek aur game bolkar 10 game khelta hai?', 'Kaun sabse achha gaata hai?',
+  'Kaun sabse zyada selfie leta hai?', 'Group mein sabse zyada baatein kaun karta hai?',
+];
+export const EASY_CALLS = [
+  { q: 'Thand mein kya chahiye?', e: '… mein kya chahiye?', a: ['Cap', 'Jacket', 'Gloves', 'Sweater'] },
+  { q: 'Baarish mein kya le jaoge?', e: '… mein kya le jaoge?', a: ['Chhata', 'Raincoat', 'Boots', 'Plastic bag'] },
+  { q: 'School ke bag mein kya hai?', e: '… ke bag mein kya hai?', a: ['Pencil', 'Tiffin', 'Copy', 'Bottle'] },
+  { q: 'Birthday par kya milega?', e: '… par kya milega?', a: ['Cake', 'Gift', 'Toffee', 'Balloons'] },
+  { q: 'Cricket khelne ke liye kya chahiye?', e: '… khelne ke liye kya chahiye?', a: ['Bat', 'Ball', 'Wicket', 'Team'] },
+  { q: 'Pizza par kya daaloge?', e: '… par kya daaloge?', a: ['Cheese', 'Corn', 'Pyaaz', 'Sauce'] },
+  { q: 'Chai ke saath kya khaoge?', e: '… ke saath kya khaoge?', a: ['Biscuit', 'Pakode', 'Toast', 'Samosa'] },
+  { q: 'Zoo mein kya dikhega?', e: '… mein kya dikhega?', a: ['Sher', 'Bandar', 'Haathi', 'Mor'] },
+  { q: 'Holi par kya karoge?', e: '… par kya karoge?', a: ['Rang lagaunga', 'Pichkari', 'Gujiya khaunga', 'Dance'] },
+];

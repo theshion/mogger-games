@@ -300,3 +300,38 @@ body[data-w=home] #app:not([data-at=play])>.scroll>*{max-width:640px;margin-left
 .lob{display:grid;grid-template-columns:1fr 1fr;gap:0 56px;max-width:1120px;margin:0 auto;padding:10px 20px 0}.lob>div:last-child>.sec:first-child{margin-top:6px}#app:has(>.scroll>.lob)>.foot>*{max-width:532px;margin-left:auto;margin-right:auto}
 .sheet{bottom:50%;transform:translateY(50%);max-height:88%;border-radius:var(--rl);animation:pop .2s cubic-bezier(.2,.9,.3,1)}@keyframes pop{from{opacity:0;transform:translateY(calc(50% + 18px))}}
 }
+
+/* Dead Air practice and guided play */
+.air-practice,.learn-top{display:flex;align-items:center;gap:12px;color:var(--pri)}
+.air-practice{width:100%;padding:11px 13px;text-align:left;background:#09261e;border:1px solid #80ffd666;border-radius:11px;margin:0 0 10px}
+.air-practice svg{width:24px;height:24px}
+.air-practice span{display:block;font-size:13px;color:#b0d4c8}
+.learn-top{justify-content:space-between;font:700 12px Mono,monospace;letter-spacing:1px}
+.air-learn img{display:block;height:clamp(70px,17vh,158px);margin:0 auto 16px;filter:drop-shadow(0 0 28px #19d8a038)}
+.air-learn .learn-choices{display:grid;gap:7px;margin:14px 0 0}
+.air-learn .learn-choices .btn{background:var(--f2);color:var(--fg);min-height:46px}
+.air-learn .learn-choices .correct{background:var(--pri);color:var(--prif);opacity:1}
+.air-learn .learn-answer{color:var(--hot);margin:14px 0;opacity:1}
+.air-learn .learn-answer:empty,.air-learn [hidden]{display:none}
+.air-learn .btn.red{margin-top:8px}
+.air .a-now{flex:none;color:var(--pri);background:#092b22;border:1px solid var(--ln);border-radius:12px;padding:12px 14px;margin:0;font-size:15px;line-height:1.4}
+.air .a-now strong{display:block;color:var(--hot);margin-bottom:4px;font:700 12px Mono,monospace;text-transform:uppercase;letter-spacing:1px}
+.air .a-now:empty{display:none}
+.air.easy .a-role{min-height:min-content}
+.air.easy .a-role img{flex:1 0 110px;min-height:90px;max-height:30vh}
+.air.easy .a-brief h1,.air.easy .a-role h1{font-size:clamp(29px,8.5vw,40px);line-height:1}
+.air.easy .a-brief{flex-shrink:0;min-height:min-content}
+.air.easy .steps li{font-size:16px}
+.air.easy .a-sig{min-width:62px}
+.air.easy .a-answers{display:grid;gap:6px;flex:none}
+.air.easy .a-answers button{display:flex;align-items:center;gap:8px;padding:8px 10px;min-height:47px;min-width:0;background:var(--f1);border:1px solid var(--ln);border-radius:11px;text-align:left}
+.air.easy .a-answers b{overflow-wrap:anywhere;max-width:53%;margin-left:auto;text-align:right}
+.air.easy .a-answers span{min-width:0}
+.air.easy .a-answers i{background:#ffac35;color:#1d1003;border-radius:20px;font:700 13px/21px Onest;text-align:center;min-width:21px}
+.air.easy .a-answers button:disabled{opacity:.7}
+.air.easy[data-on=talk] [aria-pressed=true]{background:var(--pri);color:var(--prif)}
+.air.easy .a-secret b{overflow-wrap:anywhere}
+.air.easy .a-pick button.on{box-shadow:inset 0 0 0 2px #ffdf98}
+.air.easy .a-four button{font-size:18px}
+.air.easy[data-on=talk] .a-hint{color:var(--fg)}
+@media(max-height:690px){.air.easy .a-brief .pic{height:85px}.air.easy .a-role img{height:110px;max-height:110px}}

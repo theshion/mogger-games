@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { easyResult, needVotes, steps } from '../public/js/airsteps.js';
 import * as air from '../server/games/air.js';
-import { secret } from '../server/airchat.js';
-import { DIALS, SWITCHES, BUTTONS, PICKS, CALLS, SCALES, PLACES, SECRETS, SAME } from '../server/games/air-words.js';
+import { secret, guide } from '../server/airchat.js';
+import { DIALS, SWITCHES, BUTTONS, PICKS, CALLS, SCALES, PLACES, SECRETS, SAME, EASY_CALLS, EASY_SAME } from '../server/games/air-words.js';
 
 const R = (n) => Math.floor(Math.random() * n);
 const clock = (t) => { let now = 1e12; t.mock.method(Date, 'now', () => now); return (ms) => { now += ms; }; };
@@ -165,5 +166,109 @@ test('group chat: only rounds without a fast clock, and every secret fits into t
     const g = table(12, 'haunted', { chat: true }); g.jobs = [kind]; air.tick(g, R);
     if (kind === 'word') { g.job.t = x >> 2; g.job.of = Object.keys(SECRETS[x >> 2].w); g.job.w = x % 4; } else if (kind === 'twins') g.job.marks[0] = PLACES[x]; else g.job.t = x;
     for (const s of [0, people(g, 'echo')[0], people(g, 'crew')[0]]) { const text = secret({ g, seats: names }, s); assert.ok(text.length <= 200, `${text.length} ${text}`); if (kind === 'word' && g.roles[s] === 'echo') assert.ok(!text.includes(g.job.of[x % 4])); }
+  }
+});
+
+// A group gets the same three tasks, with its briefing in the message itself.
+function nextTask(g, kind) {
+  air.tick(g, R);
+  if (!g.opts.chat) {
+    assert.equal(air.view(g, 0).next, kind);
+    air.tick(g, R);
+  }
+  assert.equal(g.job.kind, kind);
+}
+
+function easyVote(n, chat, together = true) {
+  const g = table(n, 'easy', { chat }), everyone = g.roles.map((_, i) => i);
+  const [ghost] = people(g, 'echo'), [crew] = people(g, 'crew');
+  assert.equal(people(g, 'echo').length, 1);
+  assert.equal(air.view(g, crew).roles[ghost], null);
+  assert.match(secret({ g }, ghost), /Tum Ghost ho/);
+  assert.match(secret({ g }, crew), /Tum Crew ho/);
+  nextTask(g, 'same');
+  assert.ok(EASY_SAME.includes(air.view(g, -1).job.q));
+  assert.ok(steps(g, 'same')[1][2].includes(needVotes(n)));
+  assert.equal(steps(air.view(g, ghost), 'same', ghost)[0], 'Alag naam chuno');
+  assert.throws(() => air.act(g, crew, { a: 'vote', to: ghost }, R));
+  for (const s of everyone) air.act(g, s, { a: 'pick', to: together ? 0 : s }, R);
+  air.tick(g, R);
+  assert.equal(g.phase, 'news');
+  assert.equal(g.last.delta > 0, together);
+  nextTask(g, 'caller');
+  const { q, e } = EASY_CALLS[g.job.t];
+  assert.equal(air.view(g, -1).job.q, '');
+  assert.doesNotMatch(steps(air.view(g, crew), 'caller', crew)[1].join(' '), /Show the question/);
+  if (chat) assert.match(steps(g, 'caller')[1].join(' '), /Show the question/);
+  assert.equal(air.view(g, ghost).job.q, e);
+  assert.equal(air.view(g, crew).job.q, q);
+  assert.ok(!secret({ g }, ghost).includes(q));
+  assert.ok(secret({ g }, crew).includes(q));
+  assert.equal(air.ready(g, everyone), false);
+  for (const s of everyone) air.speak(g, s, 'Answer ' + s);
+  assert.ok(air.ready(g, everyone));
+  air.tick(g, R);
+  if (!chat) air.tick(g, R);
+  assert.equal(g.phase, 'talk');
+  assert.equal(g.last.q, q);
+  assert.equal(g.last.says[ghost], 'Answer ' + ghost);
+  return { g, everyone, ghost, crew };
+}
+
+for (const chat of [false, true]) {
+  const kind = chat ? 'group' : 'app';
+  test('Easy ' + kind + ' · catching the only ghost ends the game before round 3', () => {
+    const { g, ghost, crew } = easyVote(4, chat);
+    for (const s of people(g, 'crew')) air.act(g, s, { a: 'vote', to: ghost }, R);
+    air.act(g, ghost, { a: 'vote', to: crew }, R);
+    air.tick(g, R);
+    assert.equal(g.win, 'found');
+    assert.match(easyResult(air.view(g, crew)), /Ghost pakda/);
+  });
+
+  test('Easy ' + kind + ' · half the votes are not enough, hidden word decides the result', () => {
+    for (const correct of [true, false]) {
+      const { g, everyone, ghost, crew } = easyVote(12, chat, false);
+      const votes = people(g, 'crew').slice(0, 6);
+      for (const s of everyone) air.act(g, s, { a: 'vote', to: votes.includes(s) ? ghost : -1 }, R);
+      nextTask(g, 'word');
+      assert.deepEqual(g.cut, []);
+      const { of, w } = g.job;
+      assert.equal(air.view(g, crew).job.w, of[w]);
+      assert.equal(air.view(g, ghost).job.w, null);
+      assert.equal(air.view(g, -1).job.w, null);
+      assert.ok(!secret({ g }, ghost).includes('Tumhara word'));
+      for (const s of everyone) air.act(g, s, { a: 'pick', to: s === ghost && !correct ? (w + 1) % 4 : w }, R);
+      air.tick(g, R);
+      assert.ok(g.over);
+      assert.equal(g.win, correct ? 'echo' : 'crew');
+      assert.ok(easyResult(air.view(g, ghost)).includes(of[w]));
+    }
+  });
+
+  test('Easy ' + kind + ' · a wrong majority costs 15 signal and can end the game', () => {
+    for (const together of [true, false]) {
+      const { g, crew, everyone } = easyVote(4, chat, together);
+      const before = g.signal;
+      for (const s of everyone) air.act(g, s, { a: 'vote', to: s === crew ? -1 : crew }, R);
+      air.tick(g, R);
+      assert.equal(g.signal, Math.max(0, before - 15));
+      if (together) assert.equal(g.phase, chat ? 'job' : 'cut');
+      else assert.equal(g.win, 'echo');
+    }
+  });
+}
+
+test('Easy · public guide has examples and each Telegram question fits a private popup', () => {
+  assert.match(guide(), /Practice karo/);
+  assert.match(guide(), /Ye vote nahi hai/);
+  const g = table(4, 'easy', { chat: true });
+  g.jobs = ['caller'];
+  air.tick(g, R);
+  for (const [i, c] of EASY_CALLS.entries()) {
+    g.job.t = i;
+    assert.match(c.e, /…/);
+    assert.doesNotMatch(c.q, /…/);
+    for (let s = 0; s < g.n; s++) assert.ok(secret({ g }, s).length <= 200);
   }
 });

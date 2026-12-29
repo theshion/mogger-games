@@ -7,7 +7,7 @@ Hide and seek, a team shooter and more big 3D games, Paw Heist, Dead Air, Uno, L
 | Game | Players | Modes |
 | --- | --- | --- |
 | Paw Heist | 2 to 12 | Moon job, Ghost Ping, Quick grab, Gold rush |
-| Dead Air | 2 to 12 | Full night, Short night, Long night, Haunted, No ghost |
+| Dead Air | 2 to 12 | Easy (4–12), Full night, Short night, Long night, Haunted, No ghost |
 | Uno | 2 to 8 | Classic, Stack, Chaos, Speed, Team 2v2 |
 | Ludo | 2 to 12 | Classic, Quick, Hunter, Team 2v2 |
 | Snakes & Ladders | 2 to 12 | Classic, Power-ups, Storm, Knockout |
@@ -52,9 +52,19 @@ Then in @BotFather: `/mybots` > your bot > Bot Settings > Configure Mini App > E
 
 ### Dead Air
 
-A game for people who sit in a voice chat together. You run a secret radio station at night, and every phone shows something different, so you win by talking. Each round is a small game: shout orders to each other, find your twin, line up secret numbers, guess who the others think of, press in the same second. One of you is secretly a ghost who wants the signal to die. Find out who, and vote.
+For your first game, open **Dead Air → Practice karo** in the Mini App. Three untimed examples teach you where to tap, with hints and retries. You can do this on your own.
 
-It can be played in the app, or right in the group chat with the buttons under the messages: roles, words and numbers open in a small window that only the person who tapped can see, so nobody has to start the bot first. If somebody at the table plays in the chat, everybody gets the rounds that work there. When a voice chat starts in a group that has played before, the bot suggests a game, at most once in 20 hours, and removes the message after a minute.
+In a Telegram group, send `/howto` for the Hinglish guide or `/deadair` to open **Easy**. Friends tap **Join**. With fewer than four people, the host can use **Add computer** to fill seats. Tap **Start**, then **My role** and **Ready**. Easy works with 4–12 players and has one Ghost. You can play the entire game with text and taps.
+
+**Crew** wins by catching the Ghost or keeping the radio signal above zero for three rounds. **Ghost** wins if the signal runs out. Keep your role secret.
+
+1. **Pick a name.** Pick the friend you think most people will choose. If more than half match, the signal goes up. Nobody gets voted out here.
+2. **Answer, then vote.** Read the question privately. The Ghost sees a missing word. In the group, tap **Show the question** and reply to the bot's message with a short answer. In the app, type in the answer box. Compare answers and tap the person you suspect, or **Skip**. A majority wins the vote, for example 3 of 4. Catch the Ghost and the game ends immediately. Picking a Crew member costs 15 signal.
+3. **Give a hint if the Ghost is still free.** Crew members give a clue without saying the word, then tap the word. In the group, use **Show my word** and reply to the round message with the clue so app players see it too. The Ghost tries to guess from the four choices. A correct guess drains signal.
+
+![Dead Air Easy on mobile, from the first question to catching the Ghost](docs/Dead-Air-Easy.jpg)
+
+For the original Full night send `/deadair classic`. Short night, Long night, Haunted and No ghost are still available. The longer games include tasks such as coordinating a radio desk and comparing secret numbers. If a player joins from the chat, the table uses only rounds that work with Telegram buttons and replies.
 
 ## Cutline
 
