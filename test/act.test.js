@@ -9,7 +9,7 @@ import * as A from '../server/games/act.js';
 import * as nav from '../server/games/actnav.js';
 import { World, body, step, eye, way, shape, thing, settle, stuck, pace, dress, dressed, pack, unpack, dice, stand, clear, SLOTS, KINDS, BY, TINTS, TRICKS, TOOLS, DARES, HIDER, SEEKER, REACH, FILM } from '../public/js/act/play.js';
 import { PLACES, CREW, HALF, tile, S } from '../public/js/act/map.js';
-const { Room, enter, exit, lobby, hooks, rooms } = await import('../server/rooms.js'); hooks.changed = () => {};
+const { Room, enter, exit, lobby, hooks, rooms } = await import('../server/rooms.js'); hooks.changed = () => {}; const { tableText } = await import('../server/telegram.js');
 
 const rng = (a) => (n) => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) % n; };
 // Two people: seat 0 hides, seat 1 seeks. The others are computer players that stand still as soon as the round runs.
@@ -114,7 +114,7 @@ test('whole matches of computer players in every mode end and leave nobody in a 
 });
 test('the lobby: hiders and the night crew in unequal numbers', (t) => {
   const con = (i) => ({ user: { uid: `s${i}`, key: `s${i}`, name: `P${i}` }, room: null }), room = new Room({ game: 'act', mode: 'classic' }); t.after(() => room.close()); const all = [1, 2, 3].map(con); for (const c of all) enter(c, room); const say = (i, m) => lobby(room, all[i - 1].user, m), show = () => room.cpu.map((l, s) => [room.seats.filter((p) => p.side === s).map((p) => p.name).join(' '), l.length]);
-  assert.deepEqual(show(), [['P1 P2 P3', 5], ['', 4]], 'people hide first, a third seeks'); say(2, { t: 'side', to: 1 }); assert.deepEqual(show(), [['P1 P3', 6], ['P2', 3]]); assert.equal(room.size, 12); assert.deepEqual(room.sizes, [4, 6, 8, 10, 12, 14, 16]); say(1, { t: 'opts', time: 8 }); assert.deepEqual(show(), [['P1 P3', 3], ['P2', 2]]); say(1, { t: 'mix', one: true }); assert.deepEqual(show(), [['P1 P2 P3', 2], ['', 3]]);
+  assert.deepEqual(show(), [['P1 P2 P3', 5], ['', 4]], 'people hide first, a third seeks'); say(2, { t: 'side', to: 1 }); assert.deepEqual(show(), [['P1 P3', 6], ['P2', 3]]); assert.match(tableText(room), /P1 · host · Hides first\n<b>2<\/b>  P2 · Seeks first/); assert.equal(room.size, 12); assert.deepEqual(room.sizes, [4, 6, 8, 10, 12, 14, 16]); say(1, { t: 'opts', time: 8 }); assert.deepEqual(show(), [['P1 P3', 3], ['P2', 2]]); say(1, { t: 'mix', one: true }); assert.deepEqual(show(), [['P1 P2 P3', 2], ['', 3]]);
   const seen = new Set(); for (let k = 0; k < 40; k++) { say(1, { t: 'mix' }); assert.equal(room.size, 8); assert.deepEqual(room.cpu.map((l, s) => l.length + room.seats.filter((p) => p.side === s).length), [5, 3]); seen.add(show()[1][0]); } assert.ok(seen.size > 4); say(1, { t: 'bot' }); assert.equal(room.size, 9); say(1, { t: 'opts', time: 16 }); assert.equal(room.size, 16); for (let i = 4; i <= 16; i++) { const c = con(i); all.push(c); enter(c, room); } assert.equal(room.cpu.flat().length, 0); assert.equal(room.seats.filter((p) => p.side === 1).length >= 1, true); assert.throws(() => enter(con(17), room) || (() => { throw new Error('full'); })(), /./);
   say(1, { t: 'start' }); assert.equal(room.phase, 'play'); const g = room.g; assert.equal(g.N, 16); assert.deepEqual(g.role, room.seats.map((p) => p.side)); const v = room.view(all[0].user); assert.ok(v.g.names.includes('P7')); assert.ok(JSON.stringify(v).length < 60000);
 });
