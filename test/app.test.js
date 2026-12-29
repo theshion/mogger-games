@@ -79,6 +79,14 @@ test('No Respawn in a group: a table with its picture, and it is in every menu',
   for (const [, b] of calls.filter(([m]) => m === 'setMyCommands')) assert.ok(JSON.stringify(b).includes('respawn'));
 });
 
+test('Act Natural in a group: a table with its picture, and it is in every menu', async () => {
+  const say = (text, chat = { id: -330, type: 'supergroup' }) => updates.push({ update_id: id++, message: { message_id: 9, chat, from: { id: 80, first_name: 'Arjun' }, text } });
+  say('/hide quick'); const [, t] = await until(() => calls.find(([m, b]) => m === 'sendPhoto' && JSON.stringify(b).includes('-330')));
+  const all = JSON.stringify(t); assert.match(all, /Act Natural/); assert.match(all, /Short take/); assert.match(all, /0 of 16/); assert.match(all, /startapp=r_/);
+  say('/help'); const text = await until(() => calls.map((c) => JSON.stringify(c)).find((c) => c.includes('-330') && c.includes('Pick a game'))); assert.match(text, /new:act:classic/); assert.match(text, /Act Natural/);
+  for (const [, b] of calls.filter(([m]) => m === 'setMyCommands')) assert.ok(JSON.stringify(b).includes('hide'));
+});
+
 test('only logins signed by Telegram are accepted', async () => {
   const good = login(5);
   assert.equal(verify(good, TOKEN).user.id, 5);

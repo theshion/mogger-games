@@ -1,6 +1,6 @@
 # How the pictures are made
 
-All art is drawn by these files. Only one thing comes from somewhere else: the bare body under the clothes in Hollow, Last Alive and No Respawn is the CC0 base figure of MakeHuman.
+All art is drawn by these files. Only one thing comes from somewhere else: the bare body under the clothes in Hollow, Last Alive, No Respawn and Act Natural is the CC0 base figure of MakeHuman.
 
 ```bash
 cd tools/art
@@ -62,6 +62,21 @@ LETTERS=../out/letters.json node photo.mjs ../out && python photo.py ../out   # 
 ```
 
 After a change in `map.js` build the city and its light again. `./all.sh quick` is enough for a first look (daylight only, a little grainy), and `python bake.py lamps 7 8` does two parts only.
+
+## Act Natural
+
+The lot is written down once, as shapes, in `public/js/act/map.js`, and the things in `props.js`; the game walks on them, and `lot.py` and `props1.py`/`props2.py` draw the same shapes with all their small parts. The signs, posters and surfaces are painted from numbers as well (`skins.py`, `pictures.py`). `bake.py` works out the light of the lamps and of the sky apart, about an hour on four cores for a clean picture, and `light.py` adds them up. `FONTS` is a folder with the typefaces of the signs, all from [Google Fonts](https://fonts.google.com) under the SIL Open Font License: `archivo.ttf`, `bungee.ttf`, `limelight.ttf`, `monoton.ttf`, `pacifico.ttf`, `rye.ttf`, `special-elite.ttf`, `tilt-neon.ttf`, and `league.ttf` and `mono.ttf` for the cover.
+
+```bash
+cd tools/art/act
+export OUT=../out/act PY=python MH=../mh FONTS=../fonts FONT=../fonts/archivo.ttf MESHOPT=node_modules/meshoptimizer
+./all.sh                                              # lot, things, surfaces, people and light into public/img/act
+for k in cover icon tile; do $PY poster.py $k ../out/act/poster 72; done   # the line-up, drawn by Cycles
+node views.mjs ../out/act/poster                      # the two backgrounds, taken inside the game
+$PY cover.py ../out/act/poster                        # glow, grain and the words, then into public/img
+```
+
+`far.mjs` draws the things that are far away: it takes the fine shapes of `near.bin` and leaves out corners with [meshoptimizer](https://github.com/zeux/meshoptimizer) (`npm i --no-save meshoptimizer`). `sheet.py`, `view.py` and `look.py` are only for looking at things, places and surfaces.
 
 The clock in the Dead Air cover uses `public/fonts/seg.woff2` (DSEG7).
 

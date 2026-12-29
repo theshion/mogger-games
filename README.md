@@ -15,11 +15,12 @@ Paw Heist, Dead Air, Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini Ap
 | Hollow | 4 to 12 | Night shift, Short night, No power, Infected |
 | Last Alive | 1 to 30 | Full show, Short show, One life, Points |
 | No Respawn | 1 to 12 | Team elimination, Short match, Last one standing, Squads, Winner stays |
+| Act Natural | 1 to 16 | Full shoot, Short take, Last one hidden, Lights out |
 | Cutline | 1 to 30 | Full show, Short show, One life, Points |
 
 - Quick match, private tables with a code and an invite link, or games against the computer
 - House rules and seconds a turn, chosen by the host
-- In groups: `/respawn`, `/paw`, `/cutline`, `/deadair`, `/uno`, `/ludo`, `/snakes`, `/mafia` post a table that stays up to date, `/top` shows the best players of the group
+- In groups: `/hide`, `/respawn`, `/paw`, `/cutline`, `/deadair`, `/uno`, `/ludo`, `/snakes`, `/mafia` post a table that stays up to date, `/top` shows the best players of the group
 - Coins for finished games and a small store with things to take along to a Mafia table
 - XP, levels, streaks, weekly and all-time ranks, last games
 - Lost connection? Your seat waits, and after two missed turns the computer plays for you until you are back
@@ -153,6 +154,32 @@ In the lobby everybody picks a team, and the host can move people, shuffle them 
 
 How it runs: every phone moves its own player at once with the same rules as the server (`public/js/respawn/play.js`), and the server checks each step, each shot and each tool: speed, walls, ammunition, and where the target was at the moment of the shot. It takes 20 steps a second. The light of the city was worked out before by Blender and lies in pictures, so the phone only has to draw it. The city comes in seventeen parts: first the ones around the next place, the rest while people already play. What is near is drawn with all its small things and with fine light, what is far away gets simpler. On slow phones the picture gets simpler by itself. Every sound is worked out on the phone as well, and the places have their own: a tune at the fair, engines at the station, looms, water, fires, crickets at night. The first round waits until everybody has the city on the screen, 45 seconds at most.
 
+## Act Natural
+
+![Act Natural](public/img/act.jpg)
+
+Hide and seek on a film lot at night, for up to 16, only in the app: `/hide` opens a table. Hiders wear a green screen suit and turn into any thing they point at, from a bottle to a golf cart. The night crew looks for them with a torch and a flash camera. The first photo takes the disguise off, the second one catches, and whoever is caught helps to seek. Every second in hiding pays, a big thing pays more than a small one, and it pays best with the crew right beside you. Every 30 seconds, more often with few players, everybody in hiding whistles by itself and the crew hears from where. Places close one after the other, so nobody sits in one corner for ever. After a round everybody sees the three best hiding places, and at the end the winner stands on the stage of the TV studio.
+
+The lot is 220 by 220 metres and has sixteen places: a western street, a giant's desk, a tiny city, a moon base, a jungle temple, a diner, a cinema, a supermarket, a harbour, a prop house, a TV studio, an old manor, a workshop, the main gate, a canteen and a trailer park. There are 193 kinds of things. About 2,800 of them stand around, in every round in a different way, so learning the lot by heart does not help.
+
+| | Phone | Computer |
+| --- | --- | --- |
+| Walk, look | Left thumb, right thumb | W A S D or the arrows, mouse |
+| Become a thing, take a photo | Tap it, or the big button | Left button |
+| Stand still | Let go, it lines up with the wall by itself | The same |
+| Turn as a thing | Buttons | Q and R, or the wheel |
+| Trick or tool | Button | E |
+| Whistle for extra points | Button | F |
+| Back to the green suit | Button | X |
+| Jump, crouch | Buttons | Space, Shift |
+| Map, score, settings | Buttons at the top | M, Tab, O |
+
+The phone can be held upright or on its side. Only a mouse is enough too: the right button walks. The view turns only while the mouse moves, and − and + change how fast.
+
+Hiders bring one trick along: a copy of themselves, a swap with another thing, darkness, a whistle from somewhere else, a dash or the jacket of the crew. The crew brings a tool: a boom mic, a megaphone, a wind machine, motion lights, more film or a head count. Full shoot has three rounds and everybody hides and seeks in turn, about 16 minutes. Short take has two short rounds, Last one hidden is one long round, and in Lights out the halls are dark. One in three seeks. In the lobby people say who seeks first, and computer players take the free places on both sides: Easy, Normal, Hard or Unbeatable, all of them or each one. With twelve players and hiders of the level Normal, an Easy crew leaves about three in four of them, a Normal one two in five, a Hard one a quarter, and an Unbeatable one next to nobody. Computer players only go by what they can see and hear, and they photograph a lot of real things as well.
+
+How it runs: every phone moves its own player at once with the same rules as the server (`public/js/act/play.js`), and the server checks each step, each disguise and each photo: speed, walls, room to stand, distance and a free line of sight. A seeker's phone gets a hidden player as just another thing, and only from near by, so there is nothing to find in what it receives. The light was worked out before by Blender and lies in pictures. The lot comes in seventeen parts, the places around you first. Far away things are drawn simpler, and on slow phones the picture gets simpler by itself. All sounds are worked out on the phone.
+
 ### In a group
 
 `/play` opens a table with a code. People tap Join, send `/join`, or use the code in the app or in any other chat. `/invite` calls the people who played there before. Uno can be played with card stickers right in the chat, in the app, or both at the same table. Mafia can be played in the group too: roles and night moves come in private, the talking and the vote happen in the group, so everybody has to start the bot once first. Paw Heist, Ludo, Snakes & Ladders and the 3D games open in the app. If several bots are in the group, pick commands from the `/` list or make this bot an admin, otherwise Telegram may not pass a bare `/play` on to it.
@@ -185,4 +212,4 @@ npm test
 
 `server/games/` holds the rules, one file a game. `server/rooms.js` runs the tables, `server/telegram.js` is the bot, `server/chat.js` is Uno in the group chat, `server/town.js` is Mafia there, `server/airchat.js` is Dead Air there, `server/store.js` is the store, `public/` is the app. The pictures are drawn by the files in `tools/art/`. `DEV=1` lets anyone in without Telegram: never use it on a server.
 
-Fonts: Onest, Syne, Anybody, Gasoek One, Pirata One, Big Shoulders, Space Mono, Doto, Instrument Serif, Archivo and DSEG7, all under the SIL Open Font License. The people in Hollow were made from the base figure of [MakeHuman](https://github.com/makehumancommunity/makehuman), which is in the public domain (CC0), and so were the contestant of Last Alive and the players of No Respawn. Its 3D is drawn with [three.js](https://threejs.org), under the MIT License; see `public/js/three.LICENSE.txt`. Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.
+Fonts: Onest, Syne, Anybody, Gasoek One, Pirata One, Big Shoulders, Space Mono, Doto, Instrument Serif, Archivo, League Gothic, Covered By Your Grace and DSEG7, all under the SIL Open Font License. The people in Hollow were made from the base figure of [MakeHuman](https://github.com/makehumancommunity/makehuman), which is in the public domain (CC0), and so were the contestant of Last Alive and the players of No Respawn and Act Natural. Its 3D is drawn with [three.js](https://threejs.org), under the MIT License; see `public/js/three.LICENSE.txt`. Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.
