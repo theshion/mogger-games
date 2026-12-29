@@ -96,9 +96,10 @@ export function view(g, you) {
   const crew = you >= 0 && g.role[you] === 1, on = ['hide', 'seek', 'reveal', 'crown'].includes(g.phase), open = !crew || ['reveal', 'crown'].includes(g.phase), list = on ? [...g.things.map(rec), ...all(g).filter((i) => g.as[i] && (open || reach(g, you, i))).map((i) => rec(g.as[i]))].sort((a, b) => a[0] - b[0]) : [];
   return { you, n: g.n, N: g.N, opts: g.opts, phase: g.phase, left: Math.max(0, Math.round(g.until - g.now)), r: g.r, of: g.of, names: all(g).map((i) => nameOf(g, i)), role: g.role, found: g.found, first: g.first, score: g.score, pay: g.pay, pts: g.pts.map((p, i) => (crew && g.phase === 'seek' && hides(g, i) ? -1 : Math.round(p))), late: late(g), rdy: g.rdy,
     want: crew ? null : g.want, trick: you >= 0 ? g.trick[you] : 0, tool: you >= 0 ? g.tool[you] : 0, dress: Math.max(0, g.r), off: g.off, list, who: open && on ? all(g).filter((i) => g.as[i]).map((i) => [i, g.as[i].id]) : [], fake: crew && g.toy ? g.toy : 0,
-    count: g.count, shut: g.shut, soon: soon(g), eyes: g.eyes.map((e) => [e.id, e.s, h(e.x), h(e.y), h(e.z)]), seen: crew ? Object.entries(g.seen).filter(([, u]) => u > g.q).map(([id]) => +id) : [], end: g.end || 0, next: g.phase === 'seek' ? g.next || 0 : 0, dare: you >= 0 && g.dare[you] ? [g.dare[you].k, g.dare[you].to ?? -1] : null, look: you < 0 ? g.look : undefined,
+    count: g.count, call: calls(g), shut: g.shut, soon: soon(g), eyes: g.eyes.map((e) => [e.id, e.s, h(e.x), h(e.y), h(e.z)]), seen: crew ? Object.entries(g.seen).filter(([, u]) => u > g.q).map(([id]) => +id) : [], end: g.end || 0, next: g.phase === 'seek' ? g.next || 0 : 0, dare: you >= 0 && g.dare[you] ? [g.dare[you].k, g.dare[you].to ?? -1] : null, look: you < 0 ? g.look : undefined,
     best: g.best, stat: g.stat, over: g.over, winner: g.winner, order: g.order, log: g.log };
 }
+const calls = (g) => (g.N <= 3 ? 16 : g.N <= 5 ? 20 : g.N <= 7 ? 25 : WHISTLE); // seconds between two whistles: one pair of eyes on a whole lot hears more often from them
 export const soon = (g) => { const w = g.phase === 'seek' && g.wrap.find((o) => o.at > g.q && o.at - 20 <= g.q); return w ? { at: Math.round(w.at * 1000), l: w.l } : null; };
 export const seen = (e) => e, span = () => 0, ready = () => false, forced = () => null, bot = () => null;
 export function result(g) { const o = g.order.filter((i) => i < g.n).map((i) => [i]); return g.winner < g.n ? o : [[], ...o]; } // the best first; when a computer player wins, the first place stays empty
@@ -233,7 +234,7 @@ function stage(g, r) {
 }
 // Closing time: the places farthest from one that is drawn by lot close first, so that what is left hangs together. With few people it goes faster.
 function closing(g, r) {
-  const last = Math.floor(r() * 16), P = PLACES.map((p, i) => i), d = (i) => Math.max(Math.abs((i % 4) - (last % 4)), Math.abs((i >> 2) - (last >> 2))) + Math.hypot((i % 4) - (last % 4), (i >> 2) - (last >> 2)) * 0.1 + r() * 0.05, l = P.sort((a, b) => d(b) - d(a)), out = []; const T = g.opts.last ? [[70, 3], [120, 3], [170, 3], [220, 2], [270, 2], [320, 1], [370, 1]] : g.opts.short ? (g.N <= 9 ? [[30, 5], [65, 4], [100, 3]] : [[45, 5], [90, 5]]) : g.N <= 6 ? [[40, 5], [80, 5], [125, 3]] : g.N <= 9 ? [[45, 5], [90, 4], [140, 3]] : [[60, 4], [110, 4], [160, 3]]; let k = 0; for (const [at, n] of T) { out.push({ at, l: l.slice(k, k + n) }); k += n; } return out;
+  const last = Math.floor(r() * 16), P = PLACES.map((p, i) => i), d = (i) => Math.max(Math.abs((i % 4) - (last % 4)), Math.abs((i >> 2) - (last >> 2))) + Math.hypot((i % 4) - (last % 4), (i >> 2) - (last >> 2)) * 0.1 + r() * 0.05, l = P.sort((a, b) => d(b) - d(a)), out = []; const T = g.opts.last ? [[70, 3], [120, 3], [170, 3], [220, 2], [270, 2], [320, 1], [370, 1]] : g.opts.short ? (g.N <= 5 ? [[25, 6], [55, 5], [85, 3]] : g.N <= 9 ? [[30, 5], [65, 4], [100, 3]] : [[45, 5], [90, 5]]) : g.N <= 4 ? [[30, 6], [65, 5], [100, 3]] : g.N <= 6 ? [[40, 5], [80, 5], [125, 3]] : g.N <= 9 ? [[45, 5], [90, 4], [140, 3]] : [[60, 4], [110, 4], [160, 3]]; let k = 0; for (const [at, n] of T) { out.push({ at, l: l.slice(k, k + n) }); k += n; } return out;
 }
 // Everybody to their place: hiders where they wanted to start, the crew into its room.
 function places(g, r) {
@@ -252,7 +253,7 @@ function play(g, dt, rnd, ev) {
   if (!seek) return toy(g, r, w);
   if (g.beat % 3 === 0) nerves(g, dt * 3, r, w); closed(g, dt, ev);
   if (g.q >= g.next) { // everybody who hides has to make a sound
-    for (const i of all(g)) if (hides(g, i) && !g.bare[i]) call(g, i); const left = g.end - g.q; g.next = g.q + (left < 62 ? 14 : WHISTLE); g.count = Array(16).fill(0); for (const i of all(g)) if (hides(g, i)) g.count[tile(g.b[i].x, g.b[i].z)]++; ev.push({ e: 'whistle' });
+    for (const i of all(g)) if (hides(g, i) && !g.bare[i]) call(g, i); const left = g.end - g.q; g.next = g.q + (left < 62 ? (g.N <= 5 ? 10 : 14) : calls(g)); g.count = Array(16).fill(0); for (const i of all(g)) if (hides(g, i)) g.count[tile(g.b[i].x, g.b[i].z)]++; ev.push({ e: 'whistle' });
   }
   const left = all(g).filter((i) => hides(g, i)).length; if (left <= (g.opts.last ? 1 : 0)) { if (!g.stop) { g.stop = g.q + 1.6; } else if (g.q >= g.stop) end(g, ev); } else g.stop = 0;
 }

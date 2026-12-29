@@ -229,7 +229,7 @@ HOW.respawn = ['A shooter in a desert city with one life a round. The last team 
 HOW.act = ['Hide and seek on a film lot at night, for up to 16. Hiders turn into any thing they see, and the night crew looks for them with a camera.',
   ['Hiding', 'You have 30 seconds. Point at a thing and press the big button, and you look exactly like it. Walk to a place where it fits and let go: you stand still by yourself, with your back to the wall.'],
   ['Points', 'Every second you stay hidden pays. Big things pay more than small ones, and it pays more while somebody of the crew is close. Whoever is never caught gets 60 points extra.'],
-  ['Whistles', 'Every 30 seconds everybody who is hidden whistles by itself, and the crew hears from where. Whistle yourself when somebody is far away and you get points for it. Dares are small tasks for extra points.'],
+  ['Whistles', 'Every 30 seconds, more often with few players, everybody who is hidden whistles by itself, and the crew hears from where. Whistle yourself when somebody is far away and you get points for it. Dares are small tasks for extra points.'],
   ['Seen', 'The first photo takes your disguise away. Run: after 4 seconds you can turn into something again. The second photo catches you, and you are on the crew from then on.'],
   ['The crew', 'Look for what does not belong there, and take a photo of it. You have 10 pictures, and one comes back every 3.5 seconds. A photo of a real thing costs one, a photo of a player gives you 4 back.'],
   ['Tricks and tools', 'Hiders pick one trick: a copy of themselves, a swap, darkness, a whistle from somewhere else, a dash or a crew jacket. The crew picks a tool: a microphone, a megaphone, a wind machine, motion lights, more film or a count of who is near.'],

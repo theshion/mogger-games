@@ -28,7 +28,7 @@ export class Menu {
   head(over, title, sub) { return h('div.an-h', null, h('span', null, over), h('h1', null, title), sub && h('p', null, sub), h('b.an-t')); }
   round() { const { g } = this.S; return g.of > 1 ? `Round ${g.r + 1} of ${g.of}` : 'One long round'; }
   board() {
-    const S = this.S, { g } = S; return h('div.an-board', null, this.head(S.info.modes[S.v.mode]?.name || 'Act Natural', 'Act natural', 'Hiders wear a green screen suit and can turn into any thing on the lot. The night crew looks for them with a flash camera.'), !S.touch && legend(), h('div.an-foot', null, this.teams(), h('ul.an-how', null, h('li', null, 'First photo of a hider: the disguise falls off'), h('li', null, 'Second photo: caught, and one more on the crew'), h('li', null, 'Everybody who hides whistles every 30 seconds')), S.seat >= 0 && this.ready('I am ready')));
+    const S = this.S, { g } = S; return h('div.an-board', null, this.head(S.info.modes[S.v.mode]?.name || 'Act Natural', 'Act natural', 'Hiders wear a green screen suit and can turn into any thing on the lot. The night crew looks for them with a flash camera.'), !S.touch && legend(), h('div.an-foot', null, this.teams(), h('ul.an-how', null, h('li', null, 'First photo of a hider: the disguise falls off'), h('li', null, 'Second photo: caught, and one more on the crew'), h('li', null, `Everybody who hides whistles every ${g.call} seconds`)), S.seat >= 0 && this.ready('I am ready')));
   }
   wait() { return h('div.an-board', null, this.head(this.round(), 'Places, everybody', 'The players choose where they start'), h('div.an-foot', null, this.teams())); }
   // hiders: where to start and which trick to take along
