@@ -1,11 +1,11 @@
 // Act Natural: the door to the game. The lot and everything on it come only when somebody opens a table.
 import { h, fill } from './ui.js';
-import { headline, why, score, times } from './act/text.js';
+import { headline, why, score } from './act/text.js';
 
 export { headline, why, score };
 export const wide = true; // on a computer it takes the whole screen
 // What the lobby says about who is on which side.
-export const crowd = (v) => (v.sides ? v.sides.map((l, t) => l.length + v.seats.filter((s) => s.side === t).length).map((n, t) => (t ? `${n} on the crew` : times(n, 'hides', 'hide'))).join(', ') : '');
+export const crowd = (v) => { if (!v.sides) return ''; const [a, b] = v.sides.map((l, t) => l.length + v.seats.filter((s) => s.side === t).length); return `${a === 1 ? 'One hides' : `${a} hide`}, ${b === 1 ? 'one seeks' : `${b} seek`}${v.mode === 'last' || v.opts.keep ? '' : ' first. Everybody takes turns'}`; };
 export function finale(v) { // the three best, and how the rounds went
   const g = v.g, top = (g.order || []).slice(0, 3), log = g.log || []; return h('div.an-end', null, h('ol.an-podium', null, top.map((i, k) => h('li', { cls: i === g.you ? 'me' : '' }, h('i', null, k + 1), h('b', null, i === g.you ? 'You' : g.names[i]), h('span', null, g.score[i])))),
     log.length > 0 && h('div.an-strip', { 'aria-label': 'The rounds' }, log.map(([r, left, all]) => h('span', null, `Round ${r + 1}: ${left ? `${left} of ${all} got away` : 'all found'}`))));

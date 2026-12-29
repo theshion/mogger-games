@@ -35,7 +35,7 @@ Object.assign(TIME, { act: 12 });
 
 // What the app needs to draw menus.
 export const catalog = Object.fromEntries(Object.entries(GAMES).map(([key, g]) => [key, {
-  title: TITLES[key], min: g.min, max: g.max, time: TIME[key], modes: g.modes, rules: g.rules, powers: g.POWERS, times: g.times, timeName: g.timeName, phased: g.phased, live: g.live, crowd: g.crowd, levels: g.levels,
+  title: TITLES[key], min: g.min, max: g.max, time: TIME[key], modes: g.modes, rules: g.rules, powers: g.POWERS, times: g.times, timeName: g.timeName, phased: g.phased, live: g.live, crowd: g.crowd, levels: g.levels, called: g.called,
 }]));
 import * as hollow from './hollow.js';
 import * as last from './last.js';

@@ -11,6 +11,7 @@ import * as cutline from './show/client.js';
 import * as hollow from './hollow.js';
 import * as last from './last.js';
 import * as respawn from './respawn.js';
+import * as act from './act.js';
 import * as sides from './sides.js';
 import { steer, focusOn } from './keys.js';
 import { canFill, filled, onFill, swap, enter, leave as shrink } from './wide.js';
@@ -21,6 +22,7 @@ BOARDS.hollow = hollow;
 BOARDS.last = last;
 BOARDS.cutline = cutline;
 BOARDS.respawn = respawn;
+BOARDS.act = act;
 const S = { me: null, games: null, phrases: [], times: [], online: 0, link: '', tab: 'play', room: null, resume: null, top: { game: '', span: 'week', list: null }, mode: {} };
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -79,6 +81,7 @@ BARS.cutline = '#090e13';
 BARS.hollow = '#060606';
 BARS.last = '#08090a';
 BARS.respawn = '#0b1018';
+BARS.act = '#080b09';
 function light(day) { if ((document.body.dataset.at === 'day') === day) return; day ? document.body.dataset.at = 'day' : delete document.body.dataset.at; paintBars(BARS[day ? 'day' : 'mafia']); }
 function chrome() {
   const t = tg(), w = S.room?.game || 'home';
@@ -223,6 +226,18 @@ HOW.respawn = ['A shooter in a desert city with one life a round. The last team 
   ['The modes', 'Team elimination: first to five rounds. Short match: first to three. Last one standing: everybody alone in the whole city. Squads: teams of three. Winner stays: one against one while the others watch.'],
   ['Teams', 'Pick your team in the lobby. Teams can be of any size, so all of you can also play together against the computer.'],
   ['Computer players', 'They take the free places. The host chooses how good they are, all of them or one by one: Easy, Normal, Hard or Unbeatable. You can also start alone.']];
+HOW.act = ['Hide and seek on a film lot at night, for up to 16. Hiders turn into any thing they see, and the night crew looks for them with a camera.',
+  ['Hiding', 'You have 30 seconds. Point at a thing and press the big button, and you look exactly like it. Walk to a place where it fits and let go: you stand still by yourself, with your back to the wall.'],
+  ['Points', 'Every second you stay hidden pays. Big things pay more than small ones, and it pays more while somebody of the crew is close. Whoever is never caught gets 60 points extra.'],
+  ['Whistles', 'Every 30 seconds everybody who is hidden whistles by itself, and the crew hears from where. Whistle yourself when somebody is far away and you get points for it. Dares are small tasks for extra points.'],
+  ['Seen', 'The first photo takes your disguise away. Run: after 4 seconds you can turn into something again. The second photo catches you, and you are on the crew from then on.'],
+  ['The crew', 'Look for what does not belong there, and take a photo of it. You have 10 pictures, and one comes back every 3.5 seconds. A photo of a real thing costs one, a photo of a player gives you 4 back.'],
+  ['Tricks and tools', 'Hiders pick one trick: a copy of themselves, a swap, darkness, a whistle from somewhere else, a dash or a crew jacket. The crew picks a tool: a microphone, a megaphone, a wind machine, motion lights, more film or a count of who is near.'],
+  ['The lot', 'Sixteen places, from a western street and a jungle temple to a moon base, a diner, a giant desk and a tiny city. Some of them close while you play, and you hear about it 20 seconds before.'],
+  ['On a phone', 'Your left thumb walks, your right thumb looks around. A short tap on a thing turns you into it, or takes a photo of it. You can hold the phone upright or on its side.'],
+  ['On a computer', 'W, A, S and D walk, the mouse looks and clicks. Space jumps, shift crouches, E uses the trick or the tool, F whistles, Q and R or the wheel turn you, X puts the green suit back on, M opens the map. Only a mouse? Hold the right button to walk. The keys minus and plus change how fast the mouse turns you.'],
+  ['The modes', 'Full shoot: three rounds, everybody hides and seeks in turn. Short take: two short rounds. Last one hidden: one long round, whoever is found helps to seek. Lights out: two rounds in the dark.'],
+  ['Computer players', 'They take the free places on both sides. The host chooses how good they are, all of them or one by one. You can also start alone.']];
 const howTo = (k) => sheet([h('h2', null, `How to play ${S.games[k].title}`), HOW[k].map((p) => h('p', null, Array.isArray(p) ? [h('b', null, `${p[0]}: `), p[1]] : p)), k === 'mafia' && mafia.allRoles(), h('button.btn', { onclick: closeSheet }, 'Got it')], { w: k });
 
 function loadTop() { S.top.list = null; send({ t: 'top', game: S.top.game, span: S.top.span }); }
@@ -279,7 +294,7 @@ function lobby(v) {
       v.pub ? h('p.note', { style: { 'text-align': 'center', margin: '14px 0' } }, 'Looking for players') : [tile(v.code.slice(0, 8)), h('div.two', null, h('button.btn.bone', { onclick: () => share(v.code) }, icon('share'), 'Invite'), h('button.btn', { onclick: () => copy(`${S.link}r_${v.code}`) }, icon('copy'), 'Copy link'))],
       v.game === 'air' && !v.pub && h('div.vc', null, h('img', { src: '/img/air-mic.webp', alt: '' }), h('div.grow', null, h('b', null, 'Get into the voice chat first'), h('p', null, v.simple ? 'You win by talking. Somebody here plays in the group chat, so you get the rounds that work there.' : 'You win by talking. Every phone shows something different.')), v.vc && h('button.btn', { onclick: () => { const t = tg(); t?.openTelegramLink ? t.openTelegramLink(v.vc) : open(v.vc); } }, 'Open')),
       v.game === 'cutline' ? cutline.seats(v, send) : v.sides ? sides.lineup(v, g, send, () => S.room) : h('div.seats', null, v.seats.map(seat), g.crowd ? computers(v, opt) : Array.from({ length: Math.min(free, Math.max(8, Math.ceil((v.seats.length + 1) / 4) * 4) - v.seats.length) }, () => (v.host && !v.pub ? h('button.seat.none', { onclick: () => { buzz('tick'); send({ t: 'bot' }); } }, h('div.ava', { style: { '--s': '56px' } }, icon('plus')), h('div.tag', null, 'Add computer')) : h('div.seat.none', null, h('div.ava', { style: { '--s': '56px' } }), h('div.tag', null, 'Empty'))))),
-      g.crowd && h('p.note', { style: { 'text-align': 'center', 'text-wrap': 'balance', margin: '2px 0 12px' } }, `${v.game === 'respawn' ? respawn.crowd(v) : `${v.size} contestants`}. ${v.size > v.seats.length ? 'Computer players make room when friends join' : 'No computer players'}`), v.sides && v.host && !v.pub && sides.levels(v, g, send)), h('div', null,
+      g.crowd && h('p.note', { style: { 'text-align': 'center', 'text-wrap': 'balance', margin: '2px 0 12px' } }, `${BOARDS[v.game].crowd?.(v) || `${v.size} contestants`}. ${v.size > v.seats.length ? 'Computer players make room when friends join' : 'No computer players'}`), v.sides && v.host && !v.pub && sides.levels(v, g, send)), h('div', null,
       v.pub ? h('div.mode.on', null, h('i'), h('div.grow', null, h('b', null, m.name), h('span', null, m.about))) : [
         h('h2.sec', null, 'Mode'),
         v.host ? h('div.chips', null, Object.entries(g.modes).map(([k, x]) => h('button.chip', { cls: k === v.mode ? 'on' : '', onclick: () => opt({ mode: k }) }, x.name))) : h('div.chips', null, h('span.chip.on', { style: { 'line-height': '38px' } }, m.name)),

@@ -7,6 +7,8 @@ import * as bots from './actbots.js';
 export const min = 1, max = 16, phased = true, live = true, crowd = true, fill = 1; export { STEP as pace };
 const STEP = 66;
 export const times = [8, 12, 16], timeName = 'Players';
+export const called = [['Hiders', 'I want to hide', 'All of us hide'], ['Night crew', 'I want to seek']]; // the two sides in the lobby
+
 export const modes = {
   classic: { name: 'Full shoot', about: 'Three rounds, about 16 minutes. Everybody hides and seeks in turn, most points win', opts: { rounds: 3 } },
   quick: { name: 'Short take', about: 'Two short rounds, about 8 minutes', opts: { rounds: 2, short: true } },

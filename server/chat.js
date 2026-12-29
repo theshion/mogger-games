@@ -308,7 +308,7 @@ const commands = {
   skipturn(m, user) { const room = openHere(m.chat.id).find((r) => r.phase === 'play' && r.seatOf(user.uid) >= 0); if (!room) fail('You are not playing here'); room.skip(user.uid); },
   async close(m, user, arg) {
     let list = openHere(m.chat.id);
-    const want = arg.toLowerCase() === 'deadair' ? 'air' : arg.toLowerCase();
+    const want = { deadair: 'air', hide: 'act' }[arg.toLowerCase()] || arg.toLowerCase();
     if (want) list = list.filter((r) => r.game === want || r.code.toLowerCase() === want);
     let room = list.find((r) => r.host === user.uid) || list.find((r) => r.away && r.seatOf(user.uid) >= 0);
     if (!room && list.length && await isAdmin(m.chat.id, user.uid)) {
@@ -321,7 +321,7 @@ const commands = {
   },
 };
 Object.assign(commands, { begin: commands.start });
-export const modesText = () => Object.entries(GAMES).map(([g, G]) => `<b>${esc(TITLES[g])}</b>\n<blockquote>${Object.entries(G.modes).map(([k, x]) => `<b>${esc(x.name)}</b> ${esc(x.about)}\n<code>/${g} ${k}</code>`).join('\n')}</blockquote>`).join('\n');
+export const modesText = () => Object.entries(GAMES).map(([g, G]) => `<b>${esc(TITLES[g])}</b>\n<blockquote>${Object.entries(G.modes).map(([k, x]) => `<b>${esc(x.name)}</b> ${esc(x.about)}\n<code>/${{ air: 'deadair', act: 'hide' }[g] || g} ${k}</code>`).join('\n')}</blockquote>`).join('\n');
 
 export async function command(name, arg, m) {
   if (!Object.hasOwn(commands, name)) return false;

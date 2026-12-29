@@ -19,7 +19,11 @@ export const cell = (x, y, z) => { const k = tile(x, z), u = clamp(Math.floor((x
 export const COMMON = `precision highp float; precision highp int; precision highp sampler2DArray;
 uniform float uFog, uExp, uTime, uTown; uniform vec3 uHaze; uniform vec4 uTa[TORCH], uTb[TORCH], uTc[TORCH], uF0; uniform vec3 uF0c; uniform sampler2D uCloud; uniform vec4 uMoon;
 vec3 tone(vec3 c){ c *= uExp; c = (c*(2.51*c + .03))/(c*(2.43*c + .59) + .14); return sqrt(clamp(c, 0., 1.)); }
+#ifdef VERT
+float grain(){ return .5; }
+#else
 float grain(){ return fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); }
+#endif
 vec4 done(vec3 c){ return vec4(tone(c) + (grain() - .5)/190., 1.); }
 vec3 heaven(vec3 d){ float h = max(0., d.y); vec3 c = vec3(.0052, .0080, .0195)*(1.5 - h) + vec3(.050, .036, .050)*exp(-h*7.5) + vec3(.080, .040, .018)*exp(-h*17.); vec2 q = d.xz/(h + .16); float n = texture(uCloud, q*.045 + uTime*.0006).r*.65 + texture(uCloud, q*.13 - uTime*.0009).g*.35; n = smoothstep(.46, .86, n)*smoothstep(.02, .30, h); float m = max(0., dot(d, uMoon.xyz)); return c + (vec3(.020, .021, .034) + vec3(.10, .115, .15)*pow(m, 14.))*n; }
 vec3 misty(vec3 c, vec3 p, vec3 e){ vec3 d = p - e; float l = length(d); d /= l; return mix(uHaze*(1. + 1.4*uTown*exp(-max(0., d.y)*8.)), c, exp(-l*uFog*(1. - .6*clamp(d.y*1.6, 0., 1.)))); }
@@ -84,7 +88,7 @@ export class Lot {
     this.parts = Array.from({ length: 17 }, (_, k) => { const x = -HALF + (k % 4) * TILE, z = -HALF + (k >> 2) * TILE; return { k, box: k < 16 ? [x, z, x + TILE, z + TILE] : null, chunks: [], at: [], fade: 0, want: false, d: 1e9, rank: k, cold: 0, map: null, u: { uLa: n(null), uFade: n(0), uOff: n(0), uLm: v4(), uUnit: { value: new T.Vector2(k < 16 ? 0.01 : 0.02, k < 16 ? 1 / 512 : 1 / 64) } } }; });
     this.shineAt = Array.from({ length: this.ns }, () => ({ l: null, w: 0, on: false }));
   }
-  mat(vertexShader, fragmentShader, o = {}) { const m = new T.ShaderMaterial({ glslVersion: T.GLSL3, defines: { TORCH: this.nt, SHINE: this.ns, ...(this.q.low ? { LOW: 1 } : {}) }, uniforms: this.u, vertexShader: COMMON + vertexShader, fragmentShader: COMMON + fragmentShader, ...o }); this.junk.push(m); return m; }
+  mat(vertexShader, fragmentShader, o = {}) { const m = new T.ShaderMaterial({ glslVersion: T.GLSL3, defines: { TORCH: this.nt, SHINE: this.ns, ...(this.q.low ? { LOW: 1 } : {}) }, uniforms: this.u, vertexShader: `#define VERT\n${COMMON}${vertexShader}`, fragmentShader: COMMON + fragmentShader, ...o }); this.junk.push(m); return m; }
   add(g, m, o = {}) { const x = new (o.kind || T.Mesh)(g, m); x.frustumCulled = false; x.matrixAutoUpdate = false; if (o.order) x.renderOrder = o.order; (o.scene || this.scene).add(x); this.junk.push(g); return x; }
   // First what is needed to stand at a place; the rest follows on its own.
   async load(step, spots = [[0, 0, 30]]) {
