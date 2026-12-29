@@ -70,7 +70,7 @@ const handlers = {
     if (m.kind === 'quick') return R.enter(c, R.quick(m.game, mode));
     const room = new R.Room({ game: m.game, mode });
     R.enter(c, room);
-    if (room.cpu && m.level != null) R.lobby(room, c.user, { t: 'opts', level: m.level });
+    if (room.cpu && (m.level != null || m.random != null)) R.lobby(room, c.user, { t: 'opts', level: m.level, random: m.random });
     if (m.kind === 'bots') {
       const want = room.G.modes[mode].seats || Math.min(Math.max(+m.players || (room.G.crowd ? 1 : 2), room.G.modes[mode].least || room.G.min), room.cap);
       while (room.seats.length < want) room.addBot(true);

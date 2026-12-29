@@ -149,9 +149,9 @@ function pick(k) {
   const g = S.games[k];
   S.mode[k] ||= k === 'air' && g.modes.easy ? 'easy' : 'classic';
   const draw = () => {
-    const go = (kind, n, level) => { closeSheet(); buzz(); send({ t: 'create', game: k, mode: S.mode[k], kind, players: n, level }); };
+    const go = (kind, n, level, more) => { closeSheet(); buzz(); send({ t: 'create', game: k, mode: S.mode[k], kind, players: n, level, ...more }); };
     const low = () => g.modes[S.mode[k]].least || g.min;
-    const bots = () => k === 'cutline' ? go('bots', 30) : g.levels ? sheet([h('h2', null, 'How good should they be?'), h('div.list', null, g.levels.map(([a, b], i) => h('button.opt', { onclick: () => go('bots', undefined, i) }, h('div.grow', null, h('b', null, a), h('div.small.dim', null, b)), icon('play')))), h('button.btn', { style: { 'margin-top': '10px' }, onclick: () => go('friends') }, 'Choose the teams first')], { w: k }) : (g.modes[S.mode[k]].seats || g.crowd ? go('bots') : sheet([h('h2', null, 'How many players?'), h('div.nums', null, Array.from({ length: g.max - low() + 1 }, (_, i) => h('button.btn', { onclick: () => go('bots', low() + i) }, low() + i))), h('p.small', null, 'You and the computer')], { w: k }));
+    const bots = () => k === 'cutline' ? go('bots', 30) : g.levels ? sheet([h('h2', null, 'How good should they be?'), h('div.list', null, g.levels.map(([a, b], i) => h('button.opt', { onclick: () => go('bots', undefined, i) }, h('div.grow', null, h('b', null, a), h('div.small.dim', null, b)), icon('play')))), h('button.btn', { style: { 'margin-top': '10px' }, onclick: () => go('friends', undefined, undefined, g.random && { random: false }) }, g.random ? 'Choose the sides first' : 'Choose the teams first')], { w: k }) : (g.modes[S.mode[k]].seats || g.crowd ? go('bots') : sheet([h('h2', null, 'How many players?'), h('div.nums', null, Array.from({ length: g.max - low() + 1 }, (_, i) => h('button.btn', { onclick: () => go('bots', low() + i) }, low() + i))), h('p.small', null, 'You and the computer')], { w: k }));
     fill(box,
       h('div.tile', { 'data-w': k }, h('b', null, g.title), h('button.how', { onclick: () => howTo(k) }, icon('rules'), 'How to play')),
       k === 'air' && h('button.air-practice', { onclick: () => airGuide.practice(() => { S.mode.air = 'easy'; pick(k); }) },
@@ -230,6 +230,7 @@ HOW.respawn = ['A shooter in a desert city with one life a round. The last team 
   ['Teams', 'Pick your team in the lobby. Teams can be of any size, so all of you can also play together against the computer.'],
   ['Computer players', 'They take the free places. The host chooses how good they are, all of them or one by one: Easy, Normal, Hard or Unbeatable. You can also start alone.']];
 HOW.act = ['Hide and seek on a film lot at night, for up to 16. Hiders turn into any thing they see, and the night crew looks for them with a camera.',
+  ['Who seeks', 'The game draws it at the start of every round and tells you in big letters: You are a hider, or You are a seeker. If you would rather pick your sides yourselves, the host taps We choose in the lobby.'],
   ['Hiding', 'You have 30 seconds. Point at a thing and press the big button, and you look exactly like it. Walk to a place where it fits and let go: you stand still by yourself, with your back to the wall.'],
   ['Points', 'Every second you stay hidden pays. Big things pay more than small ones, and it pays more while somebody of the crew is close. Whoever is never caught gets 60 points extra.'],
   ['Whistles', 'Every 30 seconds, more often with few players, everybody who is hidden whistles by itself, and the crew hears from where. Whistle yourself when somebody is far away and you get points for it. Dares are small tasks for extra points.'],
@@ -239,7 +240,7 @@ HOW.act = ['Hide and seek on a film lot at night, for up to 16. Hiders turn into
   ['The lot', 'Sixteen places, from a western street and a jungle temple to a moon base, a diner, a giant desk and a tiny city. Some of them close while you play, and you hear about it 20 seconds before.'],
   ['On a phone', 'Your left thumb walks, your right thumb looks around. A short tap on a thing turns you into it, or takes a photo of it. You can hold the phone upright or on its side.'],
   ['On a computer', 'W, A, S and D walk, the mouse looks and clicks. Space jumps, shift crouches, E uses the trick or the tool, F whistles, Q and R or the wheel turn you, X puts the green suit back on, M opens the map. Only a mouse? Hold the right button to walk. The keys minus and plus change how fast the mouse turns you.'],
-  ['The modes', 'Full shoot: three rounds, everybody hides and seeks in turn. Short take: two short rounds. Last one hidden: one long round, whoever is found helps to seek. Lights out: two rounds in the dark.'],
+  ['The modes', 'Full shoot: three rounds, and nobody has to seek twice before everybody had a turn. Short take: two short rounds. Last one hidden: one long round, whoever is found helps to seek. Lights out: two rounds in the dark.'],
   ['Computer players', 'They take the free places on both sides. The host chooses how good they are, all of them or one by one. You can also start alone.']];
 const howTo = (k) => k === 'air' && (S.room?.mode ?? S.mode.air) === 'easy'
   ? airGuide.help(S.room, S.room ? null : () => pick(k))
@@ -301,6 +302,7 @@ function lobby(v) {
       v.game === 'air' && !v.pub && v.opts.easy && h('div.vc', null, h('img', { src: '/img/air-mic.webp', alt: '' }),
         h('div.grow', null, h('b', null, '1 Ghost chhupa hai'), h('p', null, ready ? 'Role kisi ko mat batana. Pehle round mein sirf ek naam chuno.' : '4 log chahiye. Invite bhejo ya Add computer dabao.'))),
       v.game === 'air' && !v.pub && !v.opts.easy && h('div.vc', null, h('img', { src: '/img/air-mic.webp', alt: '' }), h('div.grow', null, h('b', null, 'Share hints with your friends'), h('p', null, v.simple ? 'Someone is in the group chat. Play the slower rounds together.' : 'Every phone is different. Talk or use the text box.')), v.vc && h('button.btn', { onclick: () => { const t = tg(); t?.openTelegramLink ? t.openTelegramLink(v.vc) : open(v.vc); } }, 'Open')),
+      v.random != null && sides.how(v, g, send),
       v.game === 'cutline' ? cutline.seats(v, send) : v.sides ? sides.lineup(v, g, send, () => S.room) : h('div.seats', null, v.seats.map(seat), g.crowd ? computers(v, opt) : Array.from({ length: Math.min(free, Math.max(8, Math.ceil((v.seats.length + 1) / 4) * 4) - v.seats.length) }, () => (v.host && !v.pub ? h('button.seat.none', { onclick: () => { buzz('tick'); send({ t: 'bot' }); } }, h('div.ava', { style: { '--s': '56px' } }, icon('plus')), h('div.tag', null, 'Add computer')) : h('div.seat.none', null, h('div.ava', { style: { '--s': '56px' } }), h('div.tag', null, 'Empty'))))),
       g.crowd && h('p.note', { style: { 'text-align': 'center', 'text-wrap': 'balance', margin: '2px 0 12px' } }, `${BOARDS[v.game].crowd?.(v) || `${v.size} contestants`}. ${v.size > v.seats.length ? 'Computer players make room when friends join' : 'No computer players'}`), v.sides && v.host && !v.pub && sides.levels(v, g, send)), h('div', null,
       v.pub ? h('div.mode.on', null, h('i'), h('div.grow', null, h('b', null, m.name), h('span', null, m.about))) : [
@@ -406,7 +408,7 @@ function result(v) {
       h('div.list', null, r.flatMap((x) => x.seats.map((s) => h('div.li', { cls: s === v.you ? 'me' : '' }, B.headline ? '' : h('div.num', null, x.place), B.badge ? B.badge(s) : ava(v.seats[s], 38), h('div.grow', null, h('div.cut', null, h('b', null, v.seats[s].name)), h('div.small.dim', null, B.badge ? B.score(v.g, s) : B.headline ? B.score(v.g, s) : v.seats[s].left ? 'Left' : v.seats[s].bot ? 'Computer' : B.score?.(v.g, s) || '')))))),
       B.extra?.(v),
     ),
-    h('div.foot', null, h('div.two', null, h('button.btn', { onclick: leave }, 'Home'), S.games[v.game].levels && v.host && v.seats.filter((s) => !s.left).length < 2 && h('button.btn', { onclick: () => { buzz(); send({ t: 'again', stay: true }); } }, 'Teams'), h('button.btn.red', { onclick: () => { buzz(); send({ t: 'again' }); } }, 'Play again'))),
+    h('div.foot', null, h('div.two', null, h('button.btn', { onclick: leave }, 'Home'), S.games[v.game].levels && v.host && v.seats.filter((s) => !s.left).length < 2 && h('button.btn', { onclick: () => { buzz(); send({ t: 'again', stay: true }); } }, v.random ? 'Lobby' : 'Teams'), h('button.btn.red', { onclick: () => { buzz(); send({ t: 'again' }); } }, 'Play again'))),
   ));
 }
 

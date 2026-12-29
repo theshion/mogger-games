@@ -8,6 +8,7 @@ export const min = 1, max = 16, phased = true, live = true, crowd = true, fill =
 const STEP = 66;
 export const times = [8, 12, 16], timeName = 'Players';
 export const called = [['Hiders', 'I want to hide', 'All of us hide'], ['Night crew', 'I want to seek']]; // the two sides in the lobby
+export const random = ['The game draws who hides and who seeks. You find out when the round starts', 'Everybody picks a side here']; // it can do that by itself, and does unless the host lets people choose
 
 export const modes = {
   classic: { name: 'Full shoot', about: 'Three rounds, about 16 minutes. Everybody hides and seeks in turn, most points win', opts: { rounds: 3 } },
@@ -27,7 +28,7 @@ export const rules = {
   open: ['The lot stays open', 'No place closes during a round'],
 };
 const NAMES = ['Ash', 'Bela', 'Cyra', 'Dev', 'Elio', 'Faye', 'Gio', 'Hana', 'Idris', 'Jett', 'Kaya', 'Luca', 'Nova', 'Otis', 'Pia', 'Remy', 'Suki', 'Theo'];
-const BOARD = 8000, LOAD = 60000, LOOK = 6000, PICK = 14000, HIDE = 30000, FIRST = 12000, REVEAL = 11000, CROWN = 10000, SEE = 70, NEAR = 90, HOLD = 3.2;
+const BOARD = 8000, LOAD = 60000, LOOK = 6000, PICK = 14000, DRAW = 4600, HIDE = 30000, FIRST = 12000, REVEAL = 11000, CROWN = 10000, SEE = 70, NEAR = 90, HOLD = 3.2;
 export const all = (g) => g.role.map((_, i) => i), far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 // A third seeks: in three rounds everybody has a turn.
 export const hides = (g, i) => g.role[i] === 0 && !g.found[i], crewOf = (n) => Math.max(1, Math.round(n / 3));
@@ -39,12 +40,11 @@ export const size = (n, opts, want) => Math.max(4, 2 * Math.ceil(Math.max(n, wan
 export const teams = () => ({ k: 2, part: (n) => [n - crewOf(n), crewOf(n)] });
 setTimeout(() => bots.warm(), 2500).unref();
 export function create(n, { sides, cpu, ...opts }, rnd) {
-  bots.warm(); const N = sides ? n + cpu.flat().length : size(n, opts, opts.talk), ids = Array.from({ length: N }, (_, i) => i), r = () => rnd(1e6) / 1e6;
+  bots.warm(); const N = cpu ? n + cpu.flat().length : size(n, opts, opts.talk), draw = !sides, ids = Array.from({ length: N }, (_, i) => i), r = () => rnd(1e6) / 1e6;
   const mix = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  let role = Array(N).fill(0); if (sides) role = [...sides, ...cpu.flatMap((l, t) => l.map(() => t))]; else mix(ids).slice(0, crewOf(N)).forEach((i) => { role[i] = 1; });
-  if (!role.includes(1)) role[N - 1] = 1; if (!role.includes(0)) role[N - 1] = 0;
+  const role = draw ? Array(N).fill(0) : [...sides, ...cpu.flatMap((l, t) => l.map(() => t))]; if (!draw) { if (!role.includes(1)) role[N - 1] = 1; if (!role.includes(0)) role[N - 1] = 0; }
   const lvl = ids.map((i) => (i < n ? 1 : cpu?.flat()[i - n] ?? 1)), zero = () => ids.map(() => 0);
-  const g = { n, N, opts, names: [], bots: mix(NAMES), first: role, role: [...role], many: role.filter(Boolean).length, sought: zero(), r: -1, of: opts.rounds, now: 0, q: 0, phase: 'board', until: BOARD, in: [], rdy: [], serial: 1, fx: [], fxq: [], hx: [], hxq: [], cx: [], cxq: [], wh: [], whq: [],
+  const g = { n, N, opts, names: [], bots: mix(NAMES), draw, first: draw ? null : role, role: [...role], many: draw ? crewOf(N) : role.filter(Boolean).length, sought: zero(), r: -1, of: opts.rounds, now: 0, q: 0, phase: 'board', until: BOARD, in: [], rdy: [], serial: 1, fx: [], fxq: [], hx: [], hxq: [], cx: [], cxq: [], wh: [], whq: [],
     b: ids.map(() => body(0, 0, 0)), yaw: zero(), pitch: zero(), warp: ids.map(() => 1), room: ids.map(() => 3), rise: ids.map(() => 3), loose: ids.map(() => AGO), flag: zero(), auto: ids.map((i) => i >= n), hist: ids.map(() => []), ask: zero(),
     lvl, skill: ids.map((i) => [0, 0.25, 0.5, 0.75][lvl[i]] + r() * [0.5, 0.5, 0.5, 0.25][lvl[i]]), mind: ids.map(() => ({})),
     want: ids.map(() => -1), trick: ids.map(() => rnd(TRICKS.length)), tool: ids.map(() => rnd(TOOLS.length)), ...fresh(N), look: '', off: [], things: [], seen: {}, eyes: [], count: Array(16).fill(0), wrap: [], shut: [], dark: {},
@@ -94,7 +94,7 @@ const heard = (w, b) => { const dx = w.x - b.x, dz = w.z - b.z, d = Math.hypot(d
 function needle(g, s) { const b = g.b[s], d = way(g.yaw[s], g.pitch[s]), y = eye(b); let top = 0; for (const i of all(g)) { if (!hides(g, i)) continue; const e = g.b[i], dx = e.x - b.x, dy = e.y + 0.5 - y, dz = e.z - b.z, l = Math.hypot(dx, dy, dz) || 1; if (l > 32) continue; const k = (dx * d[0] + dy * d[1] + dz * d[2]) / l; top = Math.max(top, clamp((k - 0.72) / 0.27, 0, 1) * (1 - l / 52)); } return Math.round(top * 98); }
 export function view(g, you) {
   const crew = you >= 0 && g.role[you] === 1, on = ['hide', 'seek', 'reveal', 'crown'].includes(g.phase), open = !crew || ['reveal', 'crown'].includes(g.phase), list = on ? [...g.things.map(rec), ...all(g).filter((i) => g.as[i] && (open || reach(g, you, i))).map((i) => rec(g.as[i]))].sort((a, b) => a[0] - b[0]) : [];
-  return { you, n: g.n, N: g.N, opts: g.opts, phase: g.phase, left: Math.max(0, Math.round(g.until - g.now)), r: g.r, of: g.of, names: all(g).map((i) => nameOf(g, i)), role: g.role, found: g.found, first: g.first, score: g.score, pay: g.pay, pts: g.pts.map((p, i) => (crew && g.phase === 'seek' && hides(g, i) ? -1 : Math.round(p))), late: late(g), rdy: g.rdy,
+  return { you, n: g.n, N: g.N, opts: g.opts, phase: g.phase, left: Math.max(0, Math.round(g.until - g.now)), r: g.r, of: g.of, names: all(g).map((i) => nameOf(g, i)), role: g.role, found: g.found, draw: !!g.draw, first: g.first, score: g.score, pay: g.pay, pts: g.pts.map((p, i) => (crew && g.phase === 'seek' && hides(g, i) ? -1 : Math.round(p))), late: late(g), rdy: g.rdy,
     want: crew ? null : g.want, trick: you >= 0 ? g.trick[you] : 0, tool: you >= 0 ? g.tool[you] : 0, dress: Math.max(0, g.r), off: g.off, list, who: open && on ? all(g).filter((i) => g.as[i]).map((i) => [i, g.as[i].id]) : [], fake: crew && g.toy ? g.toy : 0,
     count: g.count, call: calls(g), shut: g.shut, soon: soon(g), eyes: g.eyes.map((e) => [e.id, e.s, h(e.x), h(e.y), h(e.z)]), seen: crew ? Object.entries(g.seen).filter(([, u]) => u > g.q).map(([id]) => +id) : [], end: g.end || 0, next: g.phase === 'seek' ? g.next || 0 : 0, dare: you >= 0 && g.dare[you] ? [g.dare[you].k, g.dare[you].to ?? -1] : null, look: you < 0 ? g.look : undefined,
     best: g.best, stat: g.stat, over: g.over, winner: g.winner, order: g.order, log: g.log };
@@ -216,10 +216,18 @@ export function tick(g, dt, rnd, auto = []) {
   else if (g.phase === 'crown') { g.over = true; ev.push({ e: 'over' }); }
   return ev;
 }
-// Who seeks in the next round, and how the lot looks. Whoever has not sought yet comes first, people before computer players.
+// Drawn by lot: whoever has sought least often comes first. People who play together are never all on one side.
+const real = (g) => (i) => i < g.n && !g.auto[i];
+function lots(g, r) {
+  const us = real(g), l = all(g).map((i) => [g.sought[i] + r() * 0.9, i]).sort((a, b) => a[0] - b[0]).map((x) => x[1]), crew = l.slice(0, g.many), rest = l.slice(g.many);
+  if (l.filter(us).length > 1) { if (!crew.some(us)) crew[crew.length - 1] = rest.find(us); else if (!rest.some(us)) crew[crew.findLastIndex(us)] = rest[0]; } return crew;
+}
+// In turn, after people have chosen for the first round: whoever has not sought yet, people before computer players.
+const turns = (g, r) => all(g).map((i) => [g.sought[i] + (real(g)(i) ? 0 : 0.5) + r() * 0.4, i]).sort((a, b) => a[0] - b[0]).slice(0, g.many).map((x) => x[1]);
+// Who seeks in the next round, and how the lot looks.
 function cast(g, r) {
-  g.r++; g.phase = 'pick'; g.until = g.now + PICK + (g.r ? 0 : 4000); g.rdy = []; Object.assign(g, fresh(g.N));
-  if (g.r === 0 || g.opts.keep) g.role = [...g.first]; else { const l = all(g).map((i) => [g.sought[i] + (i < g.n && !g.auto[i] ? 0 : 0.5) + r() * 0.4, i]).sort((a, b) => a[0] - b[0]); g.role = all(g).map(() => 0); l.slice(0, g.many).forEach(([, i]) => { g.role[i] = 1; }); }
+  g.r++; g.phase = 'pick'; g.rdy = []; Object.assign(g, fresh(g.N)); const same = g.first && (g.r === 0 || g.opts.keep), crew = same ? null : (g.draw ? lots : turns)(g, r); g.until = g.now + PICK + (g.r ? 0 : 4000) + (g.draw && !same ? DRAW : 0);
+  g.role = same ? [...g.first] : all(g).map((i) => (crew.includes(i) ? 1 : 0)); g.first ||= [...g.role];
   for (const i of all(g)) { if (g.role[i]) g.sought[i]++; g.want[i] = -1; g.mind[i] = {}; g.b[i] = body(0, 0, 0); if (i >= g.n || g.auto[i]) { g.trick[i] = bots.trick(g, i, r); g.tool[i] = bots.tool(g, i, r); } }
   if (g.r) stage(g, r); // the first look of the lot is there from the beginning, everybody can look around while the others come in
   g.end = g.opts.last ? 480 : g.opts.short ? 150 : g.N <= 8 ? 210 : g.N <= 12 ? 240 : 270; g.wrap = g.opts.open ? [] : closing(g, r);
