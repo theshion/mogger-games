@@ -20,7 +20,7 @@ Hide and seek, a team shooter and more big 3D games, Paw Heist, Dead Air, Uno, L
 
 - Quick match, private tables with a code and an invite link, or games against the computer
 - House rules and seconds a turn, chosen by the host
-- In groups: `/hide`, `/respawn`, `/paw`, `/cutline`, `/deadair`, `/uno`, `/ludo`, `/snakes`, `/mafia` post a table that stays up to date, `/top` shows the best players of the group
+- In groups: `/hide` (`/howto hide` explains it in Hinglish), `/respawn`, `/paw`, `/cutline`, `/deadair`, `/uno`, `/ludo`, `/snakes`, `/mafia` post a table that stays up to date, `/top` shows the best players of the group
 - Coins for finished games and a small store with things to take along to a Mafia table
 - XP, levels, streaks, weekly and all-time ranks, last games
 - Lost connection? Your seat waits, and after two missed turns the computer plays for you until you are back

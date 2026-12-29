@@ -40,7 +40,7 @@ export async function patient(...a) { // waits when Telegram says there were too
 // goes through the bot's private chat, which shows the button there.
 export const link = (start) => (me.direct ? `https://t.me/${me.username}?startapp=${start}` : `https://t.me/${me.username}?start=${start}`);
 
-const COMMANDS = [['play', 'Pick a game'], ['paw', 'Open a Paw Heist table'], ['deadair', 'Play Dead Air · Easy'], ['howto', 'Dead Air kaise khelein?'], ['uno', 'Open an Uno table'], ['ludo', 'Open a Ludo table'], ['snakes', 'Open a Snakes & Ladders table'], ['mafia', 'Open a Mafia table'], ['join', 'Join a table, add its code for a certain one'], ['modes', 'All games and modes'], ['roles', 'Who is who in Mafia'], ['top', 'This week\'s best players'], ['profile', 'Your level, coins and items'], ['store', 'Spend your coins'], ['help', 'How it works']];
+const COMMANDS = [['play', 'Pick a game'], ['paw', 'Open a Paw Heist table'], ['deadair', 'Play Dead Air · Easy'], ['howto', 'Dead Air kaise khelein? Hide and seek ke liye /howto hide'], ['uno', 'Open an Uno table'], ['ludo', 'Open a Ludo table'], ['snakes', 'Open a Snakes & Ladders table'], ['mafia', 'Open a Mafia table'], ['join', 'Join a table, add its code for a certain one'], ['modes', 'All games and modes'], ['roles', 'Who is who in Mafia'], ['top', 'This week\'s best players'], ['profile', 'Your level, coins and items'], ['store', 'Spend your coins'], ['help', 'How it works']];
 const IN_GROUP = [...COMMANDS.slice(0, 9), ['begin', 'Start the game, for the host'], ['invite', 'Call people to the table'], ['skipturn', 'Skip a player who takes too long'], ['leave', 'Leave the table'], ['close', 'Close the table'], ...COMMANDS.slice(9)];
 const commandList = (list, scope) => ({ commands: list.map(([command, description]) => ({ command, description })), ...(scope ? { scope } : {}) });
 for (const list of [COMMANDS, IN_GROUP]) list.splice(1, 0, ['last', 'Open Last Alive, a 3D survival show'], ['cutline', 'Open Cutline, a live 3D survival show'], ['hollow', 'Open a Hollow table, a night in a haunted hotel']);
@@ -159,7 +159,15 @@ hooks.changed = (room, ev) => {
 };
 
 const HOME_TEXT = '<b>Mogger Games</b>\n\nPaw Heist, Dead Air, Uno, Ludo, Snakes & Ladders and Mafia with your friends, live, right here in Telegram.\n\n<blockquote><b>In a group:</b> Send /play and pick a game\n<b>With friends:</b> Share your table link\n<b>Alone:</b> Quick match or the computer</blockquote>'.replace('Snakes & ', 'Snakes &amp; ');
-const GROUP_TEXT = '<b>Mogger Games</b>\n\n<blockquote>/play Pick a game\n/join Join the table\n/begin Start the game\n/invite Call people to the table\n/modes All games and modes\n/top Best in this group</blockquote>\n\nDead Air, Uno and Mafia run right here in the chat and in the app. Paw Heist (/paw), Ludo and Snakes &amp; Ladders open in the app. Dead Air samjho /howto · Khelo /deadair easy';
+const GROUP_TEXT = '<b>Mogger Games</b>\n\n<blockquote>/play Pick a game\n/join Join the table\n/begin Start the game\n/invite Call people to the table\n/modes All games and modes\n/top Best in this group</blockquote>\n\nDead Air, Uno and Mafia run right here in the chat and in the app. Paw Heist (/paw), Ludo and Snakes &amp; Ladders open in the app. Dead Air samjho /howto · Khelo /deadair easy. Hide and seek samjho /howto hide · Khelo /hide';
+const HIDE_TEXT = ['<b>Act Natural · Chhupo ya dhundho</b>',
+  'Raat ka film set. Kuch log cheezein ban kar chhupte hain, baaki camera lekar unhe dhundhte hain.',
+  '<b>Chhupna</b> · 30 second milte hain. Kisi bhi cheez par nishana rakho aur bada button dabao, tum bilkul waisi hi cheez ban jaoge. Jahan wo cheez sahi lage, wahan ruk jao.',
+  '<b>Points</b> · Har second ke points milte hain. Badi cheez bano ya crew paas ho toh zyada. Kabhi pakde na gaye toh 60 extra.',
+  '<b>Seeti</b> · Lagbhag har 30 second mein sabki seeti khud bajti hai, aur crew us taraf aati hai.',
+  '<b>Crew</b> · Jo cheez galat jagah khadi lage uski photo lo. Pehli photo se bhes utarta hai, doosri par wo pakda gaya aur crew mein aa jata hai. 10 photos hain, soch kar lo.',
+  '<b>Band jagah</b> · Map ki jagahein ek ek karke band hoti hain. 20 second pehle pata chalta hai, tab tak nikal jao.',
+  'Khelo /hide · Akele bhi chalega, khaali seats computer bhar deta hai.'].join('\n\n');
 const pickKeys = [['paw', 'air'], ['uno', 'ludo'], ['snakes', 'mafia']].map((row) => row.map((g) => ({ text: g === 'snakes' ? 'Snakes' : TITLES[g], callback_data: g === 'air' ? 'new:air:easy' : `new:${g}:classic`, style: 'primary' })));
 
 pickKeys.unshift([{ text: 'Hollow', callback_data: 'new:hollow:classic', style: 'primary' }]);
@@ -190,9 +198,10 @@ async function onMessage(m) {
   if (name === 'play' && Object.hasOwn(GAMES, arg.toLowerCase())) { name = arg.toLowerCase(); arg = ''; }
   if (name === 'deadair') name = 'air';
   if (name === 'hide') name = 'act';
-  if (name === 'howto' || (name === 'air' && /^(help|howto)$/i.test(arg))) {
-    const button = dm ? open('Dead Air', 'o_air') : { text: 'Easy khelo', callback_data: 'new:air:easy', style: 'primary' };
-    return api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', text: airchat.guide(),
+  if (name === 'howto' || ((name === 'air' || name === 'act') && /^(help|howto)$/i.test(arg))) {
+    const hide = name === 'act' || /^(hide|act)$/i.test(arg);
+    const button = dm ? (hide ? open('Act Natural', 'o_act') : open('Dead Air', 'o_air')) : hide ? { text: 'Table kholo', callback_data: 'new:act:classic', style: 'primary' } : { text: 'Easy khelo', callback_data: 'new:air:easy', style: 'primary' };
+    return api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', text: hide ? HIDE_TEXT : airchat.guide(),
       reply_markup: { inline_keyboard: [[button]] }, ...(m.is_topic_message ? { message_thread_id: m.message_thread_id } : {}) });
   }
   if (name === 'air' && !arg) arg = 'easy';

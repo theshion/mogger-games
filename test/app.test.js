@@ -85,6 +85,7 @@ test('Act Natural in a group: a table with its picture, and it is in every menu'
   const all = JSON.stringify(t); assert.match(all, /Act Natural/); assert.match(all, /Short take/); assert.match(all, /0 of 16/); assert.match(all, /startapp=r_/);
   say('/help'); const text = await until(() => calls.map((c) => JSON.stringify(c)).find((c) => c.includes('-330') && c.includes('Pick a game'))); assert.match(text, /new:act:classic/); assert.match(text, /Act Natural/);
   for (const [, b] of calls.filter(([m]) => m === 'setMyCommands')) assert.ok(JSON.stringify(b).includes('hide'));
+  say('/howto hide'); const how = await until(() => calls.map((c) => JSON.stringify(c)).find((c) => c.includes('-330') && c.includes('Chhupo ya dhundho'))); assert.match(how, /new:act:classic/); say('/howto'); await until(() => calls.map((c) => JSON.stringify(c)).find((c) => c.includes('-330') && c.includes('Practice karo') && c.includes('new:air:easy')));
 });
 
 test('only logins signed by Telegram are accepted', async () => {
