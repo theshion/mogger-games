@@ -1,6 +1,6 @@
 # Mogger Games
 
-Dead Air, Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini App and right in the group chat. Live tables for everyone, with each player's name and profile picture.
+Blackout Run, Cutline, Hollow, Dead Air, Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini App and right in the group chat. Live tables for everyone, with each player's name and profile picture.
 
 ![Mogger Games](public/img/home.jpg)
 
@@ -13,10 +13,11 @@ Dead Air, Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini App and right
 | Mafia | 5 to 16 | Classic, Simple, Chaos, Speed, Secret |
 | Hollow | 4 to 12 | Night shift, Short night, No power, Infected |
 | Cutline | 1 to 30 | Full show, Short show, One life, Points |
+| Blackout Run | 1 to 8 | Three nights, One dare, Hot pursuit |
 
 - Quick match, private tables with a code and an invite link, or games against the computer
 - House rules and seconds a turn, chosen by the host
-- In groups: `/cutline`, `/deadair`, `/uno`, `/ludo`, `/snakes`, `/mafia` post a table that stays up to date, `/top` shows the best players of the group
+- In groups: `/blackout`, `/cutline`, `/deadair`, `/uno`, `/ludo`, `/snakes`, `/mafia` post a table that stays up to date, `/top` shows the best players of the group
 - Coins for finished games and a small store with things to take along to a Mafia table
 - XP, levels, streaks, weekly and all-time ranks, last games
 - Lost connection? Your seat waits, and after two missed turns the computer plays for you until you are back
@@ -40,6 +41,60 @@ Then in @BotFather: `/mybots` > your bot > Bot Settings > Configure Mini App > E
 A game for people who sit in a voice chat together. You run a secret radio station at night, and every phone shows something different, so you win by talking. Each round is a small game: shout orders to each other, find your twin, line up secret numbers, guess who the others think of, press in the same second. One of you is secretly a ghost who wants the signal to die. Find out who, and vote.
 
 It can be played in the app, or right in the group chat with the buttons under the messages: roles, words and numbers open in a small window that only the person who tapped can see, so nobody has to start the bot first. If somebody at the table plays in the chat, everybody gets the rounds that work there. When a voice chat starts in a group that has played before, the bot suggests a game, at most once in 20 hours, and removes the message after a minute.
+
+## Blackout Run
+
+![Eight runners on the street in Blackout Run](public/img/blackout.jpg)
+
+A live, third-person street chase for one to eight friends. Every night begins in the playground. Tap the bottle to give one member of the group the dare. The bottle rotates among connected human players before repeating. Solo players get the switch every night. Empty seats go to computer runners.
+
+### Start a game
+
+- Send `/blackout` in a Telegram group. Open the table link and share it before the host starts. Late arrivals can watch.
+- In the Mini App choose **Blackout Run**, then **Quick match**, **With friends** or **Computer**. Use the table code for private games.
+- On a development machine run `npm ci` on Node 22.13 or newer, then `DEV=1 HOST=127.0.0.1 npm start`. Open [one seat](http://127.0.0.1:8080/?guest=Pilot) and [another](http://127.0.0.1:8080/?guest=Orbit) in separate tabs. Keep guest mode on loopback.
+- On an existing Docker VPS with the bot already set up, run the following in the repository. Keep the existing environment file and Docker volume.
+
+```bash
+git fetch origin
+git switch feature/survival-show
+git pull --ff-only origin feature/survival-show
+sudo ./games.sh restart
+```
+
+For a fresh install, clone with `git clone --branch feature/survival-show https://github.com/theshion/mogger-games` and follow the setup instructions above.
+
+| Telegram command | Format | Typical length |
+| --- | --- | --- |
+| `/blackout quick` | One dare | 45–55 seconds |
+| `/blackout` | Three nights | About 2 minutes 20 seconds |
+| `/blackout rush` | Hot pursuit, five nights with denser traffic and faster pursuit | About 4 minutes 20 seconds |
+
+### Controls and scoring
+
+Move with the stick or WASD / arrow keys. At the house, the chosen player approaches the marked box and taps **Cut power**. Others can run to a gold spark in the yard. Either successful task earns 8 points. Press E to spin or flip the switch on a keyboard. If the chosen player waits, the lights go out automatically in ten seconds without the switch bonus.
+
+The chase runs forward automatically. Steer around vans and jump over striped barriers with Space. Use Shift to dash, hold Q to look back and move out of the red warning strip before a flash. A gold spark speeds you up and earns 5 points. Each metre counts for 1. Crossing the line earns 30 plus 6 for each runner behind you. A hit costs 4. Being caught costs 25 once per night and gives you a burst of speed to get away. The first finisher starts a five-second closing window. The highest total wins. Ties go to more escapes, then the better final night score, then finish position and seat order.
+
+### Implementation and testing
+
+`server/games/blackout.js` owns the draw, timers, pursuit, flashes, course generation, pickups, collisions and finish order. The browser sends two bounded axes and three action bits. Both sides use `public/js/blackout/street.js` for 60 Hz movement. The server sends approximately 15 snapshots a second. The client predicts its own motion and interpolates remote runners. Shared rooms handle invites, reconnects, computer substitution, XP, coins, ranks and SQLite saves. When everyone disconnects the room clock pauses. A hard crash can roll the game back to the last 15-second checkpoint.
+
+The 3D view uses the local WebGL 2 renderer with instanced objects, baked street lighting, distance culling and adaptive pixel density. A Canvas overhead view keeps the same match interactive when WebGL 2 is unavailable. All assets are served by this app. Run `node --test test/blackout.test.js` for movement, invalid input, fair selection, hazards, scoring, bot matches, spectators, reconnect, process restart and leaving. Use `npm test` for the entire project.
+
+### Credits and reference research
+
+The creative reference was the short video supplied for this project. It shows a bottle in a playground, an outdoor switch, a blackout and a group sprint at night. Its original title and creator could not be verified. The video and its audio, avatars, usernames and captions are excluded from the game.
+
+Related research included MemeBlock’s *Ding Dong Ditch With Friends* animation, [Trari’s description of its doorbell sequence](https://trari.com/en/story/memeblock-j2l-57247/), the *Knock Knock* and *Spin n RUN!* Roblox experience descriptions, and the [Telegram Mini Apps documentation](https://core.telegram.org/bots/webapps). These references helped distinguish the bottle draw, doorbell prank and chase. This game uses a new neighbourhood, rules and scoring.
+
+| Files | Source |
+| --- | --- |
+| `public/js/blackout/scenery.js`, `world.js` | Original code-drawn playground, sand, bottle, chalk markings, swings, tower, trees, houses, breaker, lights, street, vans, barricades, finish, sky, fog, sparks and pursuit effects. |
+| `public/js/blackout/client.js`, `overhead.js`, `public/css/blackout.css` | Original controls, line icons, labels, results board and Canvas fallback. Existing app buttons, haptics and synthesized effects come from `public/js/ui.js`. No recorded soundtrack. |
+| `public/img/blackout.jpg`, `blackout-t.jpg`, `tile-blackout.jpg` | Original WebGL renders of the game’s street and runners, composed for the group post, resume card and game menu. |
+| `public/js/show/cast.js` | The project’s original Cutline character meshes, clothing, bibs, contact shadows and animation. |
+| Shared app resources | The existing grain texture, Onest, Big Shoulders and Space Mono fonts, Three.js 0.169.0 and Telegram bridge listed under Cutline art and software sources below. |
 
 ## Cutline
 

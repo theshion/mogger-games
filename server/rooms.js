@@ -94,8 +94,9 @@ export class Room {
   }
   addBot(quiet) {
     if (this.seats.length >= this.cap) fail('The table is full');
-    const name = this.G.autoFill ? 'Runner ' + String(this.seats.length + 1).padStart(2, '0') : BOTS.find((n) => !this.seats.some((s) => s.bot && s.name === n));
-    this.seats.push({ bot: true, name, key: this.G.autoFill ? 'cutline' : name.toLowerCase() });
+    const numbered = this.game === 'cutline';
+    const name = numbered ? 'Runner ' + String(this.seats.length + 1).padStart(2, '0') : BOTS.find((n) => !this.seats.some((s) => s.bot && s.name === n));
+    this.seats.push({ bot: true, name, key: numbered ? 'cutline' : name.toLowerCase() });
     if (!quiet) this.changed();
   }
 
