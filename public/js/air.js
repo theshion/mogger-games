@@ -1,6 +1,6 @@
 // Dead Air: the control desk of a pirate radio station. Everybody sees another part of it.
 import { h, fill, icon, ava, sfx, buzz, svg } from './ui.js';
-import { steps } from './airsteps.js';
+import { steps, easyResult, needVotes } from './airsteps.js';
 
 const time = (g, h) => { const x = ((g.opts.free ? 0 : 30 - g.hours) + h) % 24; return `${x % 12 || 12} ${x < 12 ? 'AM' : 'PM'}`; };
 // A simple picture for every round.
@@ -27,6 +27,7 @@ const split = (t) => { const m = /^(Press) (.+)$/.exec(t) || /^Turn (on|off) (.+
 const eye = () => h('div.eye', { 'aria-hidden': 'true' }, h('i'));
 
 export function mount(ctx, v) {
+  const easy = !!v.g.opts.easy;
   let step = -1, screen = null, aimed = false, seen = 0, sig = null, from = 0;
   const clock = h('div.a-clock'), hours = h('div.a-hours'), look = eye(), num = h('b'), bar = h('i');
   const top = h('div.a-top', null, h('div.grow', null, clock, hours), h('div.a-sig', null, h('span', null, 'Signal'), num), look, h('div.a-bar', null, bar));
@@ -34,46 +35,72 @@ export function mount(ctx, v) {
   const input = h('input', { autocomplete: 'off', enterkeyhint: 'send', onkeydown: (e) => { if (e.key === 'Enter') say(); } });
   const talk = h('div.a-talk', null, input, h('button.icon', { 'aria-label': 'Send', onclick: () => say() }, icon('send')));
   const root = h('div.air', null, top, main, strip, lines, foot, talk);
+  root.classList.toggle('easy', easy);
   ctx.root.append(root);
   const nm = (s) => (s === v.you ? 'You' : v.seats[s].name), act = (m) => { ctx.send({ t: 'move', m }); }, on = () => v.phase === 'play' && v.you >= 0 && !v.g.gone.includes(v.you);
   const face = (s, size = 30) => h('div.fc', null, ava(v.seats[s], size), h('span.cut', null, nm(s)));
   function say() { const text = input.value.trim(); if (!text) return input.focus(); ctx.send({ t: 'chat', text }); input.value = ''; if (v.g.job?.kind === 'caller') input.blur(); }
   const people = () => v.seats.map((p, s) => s).filter((s) => !v.g.gone.includes(s));
   const waits = () => v.seats.filter((p, x) => !p.bot && !p.auto && !p.left && p.on && !v.g.gone.includes(x)).length;
-  const readyBtn = (text) => { const b = h('button.btn.red', { onclick: () => { buzz(); act({ a: 'ready' }); } }); return [b, () => { const mine = v.g.ready.includes(v.you), n = waits(); b.disabled = mine || !on(); b.textContent = mine || !on() ? `Waiting for the others, ${Math.min(n, v.g.ready.length)} of ${n}` : text; }]; };
+  const readyBtn = (text) => { const b = h('button.btn.red', { onclick: () => { buzz(); act({ a: 'ready' }); } }); return [b, () => { const mine = v.g.ready.includes(v.you), n = waits(); b.disabled = mine || !on(); b.textContent = mine || !on() ? (easy ? 'Baaki logon ka intezaar…' : 'Waiting for the others') + ' ' + Math.min(n, v.g.ready.length) + '/' + n : text; }]; };
+  const hint = (title, text) => h('p.a-now', null, h('strong', null, title), text);
   const list = (rows) => h('ol.steps', null, rows.map((t) => h('li', null, h('span', null, t))));
   const say1 = (a, b) => h('div.a-do', null, h('h2', null, a), b && h('p', null, b));
 
   // ------------------------------------------------------------ one screen for each phase: [elements, update]
   const screens = {
     intro() {
-      const r = v.g.roles[v.you], bad = r === 'echo', free = v.g.opts.free, mates = bad ? v.g.roles.map((x, s) => s).filter((s) => s !== v.you && v.g.roles[s] === 'echo') : [], [b, up] = readyBtn('I understand');
+      const r = v.g.roles[v.you], bad = r === 'echo', free = v.g.opts.free, mates = bad ? v.g.roles.map((x, s) => s).filter((s) => s !== v.you && v.g.roles[s] === 'echo') : [], [b, up] = readyBtn(easy ? 'Samajh gaya · Ready' : 'I understand');
+      if (easy) {
+        const lines = bad ? [
+          'Crew jaise khelo. Kisi ko tum par shak na ho.',
+          'Pehle alag naam chuno. Agle round mein adhoore sawaal ka jawab do.',
+          'Signal 0 hua toh tum jeet jaoge.',
+        ] : [
+          'Signal radio ki battery hai. 3 round tak ise 0 se upar rakho.',
+          'Ek Ghost chhupa hai. Use pakad liya toh bhi Crew jeetegi.',
+          'Pehle round mein bas ek naam chuno. Vote baad mein hai.',
+        ];
+        return [[h('div.a-role', { cls: bad ? 'bad' : '' },
+          h('img', { src: '/img/air-' + (bad ? 'echo' : r ? 'crew' : 'mic') + '.webp', alt: '' }),
+          h('h1', null, bad ? 'Tum Ghost ho' : r ? 'Tum Crew ho' : 'Tum dekh rahe ho'),
+          list(lines)), r && hint('Yaad rakho', 'Apna role kisi ko mat batana.'), r && b], up];
+      }
       return [[h('div.a-role', { cls: bad ? 'bad' : '' }, h('img', { src: `/img/air-${bad ? 'echo' : r ? 'crew' : 'mic'}.webp`, alt: '' }), h('h1', null, bad ? 'You are the ghost' : free || !r ? 'You are on air' : 'You are crew'),
         list(bad ? ['Nobody knows it. Act like the others.', 'Make small mistakes, so that the signal falls to zero.', 'If they vote you out, you lose.', mates.length && `The other ghost: ${mates.map(nm).join(', ')}`].filter(Boolean)
           : free ? ['Go to the voice chat. You win by talking.', 'Every phone shows something different.', 'Keep the signal above zero as long as you can.']
             : ['Go to the voice chat. You win by talking.', `Keep the signal above zero for ${v.g.hours} rounds.`, `${v.g.ghosts > 1 ? `${v.g.ghosts} of you are ghosts` : 'One of you is a ghost'}. Find out who, and vote.`])), v.you >= 0 && b], up];
     },
     brief() {
-      const k = v.g.next, j = steps(v.g, k), [b, up] = readyBtn('Ready');
+      const k = v.g.next, j = steps(v.g, k, v.you), [b, up] = readyBtn(easy ? 'Chalo · Ready' : 'Ready');
       return [[h('div.a-brief', null, pic(k), h('h1', null, j[0]), list(j[1])), v.you >= 0 && b], up];
     },
     cut() {
-      const { s, echo } = v.g.seen, me = s === v.you, more = v.g.ghosts - v.g.gone.length, [b, up] = readyBtn('Go on');
+      const { s, echo } = v.g.seen, me = s === v.you, more = v.g.ghosts - v.g.gone.length, [b, up] = readyBtn(easy ? 'Agla round' : 'Go on');
+      if (easy) return [[say1(nm(s) + ' · Crew', 'Galat vote se 15 signal gaya. Ab last round mein sab khelenge.'), b], up];
       return [[h('div.a-role', { cls: echo ? 'bad' : '' }, h('img', { src: `/img/air-${echo ? 'echo' : 'crew'}.webp`, alt: '' }), h('h1', null, echo ? `${nm(s)} ${me ? 'were' : 'was'} a ghost` : `${nm(s)} ${me ? 'are' : 'is'} not a ghost`), h('p', null, echo ? `Well done. ${more} more to find.` : `That was wrong and costs 15 signal. ${me ? 'You play on, but you' : 'They play on, but they'} cannot vote any more.`)), v.you >= 0 && b], up];
     },
     news() {
-      const [b, up] = readyBtn(v.g.vote ? 'Go to the vote' : 'Next round');
-      return [[h('div.a-news', null, news(v.g.last)), v.you >= 0 && b], up];
+      const [b, up] = readyBtn(easy ? v.g.vote ? 'Ab vote karo' : 'Agla round' : v.g.vote ? 'Go to the vote' : 'Next round');
+      return [[h('div.a-news', null, news(v.g.last)), easy && hint('Ab kya?', v.g.vote ? 'Ghost ko poora sawaal nahi dikha tha. Kiska jawab alag laga?' : 'Ab ek sawaal milega. Sirf apna jawab bhejna.'), v.you >= 0 && b], up];
     },
     same() {
-      const j = v.g.job, grid = h('div.a-pick');
-      const up = () => { const g = v.g.job; if (g?.kind !== 'same') return; fill(grid, people().map((s) => pickOf(g, s, s))); };
-      return [[h('div.a-q', null, h('h1', null, j.q)), h('p.a-hint', null, 'Tap the person that most of you will tap'), grid], up];
+      const j = v.g.job, grid = h('div.a-pick'), tip = h('p.a-now', { role: 'status' });
+      const up = () => { const g = v.g.job; if (g?.kind !== 'same') return;
+        fill(tip, h('strong', null, easy ? 'Ye vote nahi hai' : 'No one gets voted out here'),
+          g.pick == null ? (easy && v.g.roles[v.you] === 'echo' ? 'Tum Ghost ho. Aisa naam chuno jo baaki log shayad na chunein.' : easy ? 'Sab kisko chunenge? Uska naam dabao. ' + needVotes(v.g.n) + ' log ek naam chunein toh signal badhega.' : 'Tap the person most others will pick.')
+            : (easy ? 'Tumne chuna · ' : 'You picked · ') + v.seats[g.pick].name + '  ✓');
+        fill(grid, people().map((s) => pickOf(g, s, s))); };
+      return [[h('div.a-q', null, h('h1', null, j.q)), tip, grid], up];
     },
     word() {
-      const j = v.g.job, grid = h('div.a-four');
-      const up = () => { const g = v.g.job; if (g?.kind !== 'word') return; fill(grid, g.of.map((t, i) => h('button', { cls: g.pick === i ? 'on' : '', disabled: !on(), onclick: () => { buzz('tick'); sfx('relay'); act({ a: 'pick', to: i }); } }, t))); };
-      return [[h('div.a-secret', { cls: j.blind ? 'bad' : '' }, h('small', null, `Secret word · ${j.t}`), h('b', null, j.w || (j.blind ? 'You do not know it' : 'Hidden')), h('p', null, j.blind ? (v.g.opts.free ? 'Listen to the others, they help you.' : 'Listen, and act as if you know.') : 'Say one word about it. Do not say the word itself.')), h('p.a-hint', null, j.blind ? 'Which one is it?' : 'After everybody has spoken, tap the word'), grid], up];
+      const j = v.g.job, grid = h('div.a-four'), tip = h('p.a-hint', { role: 'status' });
+      const up = () => { const g = v.g.job; if (g?.kind !== 'word') return;
+        tip.textContent = g.pick != null ? (easy ? 'Tumne chuna · ' : 'You picked · ') + g.of[g.pick] + '  ✓'
+          : easy ? g.blind ? 'Neeche apna guess dabao.' : 'Sabke hint ke baad apna word dabao.'
+          : g.blind ? 'Which one is it?' : 'After everybody has spoken, tap the word';
+        fill(grid, g.of.map((t, i) => h('button', { cls: g.pick === i ? 'on' : '', disabled: !on(), onclick: () => { buzz('tick'); sfx('relay'); act({ a: 'pick', to: i }); } }, t))); };
+      return [[h('div.a-secret', { cls: j.blind ? 'bad' : '' }, h('small', null, `Secret word · ${j.t}`), h('b', null, j.w || (j.blind ? easy ? 'Word guess karo' : 'You do not know it' : 'Hidden')), h('p', null, easy ? j.blind ? 'Hint padho. Sahi word dhoondo taaki signal ghate.' : 'Bas ek hint do. Word khud mat likhna.' : j.blind ? (v.g.opts.free ? 'Listen to the others, they help you.' : 'Listen, and act as if you know.') : 'Say one word about it. Do not say the word itself.')), tip, grid], up];
     },
     panel() {
       const j = v.g.job, verb = h('span'), what = h('b'), val = h('em'), left = h('i'), send = !v.g.opts.mute && h('button.icon', { 'aria-label': 'Send as text', onclick: () => { buzz('tick'); act({ a: 'shout' }); } }, icon('send'));
@@ -106,15 +133,38 @@ export function mount(ctx, v) {
     },
     caller() {
       const j = v.g.job, tip = h('div.a-tip'), did = h('div.a-did');
-      const up = () => { const g = v.g.job; if (g?.kind !== 'caller') return; fill(tip, g.says ? [h('small', null, 'Your answer'), h('b', null, g.says)] : g.tip ? [h('small', null, `${nm(g.tip.s)} wrote`), h('b', null, g.tip.text)] : ''); tip.hidden = !tip.firstChild; fill(did, people().map((s) => h('div', { cls: g.did.includes(s) ? 'on' : '' }, ava(v.seats[s], 34)))); };
-      return [[h('div.a-q', null, h('h1', null, j.q || 'They are writing answers')), h('p.a-hint', null, j.q?.includes('…') ? 'You are the ghost, a word is missing. Write something that could fit' : 'Write a short answer below'), tip, did], up];
+      const up = () => { const g = v.g.job; if (g?.kind !== 'caller') return; fill(tip, g.says ? [h('small', null, easy ? 'Jawab bhej diya ✓' : 'Your answer'), h('b', null, g.says)] : g.tip ? [h('small', null, `${nm(g.tip.s)} wrote`), h('b', null, g.tip.text)] : ''); tip.hidden = !tip.firstChild; fill(did, people().map((s) => h('div', { cls: g.did.includes(s) ? 'on' : '' }, ava(v.seats[s], 34)))); };
+      return [[h('div.a-q', null, h('h1', null, j.q || 'They are writing answers')), easy ? hint('Neeche likho aur bhejo', j.q?.includes('…') ? 'Tum Ghost ho. Jo shabd missing hai use guess karo. Sirf jawab bhejo.' : 'Sawaal kisi ko mat dikhana. Bas 1 ya 2 shabdon mein jawab do.') : h('p.a-hint', null, j.q?.includes('…') ? 'You are the ghost, a word is missing. Write something that could fit' : 'Write a short answer below'), tip, did], up];
     },
     sync() {
       const b = h('button.live', { onclick: () => { if (!on()) return; buzz('heavy'); sfx('live'); act({ a: 'live' }); } }, h('b', null, 'Press'), h('span')), out = h('div.a-tries');
       const up = () => { const g = v.g.job; if (g?.kind !== 'sync') return; const mine = g.live.includes(v.you); b.classList.toggle('on', mine); b.disabled = !on() || g.rest > 0; b.lastChild.textContent = g.rest > 0 ? 'Get ready' : mine ? `${g.live.length} pressed` : `Try ${Math.min(g.of, g.tries.length + 1)} of ${g.of}`; fill(out, g.tries.map(tryLine)); };
       return [[say1('Press all together', 'Somebody counts: three, two, one'), b, out], up];
     },
+    over() { return [[say1(easyResult(v.g))], () => {}]; },
     talk() {
+      if (easy) {
+        const last = v.g.last, ghost = v.g.roles[v.you] === 'echo';
+        const grid = h('div.a-answers'), skip = h('button.btn', { onclick: () => { buzz('tick'); act({ a: 'vote', to: -1 }); } });
+        const selected = h('p.a-now', { role: 'status' });
+        const up = () => {
+          const mine = v.g.votes[v.you], votes = Object.values(v.g.votes);
+          const count = s => votes.filter(x => x === s).length;
+          fill(grid, people().map(s => h('button', {
+            'data-seat': s, 'aria-pressed': String(mine === s), disabled: !on() || s === v.you,
+            onclick: () => { buzz(); sfx('relay'); act({ a: 'vote', to: s }); },
+          }, ava(v.seats[s], 30), h('span.cut', null, nm(s)), h('b', null, last.says[s] || 'Jawab nahi aaya'),
+          count(s) > 0 && h('i', null, count(s)))));
+          skip.disabled = !on();
+          skip.setAttribute('aria-pressed', String(mine === -1));
+          skip.textContent = (ghost ? 'Skip' : 'Shak nahi? Skip') + (count(-1) ? ' · ' + count(-1) : '');
+          selected.textContent = mine == null ? '' : mine === -1 ? 'Tumne vote skip kiya ✓' : 'Tumhara vote · ' + nm(mine) + ' ✓';
+        };
+        return [[hint('Ab asli vote hai', ghost ? 'Tum Ghost ho. Kisi aur ko vote do ya Skip dabao. Pakde gaye toh Crew jeetegi.' : 'Ghost ko poora sawaal nahi dikha. Jiska jawab ajeeb lage, us par tap karo.'),
+          h('b', null, last.q), grid,
+          h('p.a-hint', null, needVotes(v.g.n) + ' vote chahiye. Galat insaan chuna toh 15 signal jayega.'),
+          skip, selected], up];
+      }
       const grid = h('div.a-vote'), none = h('button.btn', { onclick: () => { buzz('tick'); act({ a: 'vote', to: -1 }); } }), chat = v.g.opts.chat && v.g.last;
       const clues = v.g.traces.map((t) => t.set), on1 = (s) => clues.filter((c) => c.includes(s)).length;
       const up = () => {
@@ -133,11 +183,11 @@ export function mount(ctx, v) {
   function news(l) {
     if (!l) return '';
     const late = Object.entries(l.late || {}).sort((a, b) => b[1] - a[1]).slice(0, 4), d = l.delta;
-    const line = { same: () => (l.top == null ? 'Nobody tapped a name' : `${l.most} of ${l.n} tapped ${nm(l.top)}`), word: () => (l.blind ? (l.won ? `${nm(l.blind[0])} got it` : `${nm(l.blind[0])} did not get it`) : l.won ? 'The ghost did not get the word' : 'The ghost got the word') + (l.lost ? `. ${l.lost} of you tapped a wrong one` : ''), panel: () => `${l.done} orders done, ${l.miss} missed`, twins: () => `${l.right} of ${l.n} found their twin`, scale: () => (l.slip ? `${l.slip} ${l.slip === 1 ? 'person was' : 'people were'} skipped` : 'Perfect order'), caller: () => 'Everybody has answered', sync: () => `Together ${l.tries.filter((t) => t.ok === t.n).length} of ${l.tries.length} times` }[l.kind]();
+    const line = easy ? l.kind === 'same' ? l.top == null ? 'Kisi ne naam nahi chuna' : l.most + '/' + l.n + ' ne chuna · ' + v.seats[l.top].name : 'Sabke jawab dekho' : { same: () => (l.top == null ? 'Nobody tapped a name' : `${l.most} of ${l.n} tapped ${nm(l.top)}`), word: () => (l.blind ? (l.won ? `${nm(l.blind[0])} got it` : `${nm(l.blind[0])} did not get it`) : l.won ? 'The ghost did not get the word' : 'The ghost got the word') + (l.lost ? `. ${l.lost} of you tapped a wrong one` : ''), panel: () => `${l.done} orders done, ${l.miss} missed`, twins: () => `${l.right} of ${l.n} found their twin`, scale: () => (l.slip ? `${l.slip} ${l.slip === 1 ? 'person was' : 'people were'} skipped` : 'Perfect order'), caller: () => 'Everybody has answered', sync: () => `Together ${l.tries.filter((t) => t.ok === t.n).length} of ${l.tries.length} times` }[l.kind]();
     return [h('div.a-delta', { cls: d < 0 ? 'down' : '' }, h('b', null, d > 0 ? `+${d}` : d), h('div', null, h('small', null, 'Signal'), h('span', null, line))),
       l.q && h('p.a-asked', null, l.q), l.kind === 'word' && h('div.a-secret', null, h('small', null, 'The word was'), h('b', null, l.w)),
-      l.kind === 'same' && h('div.says', null, Object.entries(l.picks).map(([s, x]) => h('div', null, face(+s, 28), h('b', null, `tapped ${nm(x)}`)))),
-      l.kind === 'caller' && h('div.says', null, people().map((s) => h('div', null, face(s, 28), h('b', null, l.says[s] || 'No answer')))),
+      l.kind === 'same' && h('div.says', null, Object.entries(l.picks).map(([s, x]) => h('div', null, face(+s, 28), h('b', null, easy ? '→ ' + nm(x) : `tapped ${nm(x)}`)))),
+      l.kind === 'caller' && h('div.says', null, people().map((s) => h('div', null, face(s, 28), h('b', null, l.says[s] || (easy ? 'Jawab nahi aaya' : 'No answer'))))),
       late.length > 0 && h('div.clue', null, h('small', null, 'These people missed orders'), h('div.fcs', null, late.map(([s, n]) => h('div.fc', null, ava(v.seats[s], 30), h('span.cut', null, `${nm(+s)} · ${n}`))))),
       l.kind === 'twins' && h('div.pairs', null, Object.entries(l.marks).map(([s, p]) => h('div', null, Array.isArray(p) ? mark(p) : h('b', null, p), h('span.cut', null, nm(+s)), h('small.cut', null, l.picks[s] == null ? 'No answer' : `tapped ${nm(l.picks[s])}`)))),
       l.kind === 'scale' && h('div.a-row', null, l.row.map(laid)), l.slip > 0 && h('p.a-hint', null, 'Red was skipped, orange tapped too early'), l.kind === 'sync' && h('div.a-tries', null, l.tries.map(tryLine)),
@@ -148,18 +198,18 @@ export function mount(ctx, v) {
     v = x; const g = v.g, live = v.phase === 'play';
     if (g.step !== step) {
       step = g.step; aimed = false; from = g.wire.at(-1)?.i || 0; root.classList.remove('jammed'); input.value = '';
-      const name = live ? (g.phase === 'job' ? g.job.kind : g.phase) : 'talk';
+      const name = live ? (g.phase === 'job' ? g.job.kind : g.phase) : easy ? 'over' : 'talk';
       const [els, up] = (screens[name] || screens.talk)(); screen = up; root.dataset.on = name; root.style.setProperty('--h', g.opts.free ? 0 : Math.min(1, Math.max(0, g.hour - 1) / (g.hours - 1))); fill(main, els); main.scrollTop = 0;
-      fill(hours, !g.opts.free && h('div', null, Array.from({ length: g.hours }, (_, i) => h('i', { cls: i < g.hour ? 'on' : '' }))), h('span', null, !live ? 'The end' : !g.hour ? 'Before we start' : g.opts.free ? `Round ${g.hour}` : `Round ${g.hour} of ${g.hours} · ${time(g, g.hour - 1)}`));
+      fill(hours, !g.opts.free && h('div', null, Array.from({ length: g.hours }, (_, i) => h('i', { cls: i < g.hour ? 'on' : '' }))), h('span', null, !live ? 'The end' : !g.hour ? (easy ? 'Apna role dekho' : 'Before we start') : easy ? 'Round ' + g.hour + ' / ' + g.hours : g.opts.free ? `Round ${g.hour}` : `Round ${g.hour} of ${g.hours} · ${time(g, g.hour - 1)}`));
     }
     screen();
-    if (g.signal !== sig) { look.style.setProperty('--sig', g.signal); num.textContent = g.signal; root.classList.toggle('low', g.signal < 26); if (g.signal < sig) { look.classList.remove('hit'); void look.offsetWidth; look.classList.add('hit'); } sig = g.signal; }
+    if (g.signal !== sig) { look.style.setProperty('--sig', easy ? Math.min(100, g.signal * 100 / 30) : g.signal); num.textContent = g.signal; root.classList.toggle('low', g.signal < (easy ? 10 : 26)); if (g.signal < sig) { look.classList.remove('hit'); void look.offsetWidth; look.classList.add('hit'); } sig = g.signal; }
     const inJob = live && g.phase === 'job', panel = inJob && g.job.kind === 'panel', me = on() && g.roles[v.you] === 'echo';
     strip.hidden = !panel || !aimed; if (!strip.hidden) fill(strip, v.seats.map((p, s) => h(aimed && s !== v.you && !g.gone.includes(s) ? 'button' : 'div', { 'data-seat': s, cls: `${g.gone.includes(s) ? 'off' : ''} ${aimed && s !== v.you ? 'aim' : ''}`, onclick: aimed && s !== v.you && (() => { aimed = false; buzz('heavy'); sfx('static'); act({ a: 'jam', to: s }); }) }, ava(p, v.seats.length > 8 ? 27 : 32), h('span.cut', null, nm(s)))));
     fill(foot, panel && me && h('button.btn.jam', { disabled: !g.charge, onclick: () => { aimed = !aimed; buzz('tick'); render(v); } }, icon('bolt'), !g.charge ? 'You have used your block' : aimed ? 'Now tap a person' : 'Block somebody'));
     foot.hidden = !foot.firstChild;
-    const ask = inJob && g.job.kind === 'caller'; talk.hidden = v.you < 0 || panel || (!ask && (g.opts.mute || ['intro', 'brief', 'news', 'cut'].includes(g.phase))) || (ask && !on());
-    input.placeholder = ask ? (g.job.says ? 'Change your answer' : 'Your answer, short') : 'No microphone? Write here'; input.maxLength = ask ? 40 : 140;
+    const ask = inJob && g.job.kind === 'caller'; talk.hidden = !live || v.you < 0 || panel || (!ask && (g.opts.mute || ['intro', 'brief', 'news', 'cut'].includes(g.phase))) || (ask && !on());
+    input.placeholder = easy ? (ask ? g.job.says ? 'Jawab badlo' : 'Jawab yahan likho' : g.job?.kind === 'word' ? (g.opts.chat ? 'Group ko hint bhejo' : 'Hint yahan likho') : 'Sabko message bhejo') : ask ? (g.job.says ? 'Change your answer' : 'Your answer, short') : 'No microphone? Write here'; input.maxLength = ask ? 40 : 140;
     const keep = panel ? 2 : 4; fill(lines, g.wire.filter((w) => w.i > from).slice(-keep).map((w) => h('p', { cls: w.i > seen ? 'new' : '' }, h('b', null, `${nm(w.s)} `), w.text))); lines.hidden = !g.wire.length || g.wire.at(-1).i <= from || ['intro', 'brief', 'news', 'cut'].includes(g.phase); seen = g.wire.at(-1)?.i || 0;
   }
   const beat = setInterval(() => {
@@ -180,11 +230,12 @@ export function mount(ctx, v) {
       else if (e.e === 'live' && e.s !== x.you) sfx('relay');
       else if (e.e === 'try') { ctx.note(e.ok === e.n ? 'Together' : `${e.ok} of ${e.n}`); sfx(e.ok === e.n ? 'item' : 'bad'); }
       else if (e.e === 'wire' && e.s !== x.you) sfx('say');
-      else if (e.e === 'news') sfx(e.delta < 0 ? 'bad' : 'item'); else if (e.e === 'talk') { sfx('turn'); buzz('medium'); } else if (e.e === 'stay') ctx.note('Nobody was voted out'); else if (e.e === 'cut') { sfx('hit'); buzz('heavy'); }
+      else if (e.e === 'news') sfx(e.delta < 0 ? 'bad' : 'item'); else if (e.e === 'talk') { sfx('turn'); buzz('medium'); } else if (e.e === 'stay') ctx.note(easy ? 'Koi bahar nahi hua' : 'Nobody was voted out'); else if (e.e === 'cut') { sfx('hit'); buzz('heavy'); }
     }
   }
   return { render, play };
 }
 const AWARD = [['did', 'Best hands'], ['lost', 'Nobody listens to them'], ['stray', 'Presses everything']];
 export const score = (g, s) => [g.opts.free ? '' : g.roles[s] === 'echo' ? 'Ghost' : 'Crew', ...AWARD.filter(([k]) => { const m = Math.max(...g.sum.map((x) => x[k])); return m > 1 && g.sum.findIndex((x) => x[k] === m) === s; }).map((a) => a[1])].filter(Boolean).join(' · ');
-export const headline = (g) => (g.opts.free ? `${g.hour - 1} ${g.hour === 2 ? 'round' : 'rounds'} on air${g.best > g.hour - 1 ? `. Record ${g.best}` : g.best > 1 ? '. New record' : ''}` : { found: 'You found the ghost', crew: 'You made it to sunrise', echo: 'The ghost wins' }[g.win]);
+export const why = g => g.opts.easy ? easyResult(g) : '';
+export const headline = (g) => g.opts.easy ? (g.win === 'echo' ? 'Ghost jeeta' : 'Crew jeeti') : (g.opts.free ? `${g.hour - 1} ${g.hour === 2 ? 'round' : 'rounds'} on air${g.best > g.hour - 1 ? `. Record ${g.best}` : g.best > 1 ? '. New record' : ''}` : { found: 'You found the ghost', crew: 'You made it to sunrise', echo: 'The ghost wins' }[g.win]);

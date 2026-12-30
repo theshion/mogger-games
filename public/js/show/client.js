@@ -1,4 +1,6 @@
+import { hold } from '../keys.js';
 import { h, fill, svg, icon, buzz, sfx, hum } from '../ui.js';
+import { tag } from '../hall.js';
 import { map, body, arenas, tracks, clamp, integrate, STEP, light, covered, marks, flood, dist } from './course.js';
 
 const num = (n) => String(n).padStart(2, '0');
@@ -27,6 +29,7 @@ export function seats(v, send) {
           null,
           badge(i),
           h('span.cut', null, s.name),
+          tag(s),
           v.host &&
             i !== v.you &&
             h('button', { 'aria-label': 'Remove ' + s.name, onclick: () => send({ t: 'kick', i }) }, icon('close'))
@@ -59,11 +62,11 @@ export function mount(ctx, first) {
     joystick = h('div.cl-stick', null, h('i'));
   const jump = h(
     'button.cl-jump',
-    { 'aria-label': 'Jump' },
+    { 'aria-label': 'Jump', 'data-key': 'Space' },
     svg('<path d="M12 19V5m-6 6 6-6 6 6M5 21h14"/>', '0 0 24 24'),
     h('span', null, 'Jump')
   );
-  const shove = h('button.cl-push', { 'aria-label': 'Shove' }, icon('hand'), h('span', null, 'Shove'));
+  const shove = h('button.cl-push', { 'aria-label': 'Shove', 'data-key': 'E' }, icon('hand'), h('span', null, 'Shove'));
   const controls = h('div.cl-controls', null, joystick, jump, shove);
   const time = h('strong'),
     line = h('span'),
@@ -110,8 +113,7 @@ export function mount(ctx, first) {
     build,
     set,
     disposed = false;
-  const keys = new Set(),
-    life = new AbortController(),
+  const life = new AbortController(),
     opt = { signal: life.signal };
   const now = () => performance.now();
   function vibrate(kind) {
@@ -154,7 +156,7 @@ export function mount(ctx, first) {
       press(bit);
     };
   root.onpointerdown = (e) => {
-    if (!playable()) return;
+    if (!playable() || e.button > 0) return;
     root.setPointerCapture(e.pointerId);
     const b = joystick.getBoundingClientRect();
     if (
@@ -193,30 +195,23 @@ export function mount(ctx, first) {
         }
         if (e.pointerId === look?.id) look = null;
       };
-  window.addEventListener(
-    'keydown',
-    (e) => {
-      if (
-        !playable() ||
-        !['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyE'].includes(e.code)
-      )
-        return;
-      e.preventDefault();
-      keys.add(e.code);
-      if (!e.repeat) {
-        if (e.code === 'Space') press(1);
-        if (e.code === 'KeyE') press(2);
-      }
-    },
-    opt
-  );
-  window.addEventListener('keyup', (e) => keys.delete(e.code), opt);
+  const { keys, off: unhold } = hold(root, playable, (code) => {
+    if (!playable()) return false;
+    if (code === 'Space') press(1);
+    else if (code === 'KeyE' || code === 'KeyF') press(2);
+    else return code === 'Enter';
+    return true;
+  });
+  life.signal.addEventListener('abort', unhold);
+  // Only a mouse: the stick walks and the right button jumps, also while the stick is held.
+  root.addEventListener('contextmenu', (e) => e.preventDefault(), opt);
+  root.addEventListener('mousedown', (e) => e.button === 2 && press(1), opt);
   window.addEventListener('blur', reset, opt);
   document.addEventListener('visibilitychange', reset, opt);
   function direction() {
-    const down = (k, a) => Number(keys.has(k) || keys.has(a));
-    const x = ax + down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft'),
-      z = az + down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp');
+    const down = (k) => Number(keys.has(k));
+    const x = ax + down('r') - down('l'),
+      z = az + down('d') - down('u');
     const d = Math.max(1, Math.hypot(x, z)),
       s = Math.sin(state.yaw),
       c = Math.cos(state.yaw);

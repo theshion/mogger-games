@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Mogger Games on a server:  ./games.sh setup | update | owner ID | logs | restart | stop
+# Mogger Games on a server:  ./games.sh setup | update | owner ID | boost ID | logs | restart | stop
 set -euo pipefail
 cd "$(dirname "$0")"
 APP=mogger-games WEB=mogger-games-web NET=mogger-games-net
@@ -81,8 +81,10 @@ case "${1:-setup}" in
   setup) setup ;;
   update) need; have BOT_TOKEN || die "Run ./games.sh setup first."; git pull --ff-only; start ;;
   owner) need; have BOT_TOKEN || die "Run ./games.sh setup first."; [[ "${2:-}" =~ ^[0-9]{5,15}$ ]] || die "Send /id to your bot, then use: ./games.sh owner YOUR_ID"; put OWNER_ID "$2"; start ;;
+  boost) need; have BOT_TOKEN || die "Run ./games.sh setup first."; ids="${*:2}"; [[ "$ids" =~ ^(off|[0-9]{5,15}( [0-9]{5,15})*)$ ]] || die "Use: ./games.sh boost ID   (several IDs with spaces between them, or off)"
+    [ "$ids" = off ] && ids=""; put BOOST_IDS "${ids// /,}"; start ;;
   restart) need; start ;;
   logs) docker logs -f --tail 80 "$APP" ;;
   stop) docker rm -f "$WEB" >/dev/null 2>&1 || true; docker stop -t 10 "$APP"; docker rm "$APP" >/dev/null; echo "Stopped. Results are kept." ;;
-  *) die "Use: ./games.sh setup | update | owner ID | logs | restart | stop" ;;
+  *) die "Use: ./games.sh setup | update | owner ID | boost ID | logs | restart | stop" ;;
 esac

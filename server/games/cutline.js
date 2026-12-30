@@ -490,4 +490,5 @@ export function view(g, s) {
     frame: snap(g, s),
   };
 }
+export const through = (g, s) => !!g.opts.single && !g.alive[s]; // whose game is over for good
 export const result = (g) => (g.over ? g.ranks.map((s) => [s]) : null);

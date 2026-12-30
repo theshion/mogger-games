@@ -2,14 +2,15 @@
 // Every phone shows something else, so the crew has to say it out loud. One of them is a ghost ("echo" in here).
 // Phases: intro, then for each hour brief > job > news > talk (> cut). pulse() runs the clocks inside a job.
 // opts.chat: somebody plays with the buttons in the group chat, so only jobs without a fast clock.
-import { DIALS, SWITCHES, BUTTONS, PICKS, SCALES, CALLS, VAGUE, SECRETS, SAME, PLACES } from './air-words.js';
+import { DIALS, SWITCHES, BUTTONS, PICKS, SCALES, CALLS, VAGUE, SECRETS, SAME, PLACES, EASY_CALLS, EASY_SAME } from './air-words.js';
 
 export const min = 2, max = 12, phased = true, fill = 5;
 export const times = [30, 45, 60, 90, 120];
 export const timeName = 'Seconds to talk before each vote';
 export const modes = {
+  easy: { name: 'Easy', about: 'Pehli baar? 3 round, 1 Ghost. 4–12 players. Mic zaroori nahi.', least: 4, opts: { easy: true, hours: 3 } },
   classic: { name: 'Full night', about: '6 rounds, about 15 minutes. One of you is the ghost. From 4 players', least: 4, opts: { hours: 6 } },
-  short: { name: 'Short night', about: '4 rounds, about 8 minutes. Good for a first try. From 4 players', least: 4, opts: { hours: 4 } },
+  short: { name: 'Short night', about: '4 rounds, about 8 minutes. Includes the radio desk. From 4 players', least: 4, opts: { hours: 4 } },
   long: { name: 'Long night', about: '8 rounds, about 25 minutes, with every kind of round. From 4 players', least: 4, opts: { hours: 8 } },
   haunted: { name: 'Haunted', about: 'One ghost more than usual, and they are stronger. From 5 players', least: 5, opts: { hours: 6, more: true } },
   crew: { name: 'No ghost', about: 'You all play together and it gets harder. How long can you last? From 2 players', opts: { free: true, hours: 99 } },
@@ -29,7 +30,7 @@ const JOB = { same: 45, panel: 75, twins: 100, word: 100, scale: 130, caller: 70
 const lasts = (g, kind) => (g.opts.chat ? CHAT : JOB)[kind];
 const SYNC_TRIES = 3, SYNC_OK = 1000, SYNC_OPEN = 3000;
 
-export const ghosts = (n, opts) => (opts.free ? 0 : (n < 7 ? 1 : n < 11 ? 2 : 3) + (opts.more ? 1 : 0));
+export const ghosts = (n, opts) => (opts.free ? 0 : opts.easy ? 1 : (n < 7 ? 1 : n < 11 ? 2 : 3) + (opts.more ? 1 : 0));
 export const echo = (g, s) => g.roles[s] === 'echo';
 const here = (g) => g.roles.map((_, s) => s).filter((s) => !g.gone.includes(s)); // an Echo that was found is off the air
 const crew = (g) => here(g).filter((s) => !echo(g, s));
@@ -37,7 +38,10 @@ const voting = (g) => !g.opts.free && g.hour > 1; // in the first hour nobody kn
 const voters = (g) => here(g).filter((s) => !g.cut.includes(s));
 
 function phase(g, name, len) { g.phase = name; g.step++; g.len = len ?? LEN[name]; }
+const sameQuestions = g => g.opts.easy ? EASY_SAME : SAME;
+const calls = g => g.opts.easy ? EASY_CALLS : CALLS;
 function plan(n, opts, rnd) {
+  if (opts.easy) return ['same', 'caller', 'word'];
   if (opts.chat) {
     const [a, b, c] = mix(['twins', 'word', 'scale'], rnd);
     return opts.free ? ['same', a, 'word', b, 'same', c] : ['same', a, 'caller', b, 'word', c, 'same', 'twins'].slice(0, opts.hours);
@@ -49,13 +53,13 @@ function plan(n, opts, rnd) {
 }
 export function create(n, opts, rnd) {
   const roles = mix(Array.from({ length: n }, (_, i) => (i < ghosts(n, opts) ? 'echo' : 'crew')), rnd);
-  const g = { n, opts, roles, alive: Array(n).fill(true), gone: [], cut: [], hour: 0, hours: opts.hours || 6, jobs: plan(n, opts, rnd), step: 0, signal: opts.free ? 60 : (opts.chat ? 42 : opts.hours < 6 ? 36 : 55) + (opts.more && n < 7 ? 8 : 0) + (n > 6 ? 6 : 0), job: null, last: null, votes: {}, ready: [], traces: [], wire: [], lines: 0,
+  const g = { n, opts, roles, alive: Array(n).fill(true), gone: [], cut: [], hour: 0, hours: opts.hours || 6, jobs: plan(n, opts, rnd), step: 0, signal: opts.easy ? 20 : opts.free ? 60 : (opts.chat ? 42 : opts.hours < 6 ? 36 : 55) + (opts.more && n < 7 ? 8 : 0) + (n > 6 ? 6 : 0), job: null, last: null, votes: {}, ready: [], traces: [], wire: [], lines: 0,
     sum: Array.from({ length: n }, () => ({ did: 0, lost: 0, stray: 0, late: 0 })), used: { scale: [], call: [], same: [], word: [], place: [] }, charge: Array(n).fill(0), win: null, over: false, turn: -1 };
   phase(g, 'intro');
   return g;
 }
 
-function bump(g, by) { g.signal = Math.max(0, Math.min(100, g.signal + by)); return g.signal <= 0; }
+function bump(g, by) { g.signal = Math.max(0, Math.min(100, g.signal + (g.opts.easy ? Math.round(by) : by))); return g.signal <= 0; }
 function end(g, win, ev) { g.over = true; g.win = win; g.phase = 'over'; g.step++; ev.push({ e: 'over', win }); return ev; }
 
 // ------------------------------------------------------------ the jobs
@@ -69,7 +73,7 @@ const start = {
     return { desks, orders: {}, no: 0, done: 0, miss: 0, stray: 0, late: {}, jams: {}, cool: {}, brain: {} };
   },
   // Tap a person. No ghost and no crew here, it only counts how many think the same.
-  same(g, rnd) { return { t: fresh(g, 'same', SAME.length, rnd), picks: {} }; },
+  same(g, rnd) { return { t: fresh(g, 'same', sameQuestions(g).length, rnd), picks: {} }; },
   word(g, rnd) {
     const t = fresh(g, 'word', SECRETS.length, rnd), of = mix(Object.keys(SECRETS[t].w), rnd), all = here(g), bad = all.filter((s) => echo(g, s));
     return { t, of, w: rnd(of.length), blind: g.opts.free ? [pickOne(all, rnd)] : bad, picks: {} };
@@ -87,7 +91,7 @@ const start = {
     for (const s of here(g)) num[s] = nums.find((v, i) => v && Object.values(num).every((o) => Math.abs(o - v) > (g.n > 8 ? 2 : 4)) && (nums[i] = 0, true));
     return { t, num, row: [], slip: 0 };
   },
-  caller(g, rnd) { return { t: fresh(g, 'call', CALLS.length, rnd), says: {}, order: [] }; },
+  caller(g, rnd) { return { t: fresh(g, 'call', calls(g).length, rnd), says: {}, order: [] }; },
   sync() { return { tries: [], open: null, rest: 0 }; },
 };
 function fresh(g, key, n, rnd) { let left = Array.from({ length: n }, (_, i) => i).filter((i) => !g.used[key].includes(i)); if (!left.length) { g.used[key] = []; left = [...Array(n).keys()]; } const t = pickOne(left, rnd); g.used[key].push(t); return t; }
@@ -120,7 +124,7 @@ function touch(g, s, i, v, rnd, now) {
   order(g, who, rnd, now);
   return [{ e: 'done', s, to: who }];
 }
-const worse = (g) => (g.opts.chat ? BAL.chat - (g.n > 6 ? 0.3 : 0) : 1); // in the group chat a round is easier, so a mistake costs more
+const worse = (g) => (g.opts.chat && !g.opts.easy ? BAL.chat - (g.n > 6 ? 0.3 : 0) : 1); // in the group chat a round is easier, so a mistake costs more
 const lossOf = (g) => (BAL.loss + hard(g) * BAL.up) / here(g).length;
 export const BAL = { done: 1.2, loss: 7.6, up: 1, fade: 3, chat: 1.9, twins: 7, twinsBad: 26, scale: 7, slip: 22, sync: 3, syncBad: 13, cut: 15, same: 7, sameBad: 12, word: 6, wordBad: 13 }; // how much signal things are worth
 
@@ -141,7 +145,7 @@ function wrap(g, ev) {
     const c = {}; for (const x of Object.values(j.picks)) c[x] = (c[x] || 0) + 1;
     const top = Object.keys(c).map(Number).sort((a, b) => c[b] - c[a])[0], most = c[top] || 0;
     bump(g, most * 2 > n ? BAL.same * (most / n) : -BAL.sameBad * worse(g) * (1 - most / n));
-    Object.assign(out, { q: SAME[j.t], top: top ?? null, most, n, picks: j.picks });
+    Object.assign(out, { q: sameQuestions(g)[j.t], top: top ?? null, most, n, picks: j.picks });
   }
   if (j.kind === 'word') {
     const knew = j.blind.filter((s) => j.picks[s] === j.w).length, lost = here(g).filter((s) => !j.blind.includes(s) && j.picks[s] !== j.w).length, won = g.opts.free ? knew > 0 : !knew;
@@ -160,7 +164,7 @@ function wrap(g, ev) {
     if (!j.slip) bump(g, BAL.scale);
     Object.assign(out, { t: SCALES[j.t], row: [...j.row, ...left.map((s) => ({ s, v: j.num[s], miss: true }))], slip: j.slip });
   }
-  if (j.kind === 'caller') { const none = g.opts.chat ? [] : here(g).filter((s) => !j.says[s]); bump(g, none.length ? -3 * none.length : 4); Object.assign(out, { q: CALLS[j.t].q, says: j.says }); }
+  if (j.kind === 'caller') { const none = g.opts.chat || g.opts.easy ? [] : here(g).filter((s) => !j.says[s]); bump(g, none.length ? -3 * none.length : 4); Object.assign(out, { q: calls(g)[j.t].q, says: j.says }); }
   if (j.kind === 'sync') {
     if (j.open) shut(g);
     for (let i = j.tries.length; i < SYNC_TRIES; i++) { j.tries.push({ at: {}, ok: 0 }); bump(g, -BAL.syncBad / 2); }
@@ -221,7 +225,7 @@ export function ready(g, people = []) {
   if (g.phase === 'talk') return voters(g).every((s) => s in g.votes);
   if (g.phase !== 'job') return people.length > 0 && said();
   if (j.kind === 'same' || j.kind === 'word') return all.every((s) => s in j.picks);
-  if (j.kind === 'caller' && g.opts.chat) return people.length > 0 && people.every((s) => g.gone.includes(s) || j.says[s] || g.ready.includes(s));
+  if (j.kind === 'caller' && g.opts.chat && !g.opts.easy) return people.length > 0 && people.every((s) => g.gone.includes(s) || j.says[s] || g.ready.includes(s));
   return j.kind === 'twins' ? all.every((s) => s in j.picks) && said() : j.kind === 'scale' ? j.row.length >= all.length : j.kind === 'caller' ? all.every((s) => j.says[s]) : j.kind === 'sync' && j.tries.length >= SYNC_TRIES;
 }
 
@@ -360,7 +364,7 @@ export function pulse(g, rnd, auto = []) {
     }
   } else if (j.kind === 'caller') {
     for (const s of bots) if (!j.says[s] && age > 6000 + bots.indexOf(s) * 2400) {
-      const x = CALLS[j.t].a.filter((t) => !Object.values(j.says).includes(t));
+      const x = calls(g)[j.t].a.filter((t) => !Object.values(j.says).includes(t));
       ev.push(...speak(g, s, echo(g, s) || !x.length ? pickOne(VAGUE, rnd) : pickOne(x, rnd)));
     }
   }
@@ -389,11 +393,11 @@ export function view(g, s) {
       const o = on && j.orders[s];
       Object.assign(job, { done: j.done, miss: j.miss, desk: on ? j.desks[s] : [], order: o ? { id: o.id, text: say(j.desks[o.at][o.i], o.v), left: Math.max(0, o.till - now), of: o.till - o.from } : null, jam: on ? Math.max(0, (j.jams[s] || 0) - now) : 0, cool: on ? Math.max(0, (j.cool[s] || 0) - now) : 0 });
     }
-    if (j.kind === 'same') Object.assign(job, { q: SAME[j.t], pick: j.picks[s], picked: Object.keys(j.picks).map(Number) });
+    if (j.kind === 'same') Object.assign(job, { q: sameQuestions(g)[j.t], pick: j.picks[s], picked: Object.keys(j.picks).map(Number) });
     if (j.kind === 'word') Object.assign(job, { t: SECRETS[j.t].t, of: j.of, w: on && !j.blind.includes(s) ? j.of[j.w] : null, blind: on && j.blind.includes(s), pick: j.picks[s], picked: Object.keys(j.picks).map(Number) });
     if (j.kind === 'twins') Object.assign(job, { mark: on && !g.opts.chat ? j.marks[s] : null, place: on && g.opts.chat ? j.marks[s][0] : null, pick: j.picks[s], picked: Object.keys(j.picks).map(Number) });
     if (j.kind === 'scale') { const t = SCALES[j.t]; Object.assign(job, { t: t.t, lo: t.lo, hi: t.hi, num: on ? j.num[s] : null, row: j.row }); }
-    if (j.kind === 'caller') { const first = j.order[0]; Object.assign(job, { q: bad ? CALLS[j.t].e : mine ? CALLS[j.t].q : '', says: on ? j.says[s] : null, did: j.order, tip: bad && first != null && first !== s ? { s: first, text: j.says[first] } : null }); }
+    if (j.kind === 'caller') { const first = j.order[0]; Object.assign(job, { q: bad ? calls(g)[j.t].e : mine ? calls(g)[j.t].q : '', says: on ? j.says[s] : null, did: j.order, tip: bad && first != null && first !== s ? { s: first, text: j.says[first] } : null }); }
     if (j.kind === 'sync') Object.assign(job, { tries: j.tries, live: Object.keys(j.open?.at || {}).map(Number), rest: Math.max(0, j.rest - now), of: SYNC_TRIES });
   }
   const show = (x) => g.over || x === s || g.gone.includes(x) || (bad && echo(g, x));
@@ -414,6 +418,7 @@ export function awards(g) {
   const top = (k) => { const v = Math.max(...g.sum.map((x) => x[k])); return v > 1 ? g.sum.findIndex((x) => x[k] === v) : -1; };
   return [['did', 'Best hands'], ['lost', 'Nobody listens to'], ['stray', 'Presses everything']].map(([k, t]) => ({ t, s: top(k) })).filter((x) => x.s >= 0);
 }
+export const through = (g, s) => g.gone.includes(s); // whose game is over for good
 export function result(g) {
   if (!g.over) return null;
   const all = g.roles.map((_, s) => s);

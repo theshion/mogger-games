@@ -1,27 +1,70 @@
 # Mogger Games
 
-Blackout Run, Cutline, Hollow, Dead Air, Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini App and right in the group chat. Live tables for everyone, with each player's name and profile picture.
+Hide and seek, a team shooter and more big 3D games, Paw Heist, Dead Air, Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini App and right in the group chat. Live tables for everyone, with each player's name and profile picture.
 
 ![Mogger Games](public/img/home.jpg)
 
 | Game | Players | Modes |
 | --- | --- | --- |
-| Dead Air | 2 to 12 | Full night, Short night, Long night, Haunted, No ghost |
+| Paw Heist | 2 to 12 | Moon job, Ghost Ping, Quick grab, Gold rush |
+| Dead Air | 2 to 12 | Easy (4–12), Full night, Short night, Long night, Haunted, No ghost |
 | Uno | 2 to 8 | Classic, Stack, Chaos, Speed, Team 2v2 |
 | Ludo | 2 to 12 | Classic, Quick, Hunter, Team 2v2 |
 | Snakes & Ladders | 2 to 12 | Classic, Power-ups, Storm, Knockout |
 | Mafia | 5 to 16 | Classic, Simple, Chaos, Speed, Secret |
 | Hollow | 4 to 12 | Night shift, Short night, No power, Infected |
+| Last Alive | 1 to 30 | Full show, Short show, One life, Points |
+| No Respawn | 1 to 12 | Team elimination, Short match, Last one standing, Squads, Winner stays |
+| Act Natural | 1 to 16 | Full shoot, Short take, Last one hidden, Lights out |
 | Cutline | 1 to 30 | Full show, Short show, One life, Points |
-| Blackout Run | 1 to 8 | Three nights, One dare, Hot pursuit |
 
 - Quick match, private tables with a code and an invite link, or games against the computer
 - House rules and seconds a turn, chosen by the host
-- In groups: `/blackout`, `/cutline`, `/deadair`, `/uno`, `/ludo`, `/snakes`, `/mafia` post a table that stays up to date, `/top` shows the best players of the group
+- In groups: `/hide` (`/howto hide` explains it in Hinglish), `/respawn`, `/paw`, `/cutline`, `/deadair`, `/uno`, `/ludo`, `/snakes`, `/mafia` post a table that stays up to date, `/top` shows the leaderboard of the group and `/rank` the card of one person
 - Coins for finished games and a small store with things to take along to a Mafia table
-- XP, levels, streaks, weekly and all-time ranks, last games
+- A leaderboard that starts from zero every week, for each group, each game and everybody together, with trophies, coins and challenges. See [Ranks](#ranks)
 - Lost connection? Your seat waits, and after two missed turns the computer plays for you until you are back
+- On a computer everything works with the keyboard (arrows, Enter, Space, and the keys shown on the buttons) and with only a mouse. The big games take the whole screen there, because Telegram opens every app in a window with the shape of a phone; the button with the four corners goes back
 - The server rolls the dice and deals the cards, so nobody can cheat from their phone. Games survive a restart
+
+## Paw Heist
+
+![Ghost Ping gameplay from scouting to landing](docs/Paw-Heist-Gameplay.jpg)
+
+Send `/paw` in a group or pick Paw Heist → With friends in the Mini App. Share the table and start with 2–12 players. No microphone or typing is needed.
+
+Pick a vault privately, see anonymous headcounts, then tap again to stay for a bonus or switch planets. Each cat gets the listed gems unless too many land there, in which case everyone there gets zero. Unclaimed vaults build up extra loot. Highest total wins.
+
+In `/paw ghost`, arm Ghost Ping before choosing a vault to add a single fake contact to its scan. Each player can do this once per match. Only real landings count for scoring.
+
+## Ranks
+
+Every game with other people counts. A week ends on Sunday at 22:00 in India, then the winners get trophies and coins and everybody starts from zero again. There is a board for each group, one for each game, and one for everybody.
+
+| What you do | XP |
+| --- | --- |
+| Finish a game | 5 |
+| Each person who finishes behind you | 10 |
+| Win | 20 |
+| Finish ahead of the best placed person at the table | 20 extra |
+
+A longer game pays more, up to three times as much after 20 minutes. Whoever leaves gets nothing. Games against the computer count only for the level, and so do more than five games a day between the same two people.
+
+| Prizes of a week | 1st | 2nd | 3rd | 4th to 10th |
+| --- | --- | --- | --- | --- |
+| Everybody | 500 coins | 300 | 200 | 75 |
+| Your group | 150 coins | 100 | 50 | |
+| The best in a game | 100 coins | | | |
+
+The first three of a board and the best of each game also get a trophy, which stays in their profile. A board needs at least three people. Whoever is in several groups gets the coins of one of them, the best one.
+
+**In the app** the lobby shows who at the table is on the board, and after a game you see yourself climb. Tap anybody for their card: place, trophies, best games, and who finishes ahead when the two of you play. **Challenge** opens a table and calls them.
+
+**In a group** `/top` posts the leaderboard as a picture, also for one game (`/top uno`). `/rank` shows your own card, or somebody else's when you answer one of their messages. Under every finished game stands how the board looks now. Two hours before the week ends the bot says how close it is, and then it posts the winners.
+
+**In private** the bot writes when somebody pushes you out of a place among the first three (once a day at most), when you won something, and when somebody challenges you. One tap switches these messages off. In the profile everybody can also hide from the ranks.
+
+The points, prizes and names of the levels are in `public/js/ranks.js`.
 
 ## Put it on a server
 
@@ -38,63 +81,19 @@ Then in @BotFather: `/mybots` > your bot > Bot Settings > Configure Mini App > E
 
 ### Dead Air
 
-A game for people who sit in a voice chat together. You run a secret radio station at night, and every phone shows something different, so you win by talking. Each round is a small game: shout orders to each other, find your twin, line up secret numbers, guess who the others think of, press in the same second. One of you is secretly a ghost who wants the signal to die. Find out who, and vote.
+For your first game, open **Dead Air → Practice karo** in the Mini App. Three untimed examples teach you where to tap, with hints and retries. You can do this on your own.
 
-It can be played in the app, or right in the group chat with the buttons under the messages: roles, words and numbers open in a small window that only the person who tapped can see, so nobody has to start the bot first. If somebody at the table plays in the chat, everybody gets the rounds that work there. When a voice chat starts in a group that has played before, the bot suggests a game, at most once in 20 hours, and removes the message after a minute.
+In a Telegram group, send `/howto` for the Hinglish guide or `/deadair` to open **Easy**. Friends tap **Join**. With fewer than four people, the host can use **Add computer** to fill seats. Tap **Start**, then **My role** and **Ready**. Easy works with 4–12 players and has one Ghost. You can play the entire game with text and taps.
 
-## Blackout Run
+**Crew** wins by catching the Ghost or keeping the radio signal above zero for three rounds. **Ghost** wins if the signal runs out. Keep your role secret.
 
-![Eight runners on the street in Blackout Run](public/img/blackout.jpg)
+1. **Pick a name.** Pick the friend you think most people will choose. If more than half match, the signal goes up. Nobody gets voted out here.
+2. **Answer, then vote.** Read the question privately. The Ghost sees a missing word. In the group, tap **Show the question** and reply to the bot's message with a short answer. In the app, type in the answer box. Compare answers and tap the person you suspect, or **Skip**. A majority wins the vote, for example 3 of 4. Catch the Ghost and the game ends immediately. Picking a Crew member costs 15 signal.
+3. **Give a hint if the Ghost is still free.** Crew members give a clue without saying the word, then tap the word. In the group, use **Show my word** and reply to the round message with the clue so app players see it too. The Ghost tries to guess from the four choices. A correct guess drains signal.
 
-A live, third-person street chase for one to eight friends. Every night begins in the playground. Tap the bottle to give one member of the group the dare. The bottle rotates among connected human players before repeating. Solo players get the switch every night. Empty seats go to computer runners.
+![Dead Air Easy on mobile, from the first question to catching the Ghost](docs/Dead-Air-Easy.jpg)
 
-### Start a game
-
-- Send `/blackout` in a Telegram group. Open the table link and share it before the host starts. Late arrivals can watch.
-- In the Mini App choose **Blackout Run**, then **Quick match**, **With friends** or **Computer**. Use the table code for private games.
-- On a development machine run `npm ci` on Node 22.13 or newer, then `DEV=1 HOST=127.0.0.1 npm start`. Open [one seat](http://127.0.0.1:8080/?guest=Pilot) and [another](http://127.0.0.1:8080/?guest=Orbit) in separate tabs. Keep guest mode on loopback.
-- On an existing Docker VPS with the bot already set up, run the following in the repository. Keep the existing environment file and Docker volume.
-
-```bash
-git fetch origin
-git switch feature/survival-show
-git pull --ff-only origin feature/survival-show
-sudo ./games.sh restart
-```
-
-For a fresh install, clone with `git clone --branch feature/survival-show https://github.com/theshion/mogger-games` and follow the setup instructions above.
-
-| Telegram command | Format | Typical length |
-| --- | --- | --- |
-| `/blackout quick` | One dare | 45–55 seconds |
-| `/blackout` | Three nights | About 2 minutes 20 seconds |
-| `/blackout rush` | Hot pursuit, five nights with denser traffic and faster pursuit | About 4 minutes 20 seconds |
-
-### Controls and scoring
-
-Move with the stick or WASD / arrow keys. At the house, the chosen player approaches the marked box and taps **Cut power**. Others can run to a gold spark in the yard. Either successful task earns 8 points. Press E to spin or flip the switch on a keyboard. If the chosen player waits, the lights go out automatically in ten seconds without the switch bonus.
-
-The chase runs forward automatically. Steer around vans and jump over striped barriers with Space. Use Shift to dash, hold Q to look back and move out of the red warning strip before a flash. A gold spark speeds you up and earns 5 points. Each metre counts for 1. Crossing the line earns 30 plus 6 for each runner behind you. A hit costs 4. Being caught costs 25 once per night and gives you a burst of speed to get away. The first finisher starts a five-second closing window. The highest total wins. Ties go to more escapes, then the better final night score, then finish position and seat order.
-
-### Implementation and testing
-
-`server/games/blackout.js` owns the draw, timers, pursuit, flashes, course generation, pickups, collisions and finish order. The browser sends two bounded axes and three action bits. Both sides use `public/js/blackout/street.js` for 60 Hz movement. The server sends approximately 15 snapshots a second. The client predicts its own motion and interpolates remote runners. Shared rooms handle invites, reconnects, computer substitution, XP, coins, ranks and SQLite saves. When everyone disconnects the room clock pauses. A hard crash can roll the game back to the last 15-second checkpoint.
-
-The 3D view uses the local WebGL 2 renderer with instanced objects, baked street lighting, distance culling and adaptive pixel density. A Canvas overhead view keeps the same match interactive when WebGL 2 is unavailable. All assets are served by this app. Run `node --test test/blackout.test.js` for movement, invalid input, fair selection, hazards, scoring, bot matches, spectators, reconnect, process restart and leaving. Use `npm test` for the entire project.
-
-### Credits and reference research
-
-The creative reference was the short video supplied for this project. It shows a bottle in a playground, an outdoor switch, a blackout and a group sprint at night. Its original title and creator could not be verified. The video and its audio, avatars, usernames and captions are excluded from the game.
-
-Related research included MemeBlock’s *Ding Dong Ditch With Friends* animation, [Trari’s description of its doorbell sequence](https://trari.com/en/story/memeblock-j2l-57247/), the *Knock Knock* and *Spin n RUN!* Roblox experience descriptions, and the [Telegram Mini Apps documentation](https://core.telegram.org/bots/webapps). These references helped distinguish the bottle draw, doorbell prank and chase. This game uses a new neighbourhood, rules and scoring.
-
-| Files | Source |
-| --- | --- |
-| `public/js/blackout/scenery.js`, `world.js` | Original code-drawn playground, sand, bottle, chalk markings, swings, tower, trees, houses, breaker, lights, street, vans, barricades, finish, sky, fog, sparks and pursuit effects. |
-| `public/js/blackout/client.js`, `overhead.js`, `public/css/blackout.css` | Original controls, line icons, labels, results board and Canvas fallback. Existing app buttons, haptics and synthesized effects come from `public/js/ui.js`. No recorded soundtrack. |
-| `public/img/blackout.jpg`, `blackout-t.jpg`, `tile-blackout.jpg` | Original WebGL renders of the game’s street and runners, composed for the group post, resume card and game menu. |
-| `public/js/show/cast.js` | The project’s original Cutline character meshes, clothing, bibs, contact shadows and animation. |
-| Shared app resources | The existing grain texture, Onest, Big Shoulders and Space Mono fonts, Three.js 0.169.0 and Telegram bridge listed under Cutline art and software sources below. |
+For the original Full night send `/deadair classic`. Short night, Long night, Haunted and No ghost are still available. The longer games include tasks such as coordinating a radio desk and comparing secret numbers. If a player joins from the chat, the table uses only rounds that work with Telegram buttons and replies.
 
 ## Cutline
 
@@ -162,9 +161,67 @@ Run `npm test` for the full suite or `node --test test/cutline.test.js` for the 
 
 A night in an old hotel with 18 rooms, tunnels and long halls, in real time and only in the app: `/hollow` opens a table. Everybody walks around at once and does small jobs, but one guest (two from nine players on) is Hollow, with a ghost inside. It takes the others when nobody is looking, walks through mirrors, puts out the lights, locks doors and freezes the hotel. Whoever finds somebody on the floor reports it, then all talk and vote one person out. Whoever is taken goes on as a ghost: it flies through walls, finishes its work and knocks to warn the living. In Infected there are no votes, whoever is caught hunts too. After a taking the Hollow leaves black footprints for a few seconds. Computer players fill empty seats. The server knows where everybody stands and sends each phone only what its player can see, so a changed app does not help anybody.
 
+## Last Alive
+
+![Last Alive](public/img/last.jpg)
+
+A survival show in real 3D for up to 30 contestants, only in the app: `/last` opens a table. Ten arenas in one show: run while the searchlight is white and freeze when it turns red, cross a bridge of panels that may break, keep moving on tiles that fall, climb a silo while black water rises, pass on a mark before it goes off, jump over sweeping arms, remember signs, carry a key out of a dark maze with guards, pull a rope over a chasm on the beat, and be the last one on a roof that breaks apart in a storm. After each round some are out. They run on as ghosts, and the best of them come back to life.
+
+One person is enough to start: computer players fill the show up to 12, 20 or 30 contestants. A full show takes about 15 minutes, a short one about 9. The phone moves its own player at once and the server checks every step. The picture gets simpler by itself on slow phones.
+
+## No Respawn
+
+![No Respawn](public/img/respawn.jpg)
+
+A shooter in a desert city with one life a round, only in the app: `/respawn` opens a table. Whoever is out stays out until the next round, and the last team standing wins it. The first to five rounds wins the match, about 10 minutes; a short match goes to three. Between the rounds everybody picks a weapon, a tool and one of a few cards that change how they play for the rest of the match. A sand storm closes in on every fight, so nobody can hide for long. And a big sky lantern lowers a supply crate into the city: whoever reaches it first has 50 extra health, a full magazine and the tool back. When everybody fights alone or in squads there are two of them, in Winner stays none.
+
+The city is 352 by 352 metres and has eighteen places to fight in. In the middle lies the old town: a stepwell five storeys deep, a haveli, a bazaar, a walled garden, a dye yard, a cistern under the square and the rooftops. Around it are a fort, a railway station, a cotton mill, an old cinema, a fair with a giant wheel, a truck stop, a palace in a lake, the steps down to its water, an observatory, a caravan yard and the brick kilns. Eight weapons, seven tools and twenty cards are free for everybody from the start. In the two modes for the whole city, everybody alone or teams of three, the light goes from evening to night while the storm closes.
+
+| | Phone | Computer |
+| --- | --- | --- |
+| Walk, look | Left thumb, right thumb | W A S D or the arrows, mouse |
+| Fire | By itself when an opponent is in the cross, or the button | Left button |
+| Scope | Button, on the weapon that has one | Right button |
+| Jump, slide | Buttons | Space, Shift |
+| Tool, reload | Buttons | E, R |
+| Map, score, settings | Buttons at the top | M, Tab, O |
+| How fast the view turns | In the settings | − and + while you play, or in the settings |
+
+Only a mouse is enough too: the right button runs, the wheel jumps and slides. A click borrows the mouse and Esc gives it back. Where Telegram does not lend it, moving it aims just the same. The view turns only while the mouse moves, never by itself. Somebody whose health is gone lies down first and can be picked up by a teammate within a minute. Computer players leave people on the ground alone, only the two best levels shoot again after 15 seconds. The storm takes 2 health a second at first and up to 6 later, so whoever runs back in when it comes gets out alive.
+
+In the lobby everybody picks a team, and the host can move people, shuffle them or put all of them together. The two teams can be of any size, three friends against six computer players for example, and nobody has to be a computer player at all. Free places go to computer players, and the host says how good they are, all of them or each one: Easy, Normal, Hard or Unbeatable. The best ones react in a tenth of a second, hear steps and shots, aim at the head and run for cover to reload, but they never look through walls. Against a copy of a very good human being, with a fifth of a second to react and hardly a shot astray, they win about nine rounds in ten. `server/sides.js` keeps the teams, `GRADES` in `server/games/respawnbots.js` says what each level can do.
+
+How it runs: every phone moves its own player at once with the same rules as the server (`public/js/respawn/play.js`), and the server checks each step, each shot and each tool: speed, walls, ammunition, and where the target was at the moment of the shot. It takes 20 steps a second. The light of the city was worked out before by Blender and lies in pictures, so the phone only has to draw it. The city comes in seventeen parts: first the ones around the next place, the rest while people already play. What is near is drawn with all its small things and with fine light, what is far away gets simpler. On slow phones the picture gets simpler by itself. Every sound is worked out on the phone as well, and the places have their own: a tune at the fair, engines at the station, looms, water, fires, crickets at night. The first round waits until everybody has the city on the screen, 45 seconds at most.
+
+## Act Natural
+
+![Act Natural](public/img/act.jpg)
+
+Hide and seek on a film lot at night, for up to 16, only in the app: `/hide` opens a table. Hiders wear a green screen suit and turn into any thing they point at, from a bottle to a golf cart. The night crew looks for them with a torch and an air gun. Whatever a shot hits flies away, and if it was somebody, that person is caught and helps to seek from then on. Every second in hiding pays, a big thing pays more than a small one, and it pays best with the crew right beside you. Every 30 seconds, more often with few players, everybody in hiding whistles by itself and the crew hears from where. Places close one after the other, so nobody sits in one corner for ever. After a round everybody sees the three best hiding places, and at the end the winner stands on the stage of the TV studio.
+
+The lot is 220 by 220 metres and has sixteen places: a western street, a giant's desk, a tiny city, a moon base, a jungle temple, a diner, a cinema, a supermarket, a harbour, a prop house, a TV studio, an old manor, a workshop, the main gate, a canteen and a trailer park. There are 193 kinds of things. About 2,800 of them stand around, in every round in a different way, so learning the lot by heart does not help.
+
+| | Phone | Computer |
+| --- | --- | --- |
+| Walk, look | Left thumb, right thumb | W A S D or the arrows, mouse |
+| Become a thing, shoot | Tap it, or the big button | Left button |
+| Stand still | Let go, it lines up with the wall by itself | The same |
+| Turn as a thing | Buttons | Q and R, or the wheel |
+| Trick or tool | Button | E |
+| Whistle for extra points | Button | F |
+| Back to the green suit | Button | X |
+| Jump, crouch | Buttons | Space, Shift |
+| Map, score, settings | Buttons at the top | M, Tab, O |
+
+The phone can be held upright or on its side. Only a mouse is enough too: the right button walks. The view turns only while the mouse moves, and − and + change how fast.
+
+Hiders bring one trick along: a copy of themselves, a swap with another thing, darkness, a whistle from somewhere else, a dash or the jacket of the crew. The crew brings a tool: a boom mic, a megaphone, a wind machine, motion lights, a full drum or a head count. Full shoot has three rounds, about 16 minutes. Short take has two short rounds, Last one hidden is one long round, and in Lights out the halls are dark. One in three seeks. The game draws who hides and who seeks at the start of every round, whoever has sought the least comes first, and a strip of film stops at "You are a hider" or "You are a seeker". The host can switch that off in the lobby, and then people pick their sides themselves. Computer players take the free places: Easy, Normal, Hard or Unbeatable, all of them or each one. With twelve players and hiders of the level Normal, an Easy crew leaves a little more than half of them, a Normal one a quarter, a Hard one about one in seven, and an Unbeatable one next to nobody. Computer players only go by what they can see and hear, and they shoot at a lot of real things as well.
+
+How it runs: every phone moves its own player at once with the same rules as the server (`public/js/act/play.js`), and the server checks each step, each disguise and each shot: speed, walls, room to stand, distance and a free line of sight. A seeker's phone gets a hidden player as just another thing, and only from near by, so there is nothing to find in what it receives. The light was worked out before by Blender and lies in pictures. The lot comes in seventeen parts, the places around you first. Far away things are drawn simpler, and on slow phones the picture gets simpler by itself. All sounds are worked out on the phone.
+
 ### In a group
 
-`/play` opens a table with a code. People tap Join, send `/join`, or use the code in the app or in any other chat. `/invite` calls the people who played there before. Uno can be played with card stickers right in the chat, in the app, or both at the same table. Mafia can be played in the group too: roles and night moves come in private, the talking and the vote happen in the group, so everybody has to start the bot once first. Ludo and Snakes & Ladders open in the app. If several bots are in the group, pick commands from the `/` list or make this bot an admin, otherwise Telegram may not pass a bare `/play` on to it.
+`/play` opens a table with a code. People tap Join, send `/join`, or use the code in the app or in any other chat. `/invite` calls the people who played there before. Uno can be played with card stickers right in the chat, in the app, or both at the same table. Mafia can be played in the group too: roles and night moves come in private, the talking and the vote happen in the group, so everybody has to start the bot once first. Paw Heist, Ludo, Snakes & Ladders and the 3D games open in the app. If several bots are in the group, pick commands from the `/` list or make this bot an admin, otherwise Telegram may not pass a bare `/play` on to it.
 
 | Command | What it does |
 | --- | --- |
@@ -179,6 +236,8 @@ Already have a web server on ports 80 and 443? Put `LOCAL_PORT=8080` and `DOMAIN
 
 `./games.sh owner YOUR_ID` makes you the owner (send `/id` to the bot for the number). The owner can close any table: `/tables` in the private chat lists them all with buttons, `/close` works in every group, also with a game or a code, like `/close ludo`. Group admins can close and start the tables of their own group.
 
+`./games.sh boost ID` gives an account a head start in No Respawn: its weapon hits harder, fires and loads faster and helps with the aim, it takes half the damage, and it always sees the others, also through walls and on the map. Several IDs go one after another with spaces between them, `./games.sh boost off` takes it away again. The IDs stay in `.env` on your server. The numbers are in `ACE` in `public/js/respawn/play.js`.
+
 ### Selling coins for Telegram Stars
 
 Off unless you turn it on. Send `/id` to your bot, then add `OWNER_ID=your id` and `STARS=on` to `.env` and run `./games.sh restart`. The owner can give a payment back with `/refund`.
@@ -192,6 +251,6 @@ npm install && DEV=1 npm start   # http://localhost:8080/?guest=Ana  (another na
 npm test
 ```
 
-`server/games/` holds the rules, one file a game. `server/rooms.js` runs the tables, `server/telegram.js` is the bot, `server/chat.js` is Uno in the group chat, `server/town.js` is Mafia there, `server/airchat.js` is Dead Air there, `server/store.js` is the store, `public/` is the app. The pictures are drawn by the files in `tools/art/`. `DEV=1` lets anyone in without Telegram: never use it on a server.
+`server/games/` holds the rules, one file a game. `server/rooms.js` runs the tables, `server/telegram.js` is the bot, `server/chat.js` is Uno in the group chat, `server/town.js` is Mafia there, `server/airchat.js` is Dead Air there, `server/store.js` is the store, `public/` is the app. `server/rank.js` keeps the ranks, `server/podium.js` shows them in Telegram, and `server/painter.js` draws the pictures for that in a process of its own, so no game waits for them. The pictures are drawn by the files in `tools/art/`. `DEV=1` lets anyone in without Telegram: never use it on a server.
 
-Fonts: Onest, Syne, Anybody, Gasoek One, Pirata One, Big Shoulders, Space Mono, Doto, Instrument Serif and DSEG7, all under the SIL Open Font License. The people in Hollow were made from the base figure of [MakeHuman](https://github.com/makehumancommunity/makehuman), which is in the public domain (CC0). Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.
+Fonts: Onest, Syne, Anybody, Gasoek One, Pirata One, Big Shoulders, Space Mono, Doto, Instrument Serif, Archivo, League Gothic, Covered By Your Grace and DSEG7, all under the SIL Open Font License. The names in the bot's pictures also use Noto Sans in fifteen scripts, under the same license; see `server/fonts/LICENSE.txt`. The pictures are drawn with [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas), under the MIT License. The people in Hollow were made from the base figure of [MakeHuman](https://github.com/makehumancommunity/makehuman), which is in the public domain (CC0), and so were the contestant of Last Alive and the players of No Respawn and Act Natural. Its 3D is drawn with [three.js](https://threejs.org), under the MIT License; see `public/js/three.LICENSE.txt`. Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.

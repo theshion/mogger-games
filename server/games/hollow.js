@@ -430,6 +430,7 @@ export function speak(g, s, text) {
 }
 export const ready = () => false;
 export const forced = () => null;
+export const through = (g, s) => !g.opts.hunt && !g.alive[s]; // whose game is over for good
 export function result(g) {
   if (!g.over) return null;
   const hollow = g.opts.hunt ? g.first : list(g).filter((s) => bad(g, s)), rest = list(g).filter((s) => !hollow.includes(s));

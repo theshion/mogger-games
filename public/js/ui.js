@@ -17,12 +17,13 @@ export const fill = (el, ...kids) => el.replaceChildren(...kids.flat(3).filter((
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const PATHS = {
-  back: 'M15 5l-7 7 7 7', check: 'M5 12.500l4.500 4.500L19 7.500', close: 'M5 5l14 14M19 5L5 19', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14',
+  back: 'M15 5l-7 7 7 7', up: 'M12 19.500V5M6 11l6-6 6 6', down: 'M12 4.500V19M6 13l6 6 6-6', check: 'M5 12.500l4.500 4.500L19 7.500', close: 'M5 5l14 14M19 5L5 19', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14',
   play: 'M7 4.5v15l12-7.5z', rank: 'M4 20V11h5v9M9.500 20V4h5v16M15 20v-6h5v6', me: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4.500 20.500c1-4 4-5.500 7.500-5.500s6.500 1.500 7.500 5.500',
   say: 'M4 5h16v11H10l-5 4v-4H4z', sound: 'M4 9.500v5h3.500L12 19V5L7.500 9.500zM16 9c1.500 1.800 1.500 4.200 0 6M18.500 6.500c3 3.300 3 7.700 0 11', mute: 'M4 9.500v5h3.500L12 19V5L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5',
   rules: 'M5 4h11l3 3v13H5zM9 10h6M9 14h6', share: 'M12 15V4M8 7.500L12 3.500l4 4M6 12v8h12v-8', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', mix: 'M3 7h4l9 10h5M3 17h4l3-3.300M13 10.300L16 7h5M18.500 4.500L21 7l-2.500 2.500M18.500 14.500L21 17l-2.500 2.500',
   send: 'M4 12l16-7-6 16-3-7z', eye: 'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 9a3 3 0 100 6 3 3 0 000-6z', look: 'M10.500 4a6.500 6.500 0 100 13 6.500 6.500 0 000-13zM15.500 15.500L20.500 20.500', aim: 'M12 5a7 7 0 100 14 7 7 0 000-14zM12 2v5M12 17v5M2 12h5M17 12h5', store: 'M5 8h14l1 12.500H4zM8.500 10.500V7a3.500 3.500 0 017 0v3.500',
   bolt: 'M13.500 3L5 13.500h6L9.500 21 19 10.500h-6z', duo: 'M9 11a3.500 3.500 0 100-7 3.500 3.500 0 000 7zM2.500 20c.7-4 3.300-6 6.500-6s5.800 2 6.500 6M15.500 4.300a3.500 3.500 0 010 6.400M18 14.500c1.900 1 3 2.800 3.500 5.500', chip: 'M7 7h10v10H7zM10 10h4v4h-4zM9.500 3v4M14.500 3v4M9.500 17v4M14.500 17v4M3 9.500h4M3 14.500h4M17 9.500h4M17 14.500h4', star: 'M12 1l2.200 8.800L23 12l-8.800 2.200L12 23l-2.200-8.800L1 12l8.800-2.200z',
+  full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', small: 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5',
   skip: 'M12 3a9 9 0 100 18 9 9 0 000-18zM6 6l12 12', rev: 'M4 9h13l-4-4.500M20 15H7l4 4.500',
   hand: 'M8 11V5.500a1.500 1.500 0 013 0V10M11 10V4a1.500 1.500 0 013 0v6M14 10.500V6a1.500 1.500 0 013 0v7.500c0 4-2.300 7-6 7-2.800 0-4.300-1.200-5.600-3.600L3.600 13c-.6-1.700 1.400-2.700 2.500-1.300L8 14', bell: 'M12 4a5.500 5.500 0 015.500 5.500c0 5 2 6 2 7.500h-15c0-1.500 2-2.500 2-7.500A5.500 5.500 0 0112 4zM12 4V2.500M10 20.500h4', claw: 'M5 20C4 14 5 8 8.500 3.500M10.500 20.500c-1-6 0-12 3-17M16 20c-.7-5 .2-10 3.500-14.500', map: 'M3.500 6l5.500-2.500 6 2.500 5.500-2.500V18L15 20.500 9 18l-5.500 2.500zM9 3.500V18M15 6v14.500', call: 'M12 3l9.500 17h-19zM12 9.500v5M12 17.200h.01', lock: 'M6 11h12v9.500H6zM8.500 11V7.500a3.500 3.500 0 017 0V11', cold: 'M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M12 6l-2-2M12 6l2-2M12 18l-2 2M12 18l2 2', off: 'M9 18h6M10 21h4M8.500 14.500C6.500 13 5.500 11 5.500 9A6.500 6.500 0 0112 2.500 6.500 6.500 0 0118.500 9c0 2-1 4-3 5.500V16h-7zM3 3l18 18', mirror: 'M12 2.500c4 0 6 3.500 6 7.500s-2 8-6 8-6-4-6-8 2-7.500 6-7.500zM12 18v3.500M8.500 21.500h7M9.500 9.500l3-3.500', ghost: 'M5 20.500V10a7 7 0 0114 0v10.500l-2.300-2-2.400 2-2.300-2-2.300 2-2.400-2zM9.500 10v1.500M14.500 10v1.500', knock: 'M5 4h9v17H5zM11 12.500h.01M17.500 9l2.500-1.500M18 12.500h3M17.500 16l2.500 1.500',
   shield: 'M12 3l7.500 3v6c0 4.500-3 7.500-7.500 9-4.500-1.500-7.500-4.500-7.500-9V6z', pick: 'M5 5h14v14H5zM9 9h.01M15 15h.01M12 12h.01', double: 'M4 7l6 5-6 5zM12 7l6 5-6 5z', swap: 'M4 8h14l-3.500-3.500M20 16H6l3.500 3.500', freeze: 'M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9',
@@ -42,10 +43,11 @@ export function svg(markup, box) { // only for drawings made by the app itself
 
 const HUES = ['#c2281d', '#0c6b52', '#2343c4', '#a86a00', '#5b2a9d', '#2c6470', '#8f1f4f'];
 const nopic = new Set();
-export function ava(p, size, cls = '') {
+export function ava(p, size, cls = '', big = false) {
+  if (p.medal) cls += ` ring m${p.medal}`; // first to third of last week
   let n = 0; for (const c of p.key || '') n = (n * 31 + c.charCodeAt(0)) >>> 0;
   const el = h('div.ava', { cls, style: { ...(size ? { '--s': `${size}px` } : {}), '--c': HUES[n % HUES.length] } }, [...(p.name || '?').trim()][0]?.toUpperCase() || '?');
-  if (!nopic.has(p.key)) el.append(h('img', { src: p.bot ? `/img/bot-${p.key}.jpg` : `/a/${p.key}.jpg`, alt: '', draggable: 'false', onerror: (e) => { nopic.add(p.key); setTimeout(() => nopic.delete(p.key), 600000); e.target.remove(); } }));
+  if (!nopic.has(p.key)) el.append(h('img', { src: p.bot ? `/img/bot-${p.key}.jpg` : `/a/${p.key}${big ? '-b' : ''}.jpg`, alt: '', draggable: 'false', onerror: (e) => { nopic.add(p.key); setTimeout(() => nopic.delete(p.key), 600000); e.target.remove(); } }));
   return el;
 }
 
@@ -84,6 +86,7 @@ let ctx, on = true;
 try { on = localStorage.getItem('sound') !== 'off'; } catch { /* storage is blocked */ }
 export const soundOn = () => on;
 export function setSound(v) { on = v; try { localStorage.setItem('sound', v ? 'on' : 'off'); } catch { /* fine */ } }
+export const audio = () => (on && ctx?.state === 'running' ? ctx : null); // for games that make their own sounds
 addEventListener('pointerdown', () => { try { ctx ||= new AudioContext(); if (ctx.state === 'suspended') ctx.resume(); } catch { /* no audio */ } }, { capture: true });
 export function tone(f, t, len, vol = 0.12, type = 'triangle', to = f) {
   if (!on || ctx?.state !== 'running') return;
@@ -92,7 +95,7 @@ export function tone(f, t, len, vol = 0.12, type = 'triangle', to = f) {
   g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
   o.connect(g).connect(ctx.destination); o.start(at); o.stop(at + len + 0.02);
 }
-function noise(t, len, vol, freq, q = 1) {
+export function noise(t, len, vol, freq, q = 1) {
   const n = Math.ceil(ctx.sampleRate * len), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
   const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();

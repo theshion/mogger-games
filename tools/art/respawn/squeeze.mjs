@@ -1,0 +1,4 @@
+// The parts of the city, packed as small as they get: node squeeze.mjs folder-with-city-*.bin folder-for-the-phones. The server sends them as they are.
+import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { promisify } from 'node:util';
+const [from, to] = process.argv.slice(2), Z = zlib.constants, pack = promisify(zlib.brotliCompress); let a = 0, b = 0;
+await Promise.all(fs.readdirSync(from).filter((f) => /^(city-\d+|seen)\.bin$/.test(f)).map(async (f) => { const raw = fs.readFileSync(path.join(from, f)), out = await pack(raw, { params: { [Z.BROTLI_PARAM_QUALITY]: 11, [Z.BROTLI_PARAM_LGWIN]: 24, [Z.BROTLI_PARAM_SIZE_HINT]: raw.length } }); fs.writeFileSync(path.join(to, `${f}.br`), out); a += raw.length; b += out.length; })); console.log(`${a} bytes, packed ${b}`);

@@ -4,6 +4,7 @@ import { cfg, log } from './config.js';
 import * as db from './db.js';
 import { rooms } from './rooms.js';
 import { api, me, link, esc, photo, patient, sendTable } from './telegram.js';
+import { fit, standing, ranksKey } from './podium.js';
 import { isMafia, living, tally, winners } from './games/mafia.js';
 import { ROLES, MAFIA_HINT, WINS } from '../public/js/roles.js';
 
@@ -119,8 +120,8 @@ function post(room, kind, head, pic) {
   const f = feed(room);
   finishPost(f);
   const p = { kind, head: head ? `${head}\n\n` : '', pic, chat: room.chat.id, id: 0, timer: 0 };
-  p.text = p.head + (kind === 'end' ? endText(room) : texts[kind](room));
-  p.keys = kind === 'end' ? [[{ text: 'Play again', callback_data: `t:again:${room.code}:mafia`, style: 'success' }, { text: 'Store', url: botLink('store') }]] : keys[kind](room);
+  p.text = kind === 'end' ? fit(p.head + endText(room), standing(room)) : p.head + texts[kind](room);
+  p.keys = kind === 'end' ? [[{ text: 'Play again', callback_data: `t:again:${room.code}:mafia`, style: 'success' }], [ranksKey(room.chat.id), { text: 'Store', url: botLink('store') }]] : keys[kind](room);
   const { text, keys: buttons } = p;
   if (kind !== 'end') f.live = p;
   run(f, 'group', async () => { p.id = (pic ? await photo(room.chat.id, pic, text, buttons, room.chat.topic ? { message_thread_id: room.chat.topic } : {}) : await patient('sendMessage', here(room, { text, reply_markup: { inline_keyboard: buttons } }))).message_id; });

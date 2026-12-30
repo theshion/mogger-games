@@ -1,22 +1,43 @@
+import * as paw from './paw.js';
 import * as uno from './uno.js';
 import * as ludo from './ludo.js';
 import * as snakes from './snakes.js';
 import * as mafia from './mafia.js';
-import * as blackout from './blackout.js';
 import * as cutline from './cutline.js';
 import * as air from './air.js';
 
-export const GAMES = { air, uno, ludo, snakes, mafia };
-export const TITLES = { air: 'Dead Air', uno: 'Uno', ludo: 'Ludo', snakes: 'Snakes & Ladders', mafia: 'Mafia' };
-export const TIME = { air: 60, uno: 20, ludo: 20, snakes: 15, mafia: 60 }; // seconds a turn
+export const GAMES = { paw, air, uno, ludo, snakes, mafia };
+export const TITLES = { paw: 'Paw Heist', air: 'Dead Air', uno: 'Uno', ludo: 'Ludo', snakes: 'Snakes & Ladders', mafia: 'Mafia' };
+export const TIME = { paw: 12, air: 60, uno: 20, ludo: 20, snakes: 15, mafia: 60 }; // seconds a turn
 
-// Real-time games use their own clocks.
-Object.assign(GAMES, { hollow, cutline, blackout });
-Object.assign(TITLES, { hollow: 'Hollow', cutline: 'Cutline', blackout: 'Blackout Run' });
-Object.assign(TIME, { hollow: 45, cutline: 0, blackout: 0 });
+// Hollow runs in real time.
+Object.assign(GAMES, { hollow });
+Object.assign(TITLES, { hollow: 'Hollow' });
+Object.assign(TIME, { hollow: 45 });
+// Last Alive, too, in 3D. Its time is the number of contestants.
+Object.assign(GAMES, { last });
+Object.assign(TITLES, { last: 'Last Alive' });
+Object.assign(TIME, { last: 30 });
+// Cutline uses its own clock.
+Object.assign(GAMES, { cutline });
+Object.assign(TITLES, { cutline: 'Cutline' });
+Object.assign(TIME, { cutline: 0 });
+
+// No Respawn, a 3D shooter with one life a round. Its time is the number of players in the city.
+Object.assign(GAMES, { respawn });
+Object.assign(TITLES, { respawn: 'No Respawn' });
+Object.assign(TIME, { respawn: 10 });
+
+// Act Natural, hide and seek on a film lot. Its time is the number of players, too.
+Object.assign(GAMES, { act });
+Object.assign(TITLES, { act: 'Act Natural' });
+Object.assign(TIME, { act: 12 });
 
 // What the app needs to draw menus.
 export const catalog = Object.fromEntries(Object.entries(GAMES).map(([key, g]) => [key, {
-  title: TITLES[key], min: g.min, max: g.max, time: TIME[key], modes: g.modes, rules: g.rules, powers: g.POWERS, times: g.times, timeName: g.timeName, phased: g.phased, live: g.live,
+  title: TITLES[key], min: g.min, max: g.max, time: TIME[key], modes: g.modes, rules: g.rules, powers: g.POWERS, times: g.times, timeName: g.timeName, phased: g.phased, live: g.live, crowd: g.crowd, levels: g.levels, called: g.called, random: g.random,
 }]));
 import * as hollow from './hollow.js';
+import * as last from './last.js';
+import * as respawn from './respawn.js';
+import * as act from './act.js';

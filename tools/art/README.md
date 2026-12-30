@@ -1,6 +1,6 @@
 # How the pictures are made
 
-All art is drawn by these files. Only one thing comes from somewhere else: the bare body under the clothes in Hollow is the CC0 base figure of MakeHuman.
+All art is drawn by these files. Only one thing comes from somewhere else: the bare body under the clothes in Hollow, Last Alive, No Respawn and Act Natural is the CC0 base figure of MakeHuman.
 
 ```bash
 cd tools/art
@@ -36,6 +36,62 @@ python pack.py                                        # into public/img
 ```
 
 `Q=.14 SIZE=.5` in front of a command makes a quick, rough picture. `Q=.3 NOISE=.05` is good enough for the pictures with haze and takes a third of the time. The map is the same file the game walks on: after a change there, draw the hotel again.
+
+## Last Alive
+
+The arenas are made of the shapes in `public/js/lastmap.js` and get their look in `public/js/lastworld.js`. Only the suit of the contestants and three surfaces are files. The cover pictures are taken inside the game.
+
+```bash
+cd tools/art/last
+MH=../mh OUT=../out python contestant.py bake         # the suit, made for phones
+SUIT=../out python pack.py                            # suit and surfaces into public/img/last
+node photo.cjs ../out && python photo.py ../out       # cover, tile and background
+npx esbuild three-parts.js --bundle --minify --format=esm --target=es2020 --legal-comments=none --outfile=three.js # the parts of three.js the game uses, needs npm i three
+```
+
+## No Respawn
+
+The city is written down once, as shapes, in `public/js/respawn/map.js`; the game walks on them and the pictures are built from them. Blender (`pip install bpy embreex`) turns them into a mesh, leaves out what nobody can ever see, cuts the city into seventeen parts and works out the light for evening, dusk and night, which takes about an hour on four cores. The sky and the lamps are worked out apart and `light.py` adds them up: together the lamps would be hidden behind the noise of the sky. Parts that have not changed since the last time are not done again. `FONT` is the variable Archivo from [Google Fonts](https://fonts.google.com/specimen/Archivo) (`archivo.ttf`), which needs `pip install fonttools skia-pathops`.
+
+```bash
+cd tools/art/respawn
+export OUT=../out/ PY=python FONT=archivo.ttf MH=../mh
+./all.sh                                             # city, surfaces, skies, light, people and weapons into public/img/respawn
+python letters.py ../out/letters.json "No Respawn"    # the title as outlines
+LETTERS=../out/letters.json node photo.mjs ../out && python photo.py ../out   # cover, tile, icon and background
+```
+
+After a change in `map.js` build the city and its light again. `./all.sh quick` is enough for a first look (daylight only, a little grainy), and `python bake.py lamps 7 8` does two parts only.
+
+## Act Natural
+
+The lot is written down once, as shapes, in `public/js/act/map.js`, and the things in `props.js`; the game walks on them, and `lot.py` and `props1.py`/`props2.py` draw the same shapes with all their small parts. The signs, posters and surfaces are painted from numbers as well (`skins.py`, `pictures.py`). `bake.py` works out the light of the lamps and of the sky apart, about an hour on four cores for a clean picture, and `light.py` adds them up. `FONTS` is a folder with the typefaces of the signs, all from [Google Fonts](https://fonts.google.com) under the SIL Open Font License: `archivo.ttf`, `bungee.ttf`, `limelight.ttf`, `monoton.ttf`, `pacifico.ttf`, `rye.ttf`, `special-elite.ttf`, `tilt-neon.ttf`, and `league.ttf` and `mono.ttf` for the cover.
+
+```bash
+cd tools/art/act
+export OUT=../out/act PY=python MH=../mh FONTS=../fonts FONT=../fonts/archivo.ttf MESHOPT=node_modules/meshoptimizer
+./all.sh                                              # lot, things, surfaces, people and light into public/img/act
+for k in cover icon tile; do $PY poster.py $k ../out/act/poster 72; done   # the line-up, drawn by Cycles
+node views.mjs ../out/act/poster                      # the two backgrounds, taken inside the game
+$PY cover.py ../out/act/poster                        # glow, grain and the words, then into public/img
+```
+
+`far.mjs` draws the things that are far away: it takes the fine shapes of `near.bin` and leaves out corners with [meshoptimizer](https://github.com/zeux/meshoptimizer) (`npm i --no-save meshoptimizer`). `sheet.py`, `view.py` and `look.py` are only for looking at things, places and surfaces.
+
+## Ranks
+
+The hall with the three plinths, the dice heads in gold, silver and bronze and the six dice of the levels are built and lit in Blender by `ranks/hall.py`. The bot writes names, places and profile pictures into the empty windows (`server/painter.js`).
+
+```bash
+cd tools/art/ranks
+for k in hall poster card; do python hall.py $k ../out/ranks .5; done      # below .5 they come out smaller
+for m in gold silver bronze; do python hall.py trophy ../out/ranks .5 $m; done
+for n in 1 2 3 4 5 6; do python hall.py rank ../out/ranks .5 $n; done
+python pack.py ../out/ranks                           # into public/img/ranks and server/art
+python -I fonts.py ../fonts                           # Noto Sans into server/fonts, needs the unpacked @fontsource/noto-sans* packages
+```
+
+If a window in the hall moves, change its numbers in `server/painter.js` as well.
 
 The clock in the Dead Air cover uses `public/fonts/seg.woff2` (DSEG7).
 

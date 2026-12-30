@@ -191,6 +191,7 @@ export function view(g, s) {
 }
 export const seen = (e, s) => (e.cards ? { ...e, cards: e.s === s ? e.cards : undefined } : e);
 
+export const through = (g, s) => g.out.includes(s); // whose game is over for good
 export function result(g) {
   if (!g.over) return null;
   const score = (s) => g.hands[s].reduce((n, id) => n + points(id), 0);

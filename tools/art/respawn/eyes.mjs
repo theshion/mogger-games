@@ -1,0 +1,6 @@
+// Places from where the city is looked at: everywhere somebody can stand, and the camera behind and above them. node eyes.mjs > eyes.json
+import * as N from '../../../server/games/respawnnav.js'; import { PLACES, S } from '../../../public/js/respawn/map.js'; import { World, dice } from '../../../public/js/respawn/play.js';
+N.build(); const r = dice(5), w = new World(), out = []; for (let i = 0; i < N.count; i++) { if (r() > 0.3) continue; const p = [N.X[i], N.Y[i] + 1.5, N.Z[i]]; out.push(p); if (r() < 0.12) { const j = [p[0], p[1] + 1.5, p[2]]; if (w.open(p, j)) out.push(j); } const a = r() * 6.28, q = [p[0] + Math.sin(a) * 3, p[1] + 1.1, p[2] + Math.cos(a) * 3]; if (w.open(p, q)) out.push(q); }
+for (const p of PLACES) for (let i = 0; i < 40; i++) { const a = r() * 6.28, d = p.r * (0.4 + r() * 0.8), q = [p.x + Math.sin(a) * d, 10 + r() * 14, p.z + Math.cos(a) * d]; if (Math.abs(q[0]) < 174 && Math.abs(q[2]) < 174) out.push(q); }
+for (const s of S) if (s.spring) for (let i = 0; i < 24; i++) { const p = [(s.x0 + s.x1) / 2, s.y1 + 1.5, (s.z0 + s.z1) / 2], q = [p[0] + (r() - 0.5) * 9, p[1] + r() * 4.6, p[2] + (r() - 0.5) * 9]; if (w.open(p, q)) out.push(q); } // whom a cloth roof has thrown up
+process.stdout.write(JSON.stringify(out.map((p) => p.map((x) => +x.toFixed(2)))));

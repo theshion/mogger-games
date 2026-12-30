@@ -11,6 +11,7 @@ import { CARDS, COLOR_NAMES } from '../public/js/cards.js';
 import { api, me, link, esc, sendTable, tableText, patient } from './telegram.js';
 import * as town from './town.js';
 import { isAir } from './airchat.js';
+import { fit, standing, ranksKey } from './podium.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fail = (text) => { throw Object.assign(new Error(text), { shown: true }); };
@@ -96,6 +97,7 @@ function story(room, ev) {
 // One turn message at a time. Moves of the computer and of people in the app are collected
 // into the next one, because a group may only get about 20 messages a minute.
 const feeds = new Map();
+export const telling = (room) => feeds.has(room.code); // the end of this game comes as a message of its own
 const to = (room, body) => ({ chat_id: room.chat.id, parse_mode: 'HTML', ...(room.chat.topic ? { message_thread_id: room.chat.topic } : {}), ...body });
 const drop = (chat, id) => { if (id) api('deleteMessage', { chat_id: chat, message_id: id }).catch(() => {}); };
 
@@ -125,7 +127,7 @@ async function tell(room, f) {
   try {
     if (end) {
       feeds.delete(room.code); room.chat.turn = null; room.chat.done = true;
-      await api('sendMessage', to(room, { text: tableText(room), reply_markup: { inline_keyboard: [[{ text: 'Play again', callback_data: `t:again:${room.code}`, style: 'success' }]] } }));
+      await api('sendMessage', to(room, { text: fit(tableText(room), standing(room), 4096), reply_markup: { inline_keyboard: [[{ text: 'Play again', callback_data: `t:again:${room.code}`, style: 'success' }, ranksKey(room.chat.id)]] } }));
     } else if (room.humans().some((s) => s.chat)) {
       if (start && pack) await api('sendSticker', to(room, { sticker: pack.id[faceOf(room.g.pile[0])] })).catch((e) => log(e.message));
       const keys = [[{ text: 'Your cards', switch_inline_query_current_chat: '', style: 'primary' }], [{ text: 'Open in the app', url: link(`r_${room.code}`) }]];
@@ -194,17 +196,17 @@ async function ask(room, s, c, what, keys) {
 // ------------------------------------------------------------ buttons under the messages
 export const lobbyKeys = (room) => {
   const cb = (text, act, style) => ({ text, callback_data: `t:${act}:${room.code}`, ...(style ? { style } : {}) });
-  return [[...(room.seats.length < room.cap ? [cb('Join', 'join', 'primary')] : []), cb('Start', 'start', 'success')], [cb(`Mode: ${room.G.modes[room.mode].name}`, 'mode'), cb('Add computer', 'bot')], [{ text: 'Open in the app', url: link(`r_${room.code}`) }, inviteKey(room)], ...(isAir(room) && room.chat.name ? [[{ text: 'Voice chat', url: `https://t.me/${room.chat.name}?videochat` }]] : [])];
+  return [[...(room.seats.length < room.cap ? [cb('Join', 'join', 'primary')] : []), cb('Start', 'start', 'success')], [cb(`Mode: ${room.G.modes[room.mode].name}`, 'mode'), cb('Add computer', 'bot')], [{ text: 'Open in the app', url: link(`r_${room.code}`) }, inviteKey(room)], ...(isAir(room) && !room.opts.easy && room.chat.name ? [[{ text: 'Voice chat', url: `https://t.me/${room.chat.name}?videochat` }]] : [])];
 };
 export const inviteKey = (room) => ({ text: 'Invite', url: `https://t.me/share/url?url=${encodeURIComponent(link(`r_${room.code}`))}&text=${encodeURIComponent(`Come and play ${TITLES[room.game]}. Table code: ${room.code}`)}` });
 
 const acts = {
   async join(room, user) { const was = room.seatOf(user.uid) >= 0; await sit(room, user); return was ? 'You are at the table' : 'You are in'; },
-  start(room, user) { seated(room, user); lobby(room, user, { t: 'start' }); return 'Here we go'; },
-  bot(room, user) { lobby(room, user, { t: 'bot' }); return 'A computer player sits down'; },
-  mode(room, user) {
+  start(room, user, may) { seated(room, user); lobby(room, user, { t: 'start' }, may); return 'Here we go'; },
+  bot(room, user, may) { lobby(room, user, { t: 'bot' }, may); return 'A computer player sits down'; },
+  mode(room, user, may) {
     const list = Object.keys(room.G.modes).filter((k) => (room.G.modes[k].seats || 99) >= room.humans().length), next = list[(list.indexOf(room.mode) + 1) % list.length];
-    lobby(room, user, { t: 'opts', mode: next });
+    lobby(room, user, { t: 'opts', mode: next }, may);
     return `${room.G.modes[next].name}: ${room.G.modes[next].about}`;
   },
   async again(room, user) {
@@ -224,8 +226,8 @@ export async function sit(room, user) {
 }
 export const isOwner = (uid) => !!cfg.owner && uid === cfg.owner; // OWNER_ID in .env, may close any table anywhere
 const isAdmin = async (chat, uid) => isOwner(uid) || ['creator', 'administrator'].includes((await api('getChatMember', { chat_id: chat, user_id: uid }).catch(() => null))?.status);
-// A group admin at the table does not have to wait for the host.
-async function adminTakes(room, user) { if (room.phase === 'lobby' && room.host !== user.uid && !room.away && room.seatOf(user.uid) >= 0 && await isAdmin(room.chat.id, user.uid)) room.host = user.uid; }
+// A group admin at the table does not have to wait for the host, who stays the host.
+const adminMay = async (room, user) => room.phase === 'lobby' && room.host !== user.uid && !room.away && room.seatOf(user.uid) >= 0 && isAdmin(room.chat.id, user.uid);
 const seated = (room, user) => { if (room.seatOf(user.uid) < 0) fail('Join the table first'); };
 function finishPick(room, user, more) {
   const p = room.pick;
@@ -240,8 +242,7 @@ export async function tap(q) {
   try {
     if (!room || !Object.hasOwn(acts, act) || room.chat?.id !== q.message?.chat.id) fail('This table is closed, send /play for a new one');
     const user = db.login(q.from);
-    if (['start', 'bot', 'mode'].includes(act)) await adminTakes(room, user);
-    text = await acts[act](room, user, arg);
+    text = await acts[act](room, user, ['start', 'bot', 'mode'].includes(act) ? await adminMay(room, user) : arg);
   } catch (e) { if (e.constructor !== Error) log(e.stack); bad = true; url = e.url; text = e.constructor === Error ? e.message : 'Something went wrong'; }
   return api('answerCallbackQuery', { callback_query_id: q.id, ...(url ? { url } : { text, show_alert: bad }) });
 }
@@ -288,8 +289,7 @@ const commands = {
   async start(m, user) {
     const room = openHere(m.chat.id).find((r) => r.phase === 'lobby' && r.seatOf(user.uid) >= 0);
     if (!room) fail('Join a table first, or send /play to open one');
-    await adminTakes(room, user);
-    lobby(room, user, { t: 'start' });
+    lobby(room, user, { t: 'start' }, await adminMay(room, user));
   },
   leave(m, user) {
     const room = openHere(m.chat.id).find((r) => r.seatOf(user.uid) >= 0);
@@ -308,7 +308,7 @@ const commands = {
   skipturn(m, user) { const room = openHere(m.chat.id).find((r) => r.phase === 'play' && r.seatOf(user.uid) >= 0); if (!room) fail('You are not playing here'); room.skip(user.uid); },
   async close(m, user, arg) {
     let list = openHere(m.chat.id);
-    const want = arg.toLowerCase() === 'deadair' ? 'air' : arg.toLowerCase();
+    const want = { deadair: 'air', hide: 'act' }[arg.toLowerCase()] || arg.toLowerCase();
     if (want) list = list.filter((r) => r.game === want || r.code.toLowerCase() === want);
     let room = list.find((r) => r.host === user.uid) || list.find((r) => r.away && r.seatOf(user.uid) >= 0);
     if (!room && list.length && await isAdmin(m.chat.id, user.uid)) {
@@ -321,7 +321,7 @@ const commands = {
   },
 };
 Object.assign(commands, { begin: commands.start });
-export const modesText = () => Object.entries(GAMES).map(([g, G]) => `<b>${esc(TITLES[g])}</b>\n<blockquote>${Object.entries(G.modes).map(([k, x]) => `<b>${esc(x.name)}</b> ${esc(x.about)}\n<code>/${g} ${k}</code>`).join('\n')}</blockquote>`).join('\n');
+export const modesText = () => Object.entries(GAMES).map(([g, G]) => `<b>${esc(TITLES[g])}</b>\n<blockquote>${Object.entries(G.modes).map(([k, x]) => `<b>${esc(x.name)}</b> ${esc(x.about)}\n<code>/${{ air: 'deadair', act: 'hide' }[g] || g} ${k}</code>`).join('\n')}</blockquote>`).join('\n');
 
 export async function command(name, arg, m) {
   if (!Object.hasOwn(commands, name)) return false;

@@ -32,10 +32,23 @@ async function player(n, start, init) {
   return p;
 }
 
+// Two people in the app finish a game of Uno.
+async function playOut(a, b) {
+  let seq = -1;
+  for (const end = Date.now() + 50000; Date.now() < end && a.room.phase === 'play';) {
+    const p = a.room.g.turn === a.room.you ? a : b, g = p.room.g;
+    if (p.room.seq !== a.room.seq || a.room.seq === seq || p.room.phase !== 'play') { await new Promise((r) => setTimeout(r, 4)); continue; }
+    seq = a.room.seq; const c = g.can[0];
+    p.send({ t: 'move', m: c != null ? { a: 'play', c, k: 'r' } : g.drawn != null ? { a: 'pass' } : { a: 'draw' } });
+    await until(() => a.room.seq > seq);
+    await new Promise((r) => setTimeout(r, 90));
+  }
+}
+
 before(async () => {
   api = http.createServer(async (q, r) => {
     let raw = ''; for await (const c of q) raw += c;
-    const m = q.url.split('/').pop(); let b = {}; try { b = JSON.parse(raw); } catch { b = { raw }; }
+    const m = q.url.split('/').pop(); let b = {}; try { b = JSON.parse(raw); } catch { b = { raw }; for (const [, k, v] of raw.matchAll(/name="(\w+)"\r\n\r\n([\s\S]*?)\r\n--/g)) b[k] = /^(-?\d+|true|false|[[{][\s\S]*)$/.test(v) ? JSON.parse(v) : v.replace(/\r\n/g, '\n'); }
     let result = true;
     if (m === 'getUpdates') { for (let i = 0; i < 20 && !updates.length; i++) await new Promise((x) => setTimeout(x, 25)); if (r.destroyed) return; /* asked by the server that was just stopped */ result = updates.splice(0); } else calls.push([m, b]);
     if (m === 'sendChatAction' && b.chat_id === 65 && !started) { r.setHeader('content-type', 'application/json'); return r.end('{"ok":false,"error_code":403,"description":"Forbidden: bot can\'t initiate conversation with a user"}'); }
@@ -64,6 +77,30 @@ test('Hollow in a group: a table that opens in the app, and in every menu', asyn
   for (const [, b] of calls.filter(([m]) => m === 'setMyCommands')) assert.ok(JSON.stringify(b).includes('hollow'));
 });
 
+test('Last Alive in a group: one person is enough, and it is in every menu', async () => {
+  const say = (text, chat = { id: -310, type: 'supergroup' }) => updates.push({ update_id: id++, message: { message_id: 7, chat, from: { id: 78, first_name: 'Zoya' }, text } });
+  say('/last quick'); const [, t] = await until(() => calls.find(([m, b]) => m === 'sendPhoto' && JSON.stringify(b).includes('-310')));
+  const all = JSON.stringify(t); assert.match(all, /Last Alive/); assert.match(all, /Short show/); assert.match(all, /0 of 30/); assert.match(all, /startapp=r_/);
+  say('/help'); const text = await until(() => calls.map((c) => JSON.stringify(c)).find((c) => c.includes('-310') && c.includes('Pick a game'))); assert.match(text, /new:last:classic/); assert.match(text, /Last Alive, (Cutline, )?Hollow/);
+});
+
+test('No Respawn in a group: a table with its picture, and it is in every menu', async () => {
+  const say = (text, chat = { id: -320, type: 'supergroup' }) => updates.push({ update_id: id++, message: { message_id: 8, chat, from: { id: 79, first_name: 'Kabir' }, text } });
+  say('/respawn squads'); const [, t] = await until(() => calls.find(([m, b]) => m === 'sendPhoto' && JSON.stringify(b).includes('-320')));
+  const all = JSON.stringify(t); assert.match(all, /No Respawn/); assert.match(all, /Squads/); assert.match(all, /0 of 12/); assert.match(all, /startapp=r_/);
+  say('/help'); const text = await until(() => calls.map((c) => JSON.stringify(c)).find((c) => c.includes('-320') && c.includes('Pick a game'))); assert.match(text, /new:respawn:classic/); assert.match(text, /No Respawn, Last Alive/);
+  for (const [, b] of calls.filter(([m]) => m === 'setMyCommands')) assert.ok(JSON.stringify(b).includes('respawn'));
+});
+
+test('Act Natural in a group: a table with its picture, and it is in every menu', async () => {
+  const say = (text, chat = { id: -330, type: 'supergroup' }) => updates.push({ update_id: id++, message: { message_id: 9, chat, from: { id: 80, first_name: 'Arjun' }, text } });
+  say('/hide quick'); const [, t] = await until(() => calls.find(([m, b]) => m === 'sendPhoto' && JSON.stringify(b).includes('-330')));
+  const all = JSON.stringify(t); assert.match(all, /Act Natural/); assert.match(all, /Short take/); assert.match(all, /0 of 16/); assert.match(all, /startapp=r_/);
+  say('/help'); const text = await until(() => calls.map((c) => JSON.stringify(c)).find((c) => c.includes('-330') && c.includes('Pick a game'))); assert.match(text, /new:act:classic/); assert.match(text, /Act Natural/);
+  for (const [, b] of calls.filter(([m]) => m === 'setMyCommands')) assert.ok(JSON.stringify(b).includes('hide'));
+  say('/howto hide'); const how = await until(() => calls.map((c) => JSON.stringify(c)).find((c) => c.includes('-330') && c.includes('Chhupo ya dhundho'))); assert.match(how, /new:act:classic/); say('/howto'); await until(() => calls.map((c) => JSON.stringify(c)).find((c) => c.includes('-330') && c.includes('Practice karo') && c.includes('new:air:easy')));
+});
+
 test('only logins signed by Telegram are accepted', async () => {
   const good = login(5);
   assert.equal(verify(good, TOKEN).user.id, 5);
@@ -72,6 +109,7 @@ test('only logins signed by Telegram are accepted', async () => {
   assert.equal(verify(good, ''), null);
   assert.equal(verify(good, TOKEN, Date.now() / 1000 + 3 * 86400), null);
   for (const bad of ['', 'hash=00', good.replace(/hash=\w+/, 'hash=zz')]) { const p = await player(0, '', bad); assert.ok(p.last('login')); assert.equal(p.last('ready'), undefined); }
+  const [a, b] = [await player(1), await player(2)]; assert.match(a.last('ready').build, /^[\w-]{10}$/); assert.equal(a.last('ready').build, b.last('ready').build, 'an app that stays open loads itself again when this changes');
 });
 
 test('pages, headers and pictures', async () => {
@@ -93,16 +131,11 @@ test('friends share a table, play it out and nobody sees another hand', { timeou
   assert.equal(a.room.g.hand.length, 7); assert.notDeepEqual(a.room.g.hand, b.room.g.hand);
   assert.ok(!JSON.stringify(b.room).includes(JSON.stringify(a.room.g.hand)));
   const off = a.room.g.turn === a.room.you ? b : a; off.send({ t: 'move', m: { a: 'draw' } }); await until(() => off.last('err'));
-  let seq = -1;
-  for (const end = Date.now() + 50000; Date.now() < end && a.room.phase === 'play';) {
-    const p = a.room.g.turn === a.room.you ? a : b, g = p.room.g;
-    if (p.room.seq !== a.room.seq || a.room.seq === seq || p.room.phase !== 'play') { await new Promise((r) => setTimeout(r, 4)); continue; }
-    seq = a.room.seq; const c = g.can[0];
-    p.send({ t: 'move', m: c != null ? { a: 'play', c, k: 'r' } : g.drawn != null ? { a: 'pass' } : { a: 'draw' } });
-    await until(() => a.room.seq > seq);
-    await new Promise((r) => setTimeout(r, 90));
-  }
-  assert.equal(a.room.phase, 'end'); assert.equal(a.room.result[0].place, 1); assert.ok(a.room.xp + b.room.xp >= 60); a.send({ t: 'top', span: 'week' }); assert.equal((await until(() => a.last('top'))).list.length, 2);
+  await playOut(a, b);
+  assert.equal(a.room.phase, 'end'); assert.equal(a.room.result[0].place, 1);
+  const [w, l] = a.room.result[0].seats.includes(a.room.you) ? [a, b] : [b, a]; await until(() => w.room.xp && l.room.xp);
+  assert.ok(w.room.xp >= 35 && l.room.xp >= 5 && w.room.xp > l.room.xp); assert.deepEqual([w.room.how.beat, w.room.how.win, l.room.how.beat], [1, true, 0]); assert.deepEqual([w.room.climb.now, l.room.climb.now, l.room.climb.next.name], [1, 2, w.last('ready').me.name]);
+  l.send({ t: 'board' }); const d = await until(() => l.last('board')); assert.deepEqual([d.list.length, d.people, d.me.place, d.chat, d.span], [2, 2, 2, '', 'week']); assert.equal(d.leaders.uno.name, d.list[0].name); assert.ok(d.ends > 0);
   a.ws.close(); b.ws.close();
 });
 
@@ -142,9 +175,8 @@ test('the bot answers in private chats and inline', async () => {
   calls.length = 0;
   const dm = (text) => updates.push({ update_id: id++, message: { message_id: 1, chat: { id: 41, type: 'private' }, from: { id: 41, first_name: 'A' }, text } });
   dm('/start'); dm('/start r_ABCDE'); dm('/uno'); dm('/top'); dm('hello'); updates.push({ update_id: id++, inline_query: { id: '9', from: { id: 41 }, query: '' } });
-  await until(() => calls.length >= 5);
+  for (const answer of [/start=r_ABCDE/, /start=o_uno/, /startapp=g_snakes_/, /<b>Everyone<\/b> · week 1/]) await until(() => answer.test(JSON.stringify(calls))); // the board is a picture and comes later than the rest
   const all = JSON.stringify(calls);
-  assert.match(all, /start=r_ABCDE/); assert.match(all, /start=o_uno/); assert.match(all, /startapp=g_snakes_/);
   assert.ok(!all.includes(TOKEN));
 });
 
@@ -298,6 +330,51 @@ test('one table for each game in a group, a second request sits down at the firs
   say(91, '/close'); await note(/closed/);
 });
 
+test('whoever opened the table is the host, no matter who sits down first', { timeout: 30000 }, async () => {
+  calls.length = 0;
+  const gc = { id: -1007777, type: 'supergroup' }, say = (n, text) => updates.push({ update_id: id++, message: { message_id: ++mid, chat: gc, from: who(n), text } });
+  const at = () => [...new Set([...JSON.stringify(calls.filter(([, b]) => b.chat_id === gc.id)).matchAll(/startapp=r_([A-Z0-9]{5})/g)].map((x) => x[1]))]; // tables of earlier tests may still be talking
+  for (const [k, game] of [[0, 'hide'], [1, 'ludo'], [2, 'last'], [3, 'respawn']]) {
+    const [mine, first, late] = [120, 121, 122].map((n) => n + 10 * k); say(mine, `/${game}`); const code = await until(() => at()[k]);
+    const b = await player(first, `r_${code}`); await until(() => b.room); assert.equal(b.room.host, false, 'sat down first'); assert.equal(b.room.boss, `P${mine}`); assert.ok(!b.room.seats[0].host);
+    b.send({ t: 'start' }); assert.match((await until(() => b.last('err'))).text, /Only the host/);
+    await until(() => calls.some(([m, x]) => m === 'editMessageCaption' && x.caption.includes(`Tap join, P${mine} starts the game`)), 6000);
+    const a = await player(mine, `r_${code}`); await until(() => a.room?.seats.length === 2); assert.equal(a.room.host, true); assert.deepEqual(a.room.seats.map((s) => s.host), [false, true]); assert.equal(a.room.boss, undefined);
+    // Goes out and comes back: another host meanwhile, and then the first one again.
+    a.send({ t: 'leave' }); await until(() => b.room.host); const c = await player(late, `r_${code}`); await until(() => c.room); assert.equal(c.room.host, false);
+    a.send({ t: 'join', code }); await until(() => b.room.seats.length === 3 && !b.room.host); await until(() => a.room.seats.length === 3 && a.room.host);
+    a.send({ t: 'start' }); await until(() => c.room.phase === 'play'); for (const p of [a, b, c]) { p.send({ t: 'leave' }); p.ws.close(); }
+  }
+  // Shared into a chat: the table belongs to whoever shared it, also if somebody else opens it first.
+  updates.push({ update_id: id++, inline_query: { id: 'share', from: who(170), query: '', chat_type: 'group' } });
+  const [, g, code] = /g_(uno)_([A-Z0-9]{8})/.exec(JSON.stringify(await until(() => sent('answerInlineQuery', (b) => b.inline_query_id === 'share'))));
+  const b = await player(171, `g_${g}_${code}`); await until(() => b.room); assert.equal(b.room.host, false); const a = await player(170, `g_${g}_${code}`); await until(() => a.room?.host); assert.equal(b.room.host, false);
+  for (const p of [a, b]) p.ws.close();
+});
+
+test('ranks: standings under a game played in the app, the board behind a button of the group, a card, a challenge', { timeout: 70000 }, async () => {
+  calls.length = 0;
+  const gc = { id: -1008888, type: 'supergroup', title: 'Night & Owls' }, say = (n, text) => updates.push({ update_id: id++, message: { message_id: ++mid, chat: gc, from: who(n), text } }), post = (f) => calls.findLast(([m, b]) => m === 'sendPhoto' && b.chat_id === gc.id && f(b))?.[1];
+  say(201, '/uno'); const table = await until(() => post((b) => /Table code/.test(b.caption))), code = /<code>([A-Z0-9]{5})<\/code>/.exec(table.caption)[1], a = await player(201, `r_${code}`), b = await player(202, `r_${code}`);
+  await until(() => a.room?.host && a.room.seats.length === 2); a.send({ t: 'start' }); await until(() => a.room.phase === 'play' && b.room.phase === 'play'); await playOut(a, b); assert.equal(a.room.phase, 'end');
+  const end = await until(() => post((x) => / won</.test(x.caption))); assert.match(end.caption, /<b>Night &amp; Owls<\/b> · week 1\n<blockquote><b>1<\/b> {2}P20\d &lt;b&gt; · \d+ XP {2}\+\d+\n<b>2<\/b>/); assert.ok(end.disable_notification); assert.ok(await until(() => sent('deleteMessage', (x) => x.chat_id === gc.id)));
+  const [again, ranks] = end.reply_markup.inline_keyboard[0], key = /startapp=b_([0-9a-f]{12})$/.exec(ranks.url)[1]; assert.equal(again.callback_data, 'new:uno:classic');
+  // Somebody who never played there comes through that button and sees the board, others do not.
+  const c = await player(203, `b_${key}`), x = await player(204, `p_${a.key}`); assert.equal((await until(() => c.last('go'))).chat, key); assert.equal((await until(() => x.last('go'))).who.key, a.key);
+  c.send({ t: 'board', chat: key }); const d = await until(() => c.last('board')); assert.deepEqual([d.title, d.list.length, d.me], ['Night & Owls', 2, null]); assert.deepEqual(d.groups, [{ key, title: 'Night & Owls' }]); assert.deepEqual([d.latest.length, d.leaders.uno.key], [1, d.list[0].key]);
+  x.send({ t: 'board', chat: key }); assert.match((await until(() => x.last('err'))).text, /people who play in that group/); x.send({ t: 'board', chat: 'nobodyatall1' }); x.send({ t: 'board', span: 'past' }); assert.deepEqual((await until(() => x.last('board'))).past, []);
+  a.send({ t: 'who', key: b.key }); const card = await until(() => a.last('who')); assert.deepEqual([card.name, card.here, card.board, card.duel.won + card.duel.lost, card.games[0].game], [b.last('ready').me.name, true, '', 1, 'uno']);
+  a.send({ t: 'who', key: b.key, chat: key }); const near = await until(() => a.last('who') !== card && a.last('who')); assert.deepEqual([near.board, near.place], ['Night & Owls', d.list.find((u) => u.key === b.key).place], 'the place on the board that is open');
+  x.send({ t: 'who', key: b.key, chat: key }); assert.equal((await until(() => x.last('who'))).board, '', 'the name of a group is only for people who play there');
+  // A challenge: in the app at once, from the bot when they are not there, and not every minute.
+  for (const p of [a, b]) p.send({ t: 'leave' }); c.send({ t: 'dare', key: a.key, game: 'ludo' }); const got = await until(() => a.last('dared')); assert.deepEqual([got.game, got.from.key, got.code], ['ludo', c.key, (await until(() => c.room)).code]); assert.equal((await until(() => c.last('asked'))).ok, true);
+  c.send({ t: 'leave' }); c.send({ t: 'dare', key: a.key, game: 'uno' }); assert.match((await until(() => c.last('err'))).text, /ten minutes/);
+  b.ws.close(); await new Promise((r) => setTimeout(r, 100)); c.send({ t: 'dare', key: b.key, game: 'uno' }); assert.match((await until(() => sent('sendMessage', (m) => m.chat_id === 202 && /challenges you/.test(m.text)))).text, /P203 &lt;b&gt; challenges you<\/b>\nUno/);
+  a.send({ t: 'quiet', on: true }); await until(() => a.last('me')?.me?.quiet || a.last('me')?.quiet); x.send({ t: 'dare', key: a.key, game: 'uno' }); await until(() => /does not take challenges/.test(x.last('err').text));
+  say(202, '/top'); const [, top] = await until(() => calls.find(([m, y]) => m === 'sendPhoto' && y.raw?.includes('ranks.jpg'))); assert.match(top.caption, /<b>Night &amp; Owls<\/b> · week 1\n<b>P20\d &lt;b&gt;<\/b> leads by \d+ XP\./); assert.match(top.caption, /<b>P202<\/b> is (1st|2nd)/); assert.equal(top.reply_markup.inline_keyboard[1][0].text, 'Open the ranks');
+  for (const p of [a, c, x]) p.ws.close();
+});
+
 test('a host who went away: somebody else takes over, an old table makes room for a new one', { timeout: 40000 }, async () => {
   process.env.HOST_AWAY = '900'; await halt(); await boot();
   try {
@@ -308,14 +385,14 @@ test('a host who went away: somebody else takes over, an old table makes room fo
     say(101, '/deadair'); const code = await until(() => codes()[0]);
     assert.equal((await press(102, `t:join:${code}`)).text, 'You are in');
     assert.match((await press(102, `t:bot:${code}`)).text, /Only the host/);
-    // A group admin at the table need not wait.
-    await press(109, `t:join:${code}`); await press(109, `t:bot:${code}`);
-    assert.match((await press(101, `t:bot:${code}`)).text, /Only the host/);
+    // A group admin at the table need not wait, and the host stays the host.
+    await press(109, `t:join:${code}`); assert.match((await press(109, `t:bot:${code}`)).text, /sits down/);
+    assert.match((await press(101, `t:bot:${code}`)).text, /sits down/); assert.match((await press(102, `t:bot:${code}`)).text, /Only the host/);
     await rest(1000);
     assert.match((await press(103, `t:bot:${code}`)).text, /Join the table first/);
     say(104, '/deadair'); await until(() => sent('sendMessage', (b) => /The host is away, so you are the host now/.test(b.text)));
-    assert.match((await press(101, `t:start:${code}`)).text, /Only the host/, 'the first host has to wait now');
-    await press(104, `t:bot:${code}`); assert.equal(codes().length, 1);
+    assert.match((await press(104, `t:bot:${code}`)).text, /sits down/); assert.match((await press(101, `t:bot:${code}`)).text, /sits down/, 'who opened the table is back');
+    assert.match((await press(104, `t:bot:${code}`)).text, /Only the host/); assert.equal(codes().length, 1);
     await rest(1000);
     assert.equal((await press(102, `t:start:${code}`)).text, 'Here we go', 'anybody at the table, after two minutes');
     // Nobody touched this one for a long time.
