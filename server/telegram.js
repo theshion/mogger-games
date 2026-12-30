@@ -161,12 +161,12 @@ hooks.changed = (room, ev) => {
 const HOME_TEXT = '<b>Mogger Games</b>\n\nPaw Heist, Dead Air, Uno, Ludo, Snakes & Ladders and Mafia with your friends, live, right here in Telegram.\n\n<blockquote><b>In a group:</b> Send /play and pick a game\n<b>With friends:</b> Share your table link\n<b>Alone:</b> Quick match or the computer</blockquote>'.replace('Snakes & ', 'Snakes &amp; ');
 const GROUP_TEXT = '<b>Mogger Games</b>\n\n<blockquote>/play Pick a game\n/join Join the table\n/begin Start the game\n/invite Call people to the table\n/modes All games and modes\n/top Best in this group</blockquote>\n\nDead Air, Uno and Mafia run right here in the chat and in the app. Paw Heist (/paw), Ludo and Snakes &amp; Ladders open in the app. Dead Air samjho /howto · Khelo /deadair easy. Hide and seek samjho /howto hide · Khelo /hide';
 const HIDE_TEXT = ['<b>Act Natural · Chhupo ya dhundho</b>',
-  'Raat ka film set. Kuch log cheezein ban kar chhupte hain, baaki camera lekar unhe dhundhte hain.',
+  'Raat ka film set. Kuch log cheezein ban kar chhupte hain, baaki air gun lekar unhe dhundhte hain.',
   '<b>Kaun kya banega</b> · Har round ke shuru mein game khud randomly chunta hai aur bada likh kar batata hai: You are a hider ya You are a seeker. Khud chunna ho toh host lobby mein We choose dabaye.',
   '<b>Chhupna</b> · 30 second milte hain. Kisi bhi cheez par nishana rakho aur bada button dabao, tum bilkul waisi hi cheez ban jaoge. Jahan wo cheez sahi lage, wahan ruk jao.',
   '<b>Points</b> · Har second ke points milte hain. Badi cheez bano ya crew paas ho toh zyada. Kabhi pakde na gaye toh 60 extra.',
   '<b>Seeti</b> · Lagbhag har 30 second mein sabki seeti khud bajti hai, aur crew us taraf aati hai.',
-  '<b>Crew</b> · Jo cheez galat jagah khadi lage uski photo lo. Pehli photo se bhes utarta hai, doosri par wo pakda gaya aur crew mein aa jata hai. 10 photos hain, soch kar lo.',
+  '<b>Crew</b> · Jo cheez galat jagah khadi lage us par fire karo. Cheez udd jaati hai, aur agar wo koi player tha toh wo pakda gaya aur crew mein aa jata hai. 6 shots hain, har 4 second mein ek wapas aata hai. Soch kar chalao.',
   '<b>Band jagah</b> · Map ki jagahein ek ek karke band hoti hain. 20 second pehle pata chalta hai, tab tak nikal jao.',
   'Khelo /hide · Akele bhi chalega, khaali seats computer bhar deta hai.'].join('\n\n');
 const pickKeys = [['paw', 'air'], ['uno', 'ludo'], ['snakes', 'mafia']].map((row) => row.map((g) => ({ text: g === 'snakes' ? 'Snakes' : TITLES[g], callback_data: g === 'air' ? 'new:air:easy' : `new:${g}:classic`, style: 'primary' })));

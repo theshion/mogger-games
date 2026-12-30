@@ -1,4 +1,4 @@
-// Act Natural: how people and things move, where a thing fits, how the lot is dressed for a round and what a photo catches. The one file for the server and the phones.
+// Act Natural: how people and things move, where a thing fits, how the lot is dressed for a round and what the gun hits. The one file for the server and the phones.
 import { S, POOLS, SPOTS, HALF, tile } from './map.js';
 import { KINDS, BY, TINTS } from './props.js';
 export { KINDS, BY, TINTS };
@@ -28,7 +28,7 @@ export function gap(s, x, z) {
 let mark = 0;
 export class World {
   constructor() { this.own = new Map(); this.both = []; this.soft = new Map(); }
-  // Things of this round. Only solid ones are in the way; small ones and pictures on a wall can just be photographed.
+  // Things of this round. Only solid ones are in the way; small ones and pictures on a wall can just be shot.
   put(t) { if (t.solid) spread(t, (k) => { const l = this.own.get(k); l ? l.push(t) : this.own.set(k, [t]); this.both[k] = null; }); else spread(t, (k) => { const l = this.soft.get(k); l ? l.push(t) : this.soft.set(k, [t]); }); t.n = 0; t.in = 1; return t; }
   drop(t) { if (!t?.in) return; const m = t.solid ? this.own : this.soft; spread(t, (k) => { const l = m.get(k), i = l ? l.indexOf(t) : -1; if (i >= 0) l.splice(i, 1); if (t.solid) this.both[k] = null; }); t.in = 0; }
   clear() { this.own.clear(); this.soft.clear(); this.both = []; }
@@ -104,7 +104,7 @@ export function deep(t, s) {
 }
 // Is a solid in the way of a thing that stands at this height?
 const blocks = (s, t, slack) => { if (s === t || s.y1 <= t.y0 + 0.05 || s.y0 >= t.y1 - 0.03) return false; if (s.k !== 'r') return true; const [g, nx, nz] = gap(s, t.x, t.z), e = Math.max(0, g), x = t.x - nx * e, z = t.z - nz * e, top = topAt(s, x, z); return top > t.y0 + 0.12 + slack && (!s.thin || top - 0.3 < t.y1); };
-// Small things are not in the way of people, but two things in one place could not be told apart in a photo: one of them stands beside the other. How far they stand in each other, a little is fine.
+// Small things are not in the way of people, but two things in one place could not be told apart by a shot: one of them stands beside the other. How far they stand in each other, a little is fine.
 const mixed = (s, t, some) => { if (s === t || s.id === t.id || KINDS[s.kind].wall || s.y1 <= t.y0 + 0.04 || s.y0 >= t.y1 - 0.04) return null; const q = deep(t, s); q[0] -= some * Math.min(s.w, s.d, t.w, t.d); if (!q[1] && !q[2]) { q[1] = Math.sin(t.a); q[2] = Math.cos(t.a); } return q; };
 export function stuck(w, t, skip = null, slack = 0) { let most = 0, by = null; w.round(t.x, t.z, Math.hypot(t.w, t.d) / 2 + 0.1, (s) => { if (s === skip) return; const small = s.thing && !s.solid; if (!small && !blocks(s, t, slack)) return; const q = small ? mixed(s, t, 0.5) : deep(t, s), v = q && (small ? (q[0] > 0 ? 1 : 0) : q[0]); if (v > most) { most = v; by = s; } }, true); return [most, by]; }
 // Somebody stops as a thing: it lines up with walls and with things beside it and is moved out of what it stands in. Returns where it stands, or null when there is no room.
@@ -166,21 +166,21 @@ export function step(b, go, dt, w, skip = null) {
 }
 export const way = (yaw, pitch) => { const c = Math.cos(pitch); return [Math.sin(yaw) * c, Math.sin(pitch), Math.cos(yaw) * c]; };
 
-// ---------------------------------------------------------------- the camera
-export const FILM = 10, BACK = 3.5, REACH = 15, REST = 0.55; // photos on a film, seconds until one comes back, how far a photo sees, seconds between two photos
+// ---------------------------------------------------------------- the gun of the crew. It fires air: whatever is hit flies away
+export const SHOTS = 6, BACK = 4, REACH = 20, REST = 0.7, BLAST = 2.2; // shots in the drum, seconds until one comes back, how far it carries, seconds between two shots, how close to a hit somebody hidden flinches
 // Where a line meets the outline of a thing or a person, with a little help for thumbs. Returns how far away, or null. miss: how far beside it the line passes.
 export function meets(o, d, t, more = 0) {
   const c = Math.cos(t.a || 0), n = Math.sin(t.a || 0), ex = o[0] - t.x, ez = o[2] - t.z, px = ex * c - ez * n, pz = ex * n + ez * c, vx = d[0] * c - d[2] * n, vz = d[0] * n + d[2] * c, hw = (t.w || 0.7) / 2 + more, hd = (t.d || 0.5) / 2 + more; let lo = 0, hi = REACH + 4;
   for (const [p, v, a, b] of [[px, vx, -hw, hw], [pz, vz, -hd, hd], [o[1], d[1], t.y - more, t.y + t.h + more]]) { if (Math.abs(v) < 1e-9) { if (p < a || p > b) return null; continue; } let u = (a - p) / v, q = (b - p) / v; if (u > q) [u, q] = [q, u]; lo = Math.max(lo, u); hi = Math.min(hi, q); if (lo > hi) return null; }
   return lo;
 }
-// What is in the middle of the picture: the nearest of these that the line meets and that nothing hides. list: things and people { x, y, z, a, w, h, d }.
+// What the gun points at: the nearest of these that the line meets and that nothing hides. list: things and people { x, y, z, a, w, h, d }.
 export function aim(w, o, d, list, max = REACH) { let best = null, t0 = max; for (const more of [0, 0.12, 0.28]) { for (const t of list) { const dx = t.x - o[0], dz = t.z - o[2]; if (dx * dx + dz * dz > (max + 2) ** 2) continue; const q = meets(o, d, t, more); if (q != null && q < t0 && w.sees(o, t) > 0) { t0 = q; best = t; } } if (best) break; } return best; }
 export const place = (x, z) => tile(x, z);
 
 // ---------------------------------------------------------------- what everybody takes along. n: how often in a round, wait: seconds until the next time
 export const TRICKS = [
-  { k: 'stand', name: 'Stand-in', about: 'Leaves a copy of you behind. Whoever photographs it loses 3 photos', n: 3, wait: 10 },
+  { k: 'stand', name: 'Stand-in', about: 'Leaves a copy of you behind. Whoever shoots it loses 2 more shots', n: 3, wait: 10 },
   { k: 'swap', name: 'Swap', about: 'Trade places with a thing like you, up to 30 m away', n: 3, wait: 14 },
   { k: 'dark', name: 'Blackout', about: 'All lights of the place go out for 8 seconds', n: 2, wait: 25 },
   { k: 'voice', name: 'Thrown voice', about: 'A whistle that comes from where you look. Your next one does too', n: 5, wait: 8 },
@@ -192,7 +192,7 @@ export const TOOLS = [
   { k: 'horn', name: 'Megaphone', about: 'Everybody who hides within 35 m has to whistle', n: 99, wait: 26 },
   { k: 'fan', name: 'Wind machine', about: 'Blows everybody in front of you out of their hiding place', n: 99, wait: 16 },
   { k: 'eye', name: 'Motion light', about: 'Put it down. It flashes when somebody moves within 9 m. You have 3', n: 3, wait: 4 },
-  { k: 'film', name: 'Fresh film', about: 'Five more photos at once', n: 99, wait: 28 },
+  { k: 'load', name: 'Full drum', about: 'All six shots back at once', n: 99, wait: 24 },
   { k: 'count', name: 'Head count', about: 'Tells how many hide within 20 m of you', n: 99, wait: 18 },
 ];
 // Small tasks for people who sit too well. t: seconds it has to last, m: metres to go
@@ -200,7 +200,7 @@ export const DARES = [
   { k: 'near', text: 'Stay within 8 m of the crew', t: 6 }, { k: 'move', text: 'Move 20 m in disguise', m: 20 }, { k: 'big', text: 'Be something taller than you', t: 15 }, { k: 'tiny', text: 'Be something smaller than a chair', t: 20 },
   { k: 'pair', text: 'Stand beside one just like you', t: 10 }, { k: 'high', text: 'Stand 2 m up or higher', t: 10 }, { k: 'whistle', text: 'Whistle with the crew within 20 m' }, { k: 'place', text: 'Get to' },
 ];
-export const BURST = 1.5, WHISTLE = 30, NAKED = 4; // how much faster somebody is right after a photo, seconds between two whistles, seconds without a disguise
+export const BURST = 1.5, WHISTLE = 30, NAKED = 4; // how much faster somebody is right after losing their disguise, seconds between two whistles, seconds until they can be something again
 
 // ---------------------------------------------------------------- dressing the lot for a round. r() gives 0 to 1. Returns the bytes and leaves the things standing in w. bare: how often a place stays empty although something could stand there
 export function dress(w, r) {

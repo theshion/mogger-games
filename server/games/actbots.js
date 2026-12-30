@@ -2,16 +2,16 @@
 import * as N from './actnav.js';
 import { World, step, eye, bend, stand, tints, clear, settle, dress, KINDS, SLOTS, TRICKS, TOOLS, REACH, STEP } from '../../public/js/act/play.js';
 import { PLACES, HALF, tile } from '../../public/js/act/map.js';
-import { all, far, hides, lot, own, turn, put, photo, use, closes, speed, fit, whistle } from './act.js';
+import { all, far, hides, lot, own, turn, put, shoot, use, closes, speed, fit, whistle } from './act.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-// How good they are, from easy to unbeatable. look: seconds between two looks, eye: how fast something becomes suspicious, hit: how often they get a running one into the picture, wide: how far to the side they see, react: seconds before the photo, spin: how fast they turn, itch: seconds between two photos of nothing in particular,
-// ear: how exactly they hear where a whistle comes from (metres off at 30 m), mem: seconds they remember it. odd: how often they hide where nothing like that belongs, calm: how long they stand it when somebody looks at them, wit: how well they use their trick, stop: how often they stand still the moment somebody could see them walk. far: from how far they notice that a thing moves
+// How good they are, from easy to unbeatable. look: seconds between two looks, eye: how fast something becomes suspicious, hit: how often they hit somebody who runs, wide: how far to the side they see, react: seconds before the shot, spin: how fast they turn, itch: seconds between two shots at nothing in particular,
+// ear: how exactly they hear where a whistle comes from (metres off at 30 m), note: how much a thing that flinches tells them, mem: seconds they remember it. odd: how often they hide where nothing like that belongs, calm: how long they stand it when somebody looks at them, wit: how well they use their trick, stop: how often they stand still the moment somebody could see them walk. far: from how far they notice that a thing moves
 export const GRADES = [
-  { look: 0.4, eye: 0.13, hit: 0.4, far: 11, wide: 0.75, react: [1, 0.9], spin: 2.6, itch: 9, ear: 13, mem: 9, odd: 0.62, calm: 2.2, wit: 0.2, stop: 0, tries: 2 },
-  { look: 0.28, eye: 0.26, hit: 0.6, far: 15, wide: 0.95, react: [0.6, 0.6], spin: 4.2, itch: 7, ear: 8, mem: 15, odd: 0.25, calm: 7, wit: 0.5, stop: 0.3, tries: 5 },
-  { look: 0.2, eye: 0.32, hit: 0.8, far: 21, wide: 1.1, react: [0.35, 0.35], spin: 7, itch: 6, ear: 5.5, mem: 24, odd: 0.06, calm: 30, wit: 0.85, stop: 0.85, tries: 10 },
-  { look: 0.14, eye: 0.7, hit: 0.95, far: 28, wide: 1.35, react: [0.12, 0.12], spin: 13, itch: 5, ear: 1.8, mem: 45, odd: 0, calm: 99, wit: 1, stop: 1, tries: 18 },
+  { look: 0.4, eye: 0.23, hit: 0.4, far: 11, wide: 0.75, react: [1, 0.9], spin: 2.6, itch: 9, ear: 13, mem: 9, odd: 0.62, calm: 2.2, wit: 0.2, stop: 0, tries: 2, note: 0.3 },
+  { look: 0.28, eye: 0.35, hit: 0.6, far: 15, wide: 0.95, react: [0.6, 0.6], spin: 4.2, itch: 7, ear: 8, mem: 15, odd: 0.25, calm: 7, wit: 0.5, stop: 0.3, tries: 5, note: 0.55 },
+  { look: 0.2, eye: 0.36, hit: 0.8, far: 21, wide: 1.1, react: [0.35, 0.35], spin: 7, itch: 6, ear: 5.5, mem: 24, odd: 0.06, calm: 30, wit: 0.85, stop: 0.85, tries: 10, note: 0.85 },
+  { look: 0.14, eye: 0.75, hit: 0.95, far: 28, wide: 1.35, react: [0.12, 0.12], spin: 13, itch: 5, ear: 1.8, mem: 45, odd: 0, calm: 99, wit: 1, stop: 1, tries: 18, note: 1.2 },
 ];
 const grade = (g, i) => GRADES[g.lvl[i]];
 export const warm = () => N.warm();
@@ -25,6 +25,8 @@ export function dressed(g, R) {
   N.build(); const T = (R.tight = new Uint8Array(N.count)); for (const t of [...R.slots, ...R.odd.values()]) if (t?.solid) N.cover(t, (n, v) => { if (T[n] < v) T[n] = v; });
   R.of = Array.from({ length: 16 }, () => new Map()); for (const t of R.slots) if (t && t.y < 2.2) { const m = R.of[tile(t.x, t.z)]; m.get(t.kind)?.push(t) || m.set(t.kind, [t]); } R.free = [];
 }
+// Something was shot off its place.
+export function lost(R, t) { const m = R.of[tile(t.x, t.z)], l = m.get(t.kind), i = l ? l.indexOf(t) : -1; if (i < 0) return; l.splice(i, 1); if (!l.length) m.delete(t.kind); }
 // Empty places on the floor of a part of the lot where something could stand, each with what would look natural there.
 function spots(g, k) {
   const R = lot(g); if (R.free[k]) return R.free[k]; const l = []; SLOTS.forEach((s, i) => { if (s.base != null || R.slots[i] || s.y > 5 || tile(s.x, s.z) !== k || g.off.includes(i)) return; const n = N.node(s.x, s.y, s.z); if (n < 0 || Math.abs(N.Y[n] - s.y) > 0.5 || Math.hypot(N.X[n] - s.x, N.Z[n] - s.z) > 1.6 || R.tight[n] > 1) return;
@@ -54,6 +56,9 @@ function follow(g, i, m, b, dt, r, w, stop = false) {
 }
 const face = (g, i, yaw, pitch, fast, dt) => { const d = bend(yaw - g.yaw[i]), v = fast * dt; g.yaw[i] = bend(g.yaw[i] + clamp(d, -v, v)); g.pitch[i] += clamp(pitch - g.pitch[i], -v * 0.7, v * 0.7); return Math.abs(d) < 0.05 && Math.abs(pitch - g.pitch[i]) < 0.06; };
 
+// How fast somebody has moved during the last second.
+const quick = (g, j) => { const h = g.hist[j], b = g.b[j]; return h.length > 4 ? Math.hypot(b.x - h[0][1], b.z - h[0][3]) / Math.max(0.1, g.q - h[0][0]) : 0; };
+
 // ---------------------------------------------------------------- the two sides
 export function play(g, i, dt, r, w) {
   const m = g.mind[i], b = g.b[i]; fit(g, i); if (m.seed == null) { m.seed = r(); m.next = g.q + r() * 0.6; } if (g.hold[i] > g.q) return; if (g.role[i]) return seek(g, i, m, b, dt, r, w); return hide(g, i, m, b, dt, r, w);
@@ -66,7 +71,7 @@ function watched(g, i, w, most = 30) { const b = g.b[i], me = own(g, i), t = me 
 // ---------------------------------------------------------------- hiding
 function job(g, i, m, b, r, w) { // where to, and as what
   const R = lot(g), T = grade(g, i), k = m.at ?? tile(b.x, b.z), kinds = R.of[k]; m.at = k; m.job = null; if (!kinds.size) return;
-  if (r() > T.odd) { let best = null, v0 = -99; const l = spots(g, k); for (let t = 0; t < T.tries * 2 && l.length; t++) { const s = l[Math.floor(r() * l.length)]; if (m.been?.includes(s.s.i) || all(g).some((j) => j !== i && g.mind[j].job?.s === s.s.i)) continue; const d = flat(s, b), crowd = all(g).filter((j) => j !== i && hides(g, j) && flat(g.b[j], s) < 7).length, twins = kinds.get(s.kind).filter((q) => flat(q, s) < 5).length, v = r() * 1.5 + Math.min(3, twins) * 0.5 - d * (g.q > -8 ? 0.09 : 0.025) - crowd * 1.4 + (s.y > 1 ? 0.5 : 0); if (v > v0) { v0 = v; best = s; } }
+  if (r() > T.odd) { let best = null, v0 = -99; const l = spots(g, k); for (let t = 0; t < T.tries * 2 && l.length; t++) { const s = l[Math.floor(r() * l.length)]; if (!kinds.has(s.kind) || m.been?.includes(s.s.i) || all(g).some((j) => j !== i && g.mind[j].job?.s === s.s.i)) continue; const d = flat(s, b), crowd = all(g).filter((j) => j !== i && hides(g, j) && flat(g.b[j], s) < 7).length, twins = kinds.get(s.kind).filter((q) => flat(q, s) < 5).length, v = r() * 1.5 + Math.min(3, twins) * 0.5 - d * (g.q > -8 ? 0.09 : 0.025) - crowd * 1.4 + (s.y > 1 ? 0.5 : 0); if (v > v0) { v0 = v; best = s; } }
     if (best) { const from = [...kinds.get(best.kind)].sort((p, q) => flat(p, b) + flat(p, best) - flat(q, b) - flat(q, best))[0], C = tints(best.s, best.kind), tint = C.includes(from.tint) || r() < 0.5 ? from.tint : (kinds.get(best.kind).find((q) => C.includes(q.tint)) || from).tint, t = stand(best.s, best.kind, tint), src = kinds.get(best.kind).find((q) => q.tint === tint) || from; if (clear(w, best.s, t)) { m.job = { s: best.s.i, src, kind: best.kind, tint, t, n: best.n }; (m.been ||= []).push(best.s.i); } } }
   if (!m.job) { const n = N.around(PLACES[k].x, PLACES[k].z, 20, r); if (n < 0) return; const l = [...kinds.keys()].filter((q) => !KINDS[q].wall && KINDS[q].h > 0.35), kind = l[Math.floor(r() * l.length)], src = kinds.get(kind)?.[0]; if (!src) return; m.job = { s: -1, src, kind, tint: src.tint, t: null, n, a: r() * 6.28 }; }
   m.why = 'copy'; m.late = g.q + 40;
@@ -76,7 +81,7 @@ function hide(g, i, m, b, dt, r, w) {
   const T = grade(g, i), a = g.as[i]; if (g.bare[i] || (g.phase === 'seek' && !a && !g.coat[i])) return flee(g, i, m, b, dt, r, w, T); const k = tile(b.x, b.z);
   if (a?.on) { if (g.q < m.next) return; m.next = g.q + 0.25 + r() * 0.2; return sit(g, i, m, b, r, w, T, a, k); }
   if (!m.job && g.q >= (m.wait ?? -99)) { m.wait = g.q + 0.5; job(g, i, m, b, r, w); if (m.job && !sees(g, i, m.job.src, w)) { const s = m.job.src, n = N.node(s.x, b.y > 2 ? s.y : 0, s.z); if (!goTo(g, i, n, true)) { m.job = null; m.lost = (m.lost || 0) + 1; } } }
-  const j = m.job; if (j && !m.path && m.why === 'copy' && a?.kind === j.kind) { m.why = 'walk'; goTo(g, i, j.n, true); }
+  if (m.job && m.why === 'copy' && !m.job.src.in) { m.job = null; m.path = null; } const j = m.job; if (j && !m.path && m.why === 'copy' && a?.kind === j.kind) { m.why = 'walk'; goTo(g, i, j.n, true); }
   if (j && m.why === 'copy' && sees(g, i, j.src, w)) { if (turn(g, i, j.kind, j.tint)) { m.why = 'walk'; if (!goTo(g, i, j.n, true)) m.job = null; } else { m.job = null; m.path = null; } }
   if (g.phase === 'seek' && a && g.q >= m.next && !g.shut.includes(k) && !(rush(g, k) < 9)) { m.next = g.q + 0.25; if (T.stop && b.on && watched(g, i, w, 34) && r() < T.stop) { const s = settle(w, a.kind, a.tint, b.x, b.y, b.z, a.a); if (s && put(g, i, [s.x, s.y, s.z, s.a])) { m.held = g.q + 1 + r() * 1.5; b.vx = b.vz = 0; return; } } }
   const more = follow(g, i, m, b, dt, r, w); if (g.as[i] && !g.as[i].on) Object.assign(g.as[i], { x: b.x, y: b.y, z: b.z, a: Math.hypot(b.vx, b.vz) > 0.5 ? bend(g.as[i].a + clamp(bend(Math.atan2(b.vx, b.vz) - g.as[i].a), -4 * dt, 4 * dt)) : g.as[i].a, v: g.q }); if (m.to_ != null) face(g, i, m.to_, 0, 5, dt);
@@ -110,6 +115,10 @@ function flee(g, i, m, b, dt, r, w, T) {
   const s = settle(w, best.kind, best.tint, b.x, b.y, b.z, best.a + (r() - 0.5) * T.odd); if (s && put(g, i, [s.x, s.y, s.z, s.a])) { m.why = 'sit'; m.path = null; } else { m.job = { s: -1, src: best, kind: best.kind, tint: best.tint, t: null, n: N.around(b.x, b.z, 6, r, b.y), a: best.a }; m.why = 'walk'; m.late = g.q + 12; if (!goTo(g, i, m.job.n, true)) m.job = null; }
 }
 export function felt(g, i) { const m = g.mind[i]; m.job = null; m.path = null; m.why = ''; m.wait = g.q; m.next = g.q; }
+// A shot landed beside somebody hidden: they get nervous, and the crew that looks their way notices.
+export function jolt(g, i) {
+  const a = g.as[i], b = g.b[i], w = lot(g).w; if (g.auto[i]) g.mind[i].fear = (g.mind[i].fear || 0) + 2.5; for (const j of all(g)) { if (g.role[j] !== 1 || !g.auto[j] || g.hold[j] > g.q) continue; const e = g.b[j], T = grade(g, j), me = own(g, i), t = me || { x: b.x, y: b.y, z: b.z, w: 0.6, h: b.h }; if (far(e, b) > T.far || Math.abs(bend(Math.atan2(b.x - e.x, b.z - e.z) - g.yaw[j])) > T.wide || !w.sees([e.x, eye(e), e.z], t, me)) continue; const S = (g.mind[j].sus ||= {}); S[a.id] = (S[a.id] || 0) + T.note; }
+}
 export function blown(g, i) { const m = g.mind[i]; m.job = null; m.path = null; m.why = 'copy'; m.wait = g.q + 0.8; m.at = null; }
 
 // ---------------------------------------------------------------- seeking
@@ -120,11 +129,11 @@ function seek(g, i, m, b, dt, r, w) {
   const T = grade(g, i); if (g.phase === 'hide') { if (g.q > (m.look ?? -99)) { m.look = g.q + 1 + r() * 2; m.turn = r() * 6.28 - 3.14; } face(g, i, m.turn ?? 0, 0, 1.6, dt); return; }
   if (g.q >= m.next) { m.next = g.q + T.look * (0.8 + r() * 0.4); look(g, i, m, b, r, w, T, T.look); }
   // somebody in the picture?
-  let aim = null; const j = m.prey; if (j != null) { if (!hides(g, j) || (g.as[j] && !m.sus?.[g.as[j].id]) || g.q - m.preyAt > 6) m.prey = null; else if (g.q - m.preyAt < 0.5) { const e = g.b[j]; aim = { x: e.x, y: e.y + (g.as[j] ? KINDS[g.as[j].kind].h : 1.5) * 0.55, z: e.z, id: g.as[j] ? g.as[j].id : -(j + 1), d: far(e, b), on: 1 }; } }
+  let aim = null; const j = m.prey; if (j != null) { if (!hides(g, j) || (g.as[j] && !m.sus?.[g.as[j].id]) || g.q - m.preyAt > 6) m.prey = null; else if (g.q - m.preyAt < 0.5) { const e = g.b[j]; aim = { x: e.x, y: e.y + (g.as[j] ? KINDS[g.as[j].kind].h : 1.5) * 0.55, z: e.z, id: g.as[j] ? g.as[j].id : -(j + 1), on: 1, runs: quick(g, j) > 0.8 }; } }
   if (!aim && m.shot) { aim = m.shot; if (g.q > m.shot.till) { m.shot = null; aim = null; } }
   if (aim) {
     const dx = aim.x - b.x, dz = aim.z - b.z, d = Math.hypot(dx, dz) || 1, ok = face(g, i, Math.atan2(dx, dz), Math.atan2(aim.y - eye(b), d), T.spin, dt); follow(g, i, m, b, dt, r, w, !aim.on && d < REACH * 0.7);
-    if (ok && d < REACH - 0.5 && g.rest[i] <= g.q && g.film[i] >= 1 && g.q >= (m.fire ?? -99)) { const miss = aim.id < 0 && r() > T.hit ? (r() < 0.5 ? -1 : 1) * (0.2 + 1.2 / d) : 0; photo(g, i, g.yaw[i] + miss, g.pitch[i], aim.id); m.fire = g.q + T.react[0] * 0.5 + r() * T.react[1]; if (!aim.on) { m.shot = null; (m.done ||= {})[aim.id] = 1; } else if (aim.id > 0 && m.sus) delete m.sus[aim.id]; }
+    if (ok && d < REACH - 0.5 && g.rest[i] <= g.q && g.ammo[i] >= 1 && g.q >= (m.fire ?? -99)) { const miss = aim.runs && r() > T.hit ? (r() < 0.5 ? -1 : 1) * (0.2 + 1.2 / d) : 0; shoot(g, i, g.yaw[i] + miss, g.pitch[i], aim.id); m.fire = g.q + T.react[0] * 0.5 + r() * T.react[1]; if (!aim.on) { m.shot = null; (m.done ||= {})[aim.id] = 1; } else if (!miss && aim.id > 0 && m.sus) delete m.sus[aim.id]; }
     if (aim.on && (!m.path || g.q > (m.chase ?? -99))) { m.chase = g.q + 0.5; if (d > 4) goTo(g, i, N.node(aim.x, b.y, aim.z)); } return;
   }
   if (g.q >= (m.plan ?? -99) || !m.path) route(g, i, m, b, r, w, T);
@@ -135,12 +144,12 @@ function look(g, i, m, b, r, w, T, dt) { // everything strange within a few metr
   const e = [b.x, eye(b), b.z], S = (m.sus ||= {}); if (m.hear?.length) m.hear = m.hear.filter((h) => g.q - h.at < T.mem);
   for (const j of all(g)) {
     if (!hides(g, j)) continue; const o = g.b[j], a = g.as[j], d = far(o, b); if (d > (a ? T.far : 36)) continue; const q = Math.abs(bend(Math.atan2(o.x - b.x, o.z - b.z) - g.yaw[i])); if (q > T.wide && d > 2) continue; if (g.coat[j]) continue; const me = own(g, j), t = me || { x: o.x, y: o.y, z: o.z, w: 0.6, h: o.h }, see = w.sees(e, t, me); if (!see) continue;
-    if (!a) { if (m.prey == null || m.prey === j || g.q - m.preyAt > 0.6) { if (m.prey !== j) m.fire = g.q + T.react[0] + r() * T.react[1]; m.prey = j; m.preyAt = g.q; } continue; } if (m.done?.[a.id] || g.seen[a.id] > g.q) continue;
-    const h = g.hist[j], v = h.length > 4 ? Math.hypot(o.x - h[0][1], o.z - h[0][3]) / Math.max(0.1, g.q - h[0][0]) : 0; let s = 0.025 + (a.on ? (g.stay[j]?.odd ?? 0.5) * 0.35 : 0.2); if (v > 0.5) s += 2.6; for (const l of m.hear || []) if (Math.hypot(l.x - o.x, l.z - o.z) < l.e) s += 1.1 / l.e; if (m.hot > g.q) s *= 1.8; if (g.mic[i] > g.q && q < 0.35) s += 0.5;
+    if (!a) { if (m.prey == null || m.prey === j || g.q - m.preyAt > 0.6) { if (m.prey !== j) m.fire = g.q + T.react[0] + r() * T.react[1]; m.prey = j; m.preyAt = g.q; } continue; } if (m.done?.[a.id]) continue;
+    const v = quick(g, j); let s = 0.025 + (a.on ? (g.stay[j]?.odd ?? 0.5) * 0.35 : 0.2); if (v > 0.5) s += 2.6; for (const l of m.hear || []) if (Math.hypot(l.x - o.x, l.z - o.z) < l.e) s += 1.1 / l.e; if (m.hot > g.q) s *= 1.8; if (g.mic[i] > g.q && q < 0.35) s += 0.5;
     S[a.id] = (S[a.id] || m.seed * 0.12) + s * T.eye * dt * see * (d > 14 ? 0 : 1.35 - d / 16) + (v > 0.5 && d > 14 ? 1.4 * T.eye * dt * see : 0); if (S[a.id] > 1 && (m.prey == null || g.q - m.preyAt > 0.6)) { m.prey = j; m.preyAt = g.q; m.fire = g.q + T.react[0] + r() * T.react[1]; } else if (m.prey === j) m.preyAt = g.q;
   }
-  if (m.prey == null && !m.shot && g.film[i] > 4 && r() < dt / T.itch) { // a photo of something that only looks strange. Mostly where the last whistle came from
-    const l = []; w.round(b.x, b.z, 9, (t) => { if (t.thing && t.y < b.y + 2.4 && !g.seen[t.id] && !m.done?.[t.id] && Math.abs(bend(Math.atan2(t.x - b.x, t.z - b.z) - g.yaw[i])) < T.wide) l.push(t); }, true); const h = m.hear?.at(-1); if (h) l.sort((p, q) => Math.hypot(p.x - h.x, p.z - h.z) - Math.hypot(q.x - h.x, q.z - h.z)); const t = l[Math.floor(r() * r() * l.length)]; if (t && w.sees(e, t, t) > 0) { m.shot = { x: t.x, y: t.y + t.h * 0.55, z: t.z, id: t.id, till: g.q + 2.5 }; m.fire = g.q + T.react[0] * 0.5; } }
+  if (m.prey == null && !m.shot && g.ammo[i] > 3 && r() < dt / T.itch) { // a shot at something that only looks strange. Mostly where the last whistle came from
+    const l = []; w.round(b.x, b.z, 9, (t) => { if (t.thing && t.y < b.y + 2.4 && !m.done?.[t.id] && Math.abs(bend(Math.atan2(t.x - b.x, t.z - b.z) - g.yaw[i])) < T.wide) l.push(t); }, true); const h = m.hear?.at(-1); if (h) l.sort((p, q) => Math.hypot(p.x - h.x, p.z - h.z) - Math.hypot(q.x - h.x, q.z - h.z)); const t = l[Math.floor(r() * r() * l.length)]; if (t && w.sees(e, t, t) > 0) { m.shot = { x: t.x, y: t.y + t.h * 0.55, z: t.z, id: t.id, till: g.q + 2.5 }; m.fire = g.q + T.react[0] * 0.5; } }
 }
 function route(g, i, m, b, r, w, T) { // where next
   m.plan = g.q + 2.5 + r() * 2; const at = tile(b.x, b.z); if (m.prey != null && g.q - m.preyAt < 5) { const e = g.b[m.prey]; if (goTo(g, i, N.node(e.x, e.y, e.z))) return; }
@@ -152,5 +161,5 @@ function route(g, i, m, b, r, w, T) { // where next
 }
 function tools(g, i, m, b, r, T) {
   if (g.uses[i] < 1 || g.cool[i] > g.q || g.q < (m.toolAt ?? 6)) return; m.toolAt = g.q + 0.8; const t = TOOLS[g.tool[i]].k, k = tile(b.x, b.z), some = g.count[k] > 0 || g.q < 14;
-  if (t === 'film') return g.film[i] < 4 && use(g, i); if (t === 'eye') return m.to === k && r() < 0.3 && use(g, i); if (t === 'horn') return some && r() < 0.5 && use(g, i); if (t === 'count' || t === 'mic') return some && r() < 0.6 && use(g, i); if (t === 'fan') return some && r() < 0.35 && use(g, i);
+  if (t === 'load') return g.ammo[i] < 2 && use(g, i); if (t === 'eye') return m.to === k && r() < 0.3 && use(g, i); if (t === 'horn') return some && r() < 0.5 && use(g, i); if (t === 'count' || t === 'mic') return some && r() < 0.6 && use(g, i); if (t === 'fan') return some && r() < 0.35 && use(g, i);
 }

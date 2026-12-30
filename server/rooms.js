@@ -425,7 +425,8 @@ export function save() {
 }
 export function load() {
   for (const s of db.kvGet('rooms') || []) {
-    try { const r = new Room(s); Object.assign(r, { opts: s.opts, time: s.time, seats: s.seats, phase: s.phase, g: s.g, seq: s.seq, round: s.round, cpu: s.cpu, level: s.level, random: !!s.random }); if (r.G.teams) sides.fit(r); if (r.phase === 'play') r.plan(8000); } catch (e) { log('table not restored', e.message); }
+    try { const r = new Room(s); Object.assign(r, { opts: s.opts, time: s.time, seats: s.seats, phase: s.phase, g: s.g, seq: s.seq, round: s.round, cpu: s.cpu, level: s.level, random: !!s.random }); if (r.phase === 'play' && r.G.made && s.g?.made !== r.G.made) Object.assign(r, { phase: 'lobby', g: null }); if (r.G.teams) sides.fit(r); // a match from before an update with new rules starts again from its table
+      if (r.phase === 'play') r.plan(8000); } catch (e) { log('table not restored', e.message); }
   }
   db.kvSet('rooms', []);
 }

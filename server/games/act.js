@@ -1,10 +1,10 @@
-// Act Natural: hide and seek on a film lot at night, up to 16. Hiders turn into any thing they see, the night crew looks for them with a flash camera.
-// The phones move their own player and say what they photographed; the server checks it. What stands where, who is what, whistles, closing time, points and the computer players are decided here.
+// Act Natural: hide and seek on a film lot at night, up to 16. Hiders turn into any thing they see, the night crew looks for them with a gun that sends things flying.
+// The phones move their own player and say what they shot at; the server checks it. What stands where, who is what, whistles, closing time, points and the computer players are decided here.
 import { PLACES, CREW, HALF, tile } from '../../public/js/act/map.js';
-import { World, body, shape, thing, dressed, dress, clear, stand, tints, pack, unpack, stuck, settle, hang, aim, meets, way, eye, tall, pace, worth, bend, KINDS, SLOTS, TRICKS, TOOLS, DARES, HIDER, SEEKER, FILM, BACK, REACH, REST, BURST, NAKED, WHISTLE } from '../../public/js/act/play.js';
+import { World, body, shape, thing, dressed, dress, clear, stand, tints, pack, unpack, stuck, settle, gap, meets, way, eye, tall, pace, worth, bend, KINDS, SLOTS, TRICKS, TOOLS, DARES, HIDER, SEEKER, SHOTS, BACK, REACH, REST, BLAST, BURST, NAKED, WHISTLE } from '../../public/js/act/play.js';
 import * as bots from './actbots.js';
 
-export const min = 1, max = 16, phased = true, live = true, crowd = true, fill = 1; export { STEP as pace };
+export const min = 1, max = 16, phased = true, live = true, crowd = true, fill = 1, made = 2; export { STEP as pace }; // made: goes up when a match that is running could not go on with new rules
 const STEP = 66;
 export const times = [8, 12, 16], timeName = 'Players';
 export const called = [['Hiders', 'I want to hide', 'All of us hide'], ['Night crew', 'I want to seek']]; // the two sides in the lobby
@@ -28,7 +28,7 @@ export const rules = {
   open: ['The lot stays open', 'No place closes during a round'],
 };
 const NAMES = ['Ash', 'Bela', 'Cyra', 'Dev', 'Elio', 'Faye', 'Gio', 'Hana', 'Idris', 'Jett', 'Kaya', 'Luca', 'Nova', 'Otis', 'Pia', 'Remy', 'Suki', 'Theo'];
-const BOARD = 8000, LOAD = 60000, LOOK = 6000, PICK = 14000, DRAW = 4600, HIDE = 30000, FIRST = 12000, REVEAL = 11000, CROWN = 10000, SEE = 70, NEAR = 90, HOLD = 3.2;
+const BOARD = 8000, LOAD = 60000, LOOK = 6000, PICK = 14000, DRAW = 4600, HIDE = 30000, FIRST = 12000, REVEAL = 11000, CROWN = 10000, SEE = 70, NEAR = 90, HOLD = 3.2, CATCH = 200, LAG = 0.45;
 export const all = (g) => g.role.map((_, i) => i), far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 // A third seeks: in three rounds everybody has a turn.
 export const hides = (g, i) => g.role[i] === 0 && !g.found[i], crewOf = (n) => Math.max(1, Math.round(n / 3));
@@ -44,15 +44,15 @@ export function create(n, { sides, cpu, ...opts }, rnd) {
   const mix = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const role = draw ? Array(N).fill(0) : [...sides, ...cpu.flatMap((l, t) => l.map(() => t))]; if (!draw) { if (!role.includes(1)) role[N - 1] = 1; if (!role.includes(0)) role[N - 1] = 0; }
   const lvl = ids.map((i) => (i < n ? 1 : cpu?.flat()[i - n] ?? 1)), zero = () => ids.map(() => 0);
-  const g = { n, N, opts, names: [], bots: mix(NAMES), draw, first: draw ? null : role, role: [...role], many: draw ? crewOf(N) : role.filter(Boolean).length, sought: zero(), r: -1, of: opts.rounds, now: 0, q: 0, phase: 'board', until: BOARD, in: [], rdy: [], serial: 1, fx: [], fxq: [], hx: [], hxq: [], cx: [], cxq: [], wh: [], whq: [],
+  const g = { made, n, N, opts, names: [], bots: mix(NAMES), draw, first: draw ? null : role, role: [...role], many: draw ? crewOf(N) : role.filter(Boolean).length, sought: zero(), r: -1, of: opts.rounds, now: 0, q: 0, phase: 'board', until: BOARD, in: [], rdy: [], serial: 1, fx: [], fxq: [], hx: [], hxq: [], cx: [], cxq: [], wh: [], whq: [],
     b: ids.map(() => body(0, 0, 0)), yaw: zero(), pitch: zero(), warp: ids.map(() => 1), room: ids.map(() => 3), rise: ids.map(() => 3), loose: ids.map(() => AGO), flag: zero(), auto: ids.map((i) => i >= n), hist: ids.map(() => []), ask: zero(),
     lvl, skill: ids.map((i) => [0, 0.25, 0.5, 0.75][lvl[i]] + r() * [0.5, 0.5, 0.5, 0.25][lvl[i]]), mind: ids.map(() => ({})),
-    want: ids.map(() => -1), trick: ids.map(() => rnd(TRICKS.length)), tool: ids.map(() => rnd(TOOLS.length)), ...fresh(N), look: '', off: [], things: [], seen: {}, eyes: [], count: Array(16).fill(0), wrap: [], shut: [], dark: {},
-    evs: [], gone: [], score: zero(), pay: zero(), stat: ids.map(() => ({ hid: 0, found: 0, seen: 0, caught: 0, wrong: 0, away: 0, dares: 0, best: 0 })), best: [], over: false, winner: null, order: [], log: [], bonus: null };
+    want: ids.map(() => -1), trick: ids.map(() => rnd(TRICKS.length)), tool: ids.map(() => rnd(TOOLS.length)), ...fresh(N), look: '', off: [], things: [], eyes: [], count: Array(16).fill(0), wrap: [], shut: [], dark: {},
+    evs: [], gone: [], score: zero(), pay: zero(), stat: ids.map(() => ({ hid: 0, caught: 0, wrong: 0, away: 0, dares: 0, best: 0 })), best: [], over: false, winner: null, order: [], log: [], bonus: null };
   stage(g, r); return g;
 }
 // What belongs to one round.
-const AGO = -999, fresh = (N) => { const z = (v = 0) => Array(N).fill(v); return { found: z(), as: z(null), bare: z(), lock: z(AGO), fast: z(AGO), safe: z(AGO), hold: z(AGO), coat: z(null), film: z(FILM), back: z(), rest: z(AGO), uses: z(), cool: z(AGO), whis: z(AGO), voice: z(null), mic: z(AGO), gas: z(), pts: z(), stay: z(null), top: z(null), dare: z(null), nerve: z(), lost: z(), range: {}, start: [] }; };
+const AGO = -999, fresh = (N) => { const z = (v = 0) => Array(N).fill(v); return { found: z(), as: z(null), bare: z(), lock: z(AGO), fast: z(AGO), jolt: z(AGO), hold: z(AGO), coat: z(null), ammo: z(SHOTS), back: z(), rest: z(AGO), uses: z(), cool: z(AGO), whis: z(AGO), voice: z(null), mic: z(AGO), gas: z(), pts: z(), stay: z(null), top: z(null), dare: z(null), nerve: z(), lost: z(), range: {}, start: [] }; };
 
 // ---------------------------------------------------------------- the things of a round. Rebuilt from what is saved whenever it is not there
 const kept = new WeakMap(), num = (id) => id < 10000;
@@ -82,7 +82,7 @@ export function snap(g, s) {
     p.push(coat && crew ? 32 + coat[1] : i, c(b.x), c(b.y), c(b.z), a8(g.yaw[i]), Math.round(g.pitch[i] * 60), g.flag[i] & 3 | (g.bare[i] && hid ? 4 : 0) | (g.role[i] || coat ? 8 : 0) | (g.hold[i] > g.q ? 16 : 0) | (g.mic[i] > g.q ? 32 : 0));
   }
   if (on) { for (const t of g.things) if (t.v > late) o.push(rec(t)); for (const i of all(g)) { const a = g.as[i]; if (!a) continue; if (!crew) { if (a.v > late || i === s) o.push([...rec(a), i]); continue; } const [in_, since] = near(g, s, i); if (in_ ? a.v > late || since > late : false) o.push(rec(a)); else if (!in_ && since > late) x.push(a.id); } for (const [q, id] of g.gone || []) if (q > late) x.push(id); }
-  const m = me && (g.role[s] ? [Math.floor(g.film[s] * 10), tenth(g, g.rest[s]), g.uses[s], tenth(g, g.cool[s]), g.mic[s] > g.q ? 1 + needle(g, s) : 0, tenth(g, g.hold[s])] : [g.bare[s] ? 1 : 0, tenth(g, g.lock[s]), tenth(g, g.fast[s]), g.uses[s], tenth(g, g.cool[s]), tenth(g, g.whis[s]), g.nerve[s], g.gas[s] ? Math.max(1, tenth(g, g.gas[s])) : 0, g.dare[s] ? Math.round(clamp(g.dare[s].got / (g.dare[s].t || g.dare[s].m || 1), 0, 1) * 100) : 0, g.coat[s] ? tenth(g, g.coat[s][0]) : 0]);
+  const m = me && (g.role[s] ? [Math.floor((g.ammo[s] + g.back[s] / BACK) * 10 + 1e-6), tenth(g, g.rest[s]), g.uses[s], tenth(g, g.cool[s]), g.mic[s] > g.q ? 1 + needle(g, s) : 0, tenth(g, g.hold[s])] : [g.bare[s] ? 1 : 0, tenth(g, g.lock[s]), tenth(g, g.fast[s]), g.uses[s], tenth(g, g.cool[s]), tenth(g, g.whis[s]), g.nerve[s], g.gas[s] ? Math.max(1, tenth(g, g.gas[s])) : 0, g.dare[s] ? Math.round(clamp(g.dare[s].got / (g.dare[s].t || g.dare[s].m || 1), 0, 1) * 100) : 0, g.coat[s] ? tenth(g, g.coat[s][0]) : 0]);
   const out = { t: 'w', r: g.r, q: Math.round(g.q * 1000), p, e: s < 0 ? [...g.fx, ...g.hx, ...g.cx] : [...(crew ? g.fx.filter((f) => f[0] !== 'b' || Math.hypot(f[1] / 50 - me.x, f[3] / 50 - me.z) < 30) : g.fx), ...(crew ? g.cx : g.hx)], me: me && [c(me.x), c(me.y), c(me.z), g.warp[s], a8(g.yaw[s]), Math.round(g.pts[s]), ...m] };
   if (o.length) out.o = o; if (x.length) out.x = x; const dark = Object.entries(g.dark).filter(([, u]) => u > g.q).map(([k, u]) => [+k, tenth(g, u)]); if (dark.length) out.k = dark; if (g.wh.length && me && on) { const l = g.wh.filter((w) => w.i !== s).map((w) => heard(w, me)).filter(Boolean); if (l.length) out.w = l; }
   if (s >= 0 && g.ask[s] && g.look) { g.ask[s] = 0; out.look = g.look; } return out;
@@ -96,7 +96,7 @@ export function view(g, you) {
   const crew = you >= 0 && g.role[you] === 1, on = ['hide', 'seek', 'reveal', 'crown'].includes(g.phase), open = !crew || ['reveal', 'crown'].includes(g.phase), list = on ? [...g.things.map(rec), ...all(g).filter((i) => g.as[i] && (open || reach(g, you, i))).map((i) => rec(g.as[i]))].sort((a, b) => a[0] - b[0]) : [];
   return { you, n: g.n, N: g.N, opts: g.opts, phase: g.phase, left: Math.max(0, Math.round(g.until - g.now)), r: g.r, of: g.of, names: all(g).map((i) => nameOf(g, i)), role: g.role, found: g.found, draw: !!g.draw, first: g.first, score: g.score, pay: g.pay, pts: g.pts.map((p, i) => (crew && g.phase === 'seek' && hides(g, i) ? -1 : Math.round(p))), late: late(g), rdy: g.rdy,
     want: crew ? null : g.want, trick: you >= 0 ? g.trick[you] : 0, tool: you >= 0 ? g.tool[you] : 0, dress: Math.max(0, g.r), off: g.off, list, who: open && on ? all(g).filter((i) => g.as[i]).map((i) => [i, g.as[i].id]) : [], fake: crew && g.toy ? g.toy : 0,
-    count: g.count, call: calls(g), shut: g.shut, soon: soon(g), eyes: g.eyes.map((e) => [e.id, e.s, h(e.x), h(e.y), h(e.z)]), seen: crew ? Object.entries(g.seen).filter(([, u]) => u > g.q).map(([id]) => +id) : [], end: g.end || 0, next: g.phase === 'seek' ? g.next || 0 : 0, dare: you >= 0 && g.dare[you] ? [g.dare[you].k, g.dare[you].to ?? -1] : null, look: you < 0 ? g.look : undefined,
+    count: g.count, call: calls(g), shut: g.shut, soon: soon(g), eyes: g.eyes.map((e) => [e.id, e.s, h(e.x), h(e.y), h(e.z)]), end: g.end || 0, next: g.phase === 'seek' ? g.next || 0 : 0, dare: you >= 0 && g.dare[you] ? [g.dare[you].k, g.dare[you].to ?? -1] : null, look: you < 0 ? g.look : undefined,
     best: g.best, stat: g.stat, over: g.over, winner: g.winner, order: g.order, log: g.log };
 }
 const calls = (g) => (g.N <= 3 ? 16 : g.N <= 5 ? 20 : g.N <= 7 ? 25 : WHISTLE); // seconds between two whistles: one pair of eyes on a whole lot hears more often from them
@@ -117,7 +117,7 @@ export function walk(g, s, x, y, d, go, m = {}) {
     if (a && (!a.on || m.m || Math.hypot(x - a.bx, z - a.bz) > 0.5 || Math.abs(y - a.by) > 0.6)) { if (a.on) { down(g, s); leave(g, s); } if (l > 0.005 || Number.isFinite(m.a)) { const ang = Number.isFinite(m.a) ? bend(m.a) : a.a; if (l > 0.005 || Math.abs(bend(ang - a.a)) > 0.01 || Math.abs(up) > 0.01) Object.assign(a, { x, y, z, a: ang, v: g.q }); } }
     if (Array.isArray(m.s) && a && !a.on) put(g, s, m.s);
   }
-  if (Array.isArray(m.f)) for (const f of m.f.slice(0, 3)) if (Array.isArray(f)) photo(g, s, f[0], f[1], f[2]); if (Number.isInteger(m.b)) become(g, s, m.b); if (Array.isArray(m.u)) use(g, s, m.u[0], m.u[1]); if (m.h) whistle(g, s); if (m.n) naked(g, s); return true;
+  if (Array.isArray(m.f)) for (const f of m.f.slice(0, 3)) if (Array.isArray(f)) shoot(g, s, f[0], f[1], f[2]); if (Number.isInteger(m.b)) become(g, s, m.b); if (Array.isArray(m.u)) use(g, s, m.u[0], m.u[1]); if (m.h) whistle(g, s); if (m.n) naked(g, s); return true;
 }
 const locked = (g, s, x, z) => g.phase === 'hide' && g.role[s] === 1 && !(x > CREW.x0 - 0.05 && x < CREW.x1 + 0.05 && z > CREW.z0 - 0.05 && z < CREW.z1 + 0.05); // the crew waits in its room
 // The first round waits for phones that are still loading, but not forever.
@@ -150,25 +150,39 @@ export function put(g, s, [x, y, z, a]) {
 // Up again: how long this hiding place was good for.
 function leave(g, s) { const t = g.stay[s]; if (!t) return; g.stay[s] = null; if (g.phase !== 'seek' && g.phase !== 'reveal') return; t.len = g.q - Math.max(0, t.from); const v = t.len + t.past * 14; delete t.on; if (!g.top[s] || v > g.top[s].v) g.top[s] = { ...t, v }; }
 
-// ---------------------------------------------------------------- the camera of the crew
-export function photo(g, s, yaw, pitch, id) {
-  if (g.phase !== 'seek' && !(g.phase === 'hide' && g.toy)) return; if (g.role[s] !== 1 || g.hold[s] > g.q || g.rest[s] > g.q + 0.08 || g.film[s] < 1 || ![yaw, pitch].every(Number.isFinite)) return; const w = world(g), b = g.b[s], o = [b.x, eye(b), b.z], d = way(yaw, clamp(pitch, -1.55, 1.55));
-  if (g.phase === 'seek') { g.film[s]--; } g.rest[s] = g.q + REST; const hit = (t, more = 0.5) => t && Math.hypot(t.x - o[0], t.z - o[2]) < REACH + 2 && meets(o, d, t, more) != null && w.sees(o, t, t.thing ? t : null) > 0; let got = 0;
-  if (g.phase === 'hide') { const t = find(g, g.toy); if (id === g.toy && hit(t)) { got = 2; g.pts[s] += 10; lift(g, g.toy); g.toy = 0; g.toyAt = g.q + 2; } g.cxq.push(['s', s, a8(yaw), Math.round(pitch * 60), got, got ? 0 : id]); return; }
-  const who = id < 0 ? -id - 1 : g.as.findIndex((a) => a?.id === id), like = (i) => { const e = g.b[i], a = g.as[i]; return a ? own(g, i) || make(a) : { x: e.x, y: e.y, z: e.z, a: 0, w: 0.8, d: 0.8, h: tall(e) }; };
-  const fake = id < -32 ? all(g).find((i) => g.coat[i]?.[1] === -id - 33 && hides(g, i) && hit(like(i), 0.9)) : null;
-  if (fake != null) { expose(g, fake, s); got = 1; }
-  else if (who >= 0 && who < g.N && hides(g, who) && hit(like(who), g.as[who]?.on ? 0.5 : 0.8 + (g.fast[who] > g.q ? 0.6 : 0.3))) { if (!g.bare[who]) { expose(g, who, s); got = 1; } else if (g.safe[who] <= g.q) { caught(g, who, s); got = 2; } }
-  else { const t = id > 0 ? find(g, id) : null; if (t && hit(t)) { const o = g.things.find((q) => q.id === id); if (o?.by != null) { g.film[s] = Math.max(0, g.film[s] - 3); g.pts[o.by] += 15; g.stat[o.by].away++; lift(g, id); g.cxq.push(['d', s, c(o.x), c(o.y), c(o.z)]); g.hxq.push(['d', s, c(o.x), c(o.y), c(o.z), o.by]); } else { g.stat[s].wrong++; g.seen[id] = g.q + 30; g.cxq.push(['x', id, s]); } } }
-  if (got) { g.film[s] = Math.min(FILM, g.film[s] + 4); g.rest[s] = g.q + 1.5; } g.fxq.push(['s', s, a8(yaw), Math.round(pitch * 60), got, 0]);
+// ---------------------------------------------------------------- the gun of the crew. What it hits flies away, and whoever was hiding as it is caught
+const inside = (t) => t.x > CREW.x0 && t.x < CREW.x1 && t.z > CREW.z0 && t.z < CREW.z1;
+export function shoot(g, s, yaw, pitch, id) {
+  const warm = g.phase === 'hide'; if ((!warm && g.phase !== 'seek') || g.role[s] !== 1 || g.hold[s] > g.q || g.rest[s] > g.q + 0.08 || g.ammo[s] < 1 || ![yaw, pitch].every(Number.isFinite)) return; if (!Number.isInteger(id)) id = 0; pitch = clamp(pitch, -1.55, 1.55);
+  const w = world(g), b = g.b[s], o = [b.x, eye(b), b.z], d = way(yaw, pitch), y8 = a8(yaw), p60 = Math.round(pitch * 60), hit = (t, more = 0.5) => !!t && Math.hypot(t.x - o[0], t.z - o[2]) < REACH + 2 && meets(o, d, t, more) != null && w.sees(o, t, t.thing ? t : null) > 0; if (!warm) g.ammo[s]--; g.rest[s] = g.q + REST;
+  // Somebody who moves is seen a little late on every phone, so where they were a moment ago counts as well.
+  const struck = (i) => { const a = g.as[i], e = g.b[i], t = a ? own(g, i) || make(a) : { x: e.x, y: e.y, z: e.z, a: 0, w: 0.8, d: 0.8, h: tall(e) }; return hit(t, a?.on ? 0.5 : 0.7) || (!a?.on && g.hist[i].some(([q, x, y, z]) => q > g.q - LAG && hit({ ...t, x, y, z }, 0.5))); };
+  const who = warm || !(id < 0) ? g.as.findIndex((a) => a?.id === id) : id < -32 ? all(g).find((i) => hides(g, i) && g.coat[i]?.[1] === -id - 33 && struck(i)) ?? -1 : -id - 1; let t = null, got = 0;
+  if (who >= 0) { if (!warm && who < g.N && hides(g, who) && struck(who)) { got = 2; const e = g.as[who] || g.b[who]; t = { x: e.x, y: e.y, z: e.z, h: g.as[who] ? KINDS[g.as[who].kind].h : tall(g.b[who]) }; } } else { t = id > 0 ? find(g, id) : null; if (t && (!warm || inside(t)) && hit(t)) got = id === g.toy ? 2 : t.thing && g.things.find((o) => o.id === id)?.by != null ? 3 : 1; else t = null; }
+  const h = t ? null : w.ray(...o, ...d, REACH, { eyes: true }), l = t ? Math.hypot(t.x - o[0], t.y + t.h / 2 - o[1], t.z - o[2]) : h ? Math.max(0.1, h.t - 0.12) : REACH, p = t ? [t.x, t.y + t.h / 2, t.z] : o.map((v, k) => v + d[k] * l);
+  (warm ? g.cxq : g.fxq).push(['s', s, y8, p60, got, Math.round(l * 10)]); if (got === 2 && !warm) { caught(g, who, s, y8, p60); g.ammo[s] = Math.min(SHOTS, g.ammo[s] + 2); }
+  else if (got) { const by = g.things.find((q) => q.id === id)?.by; if (got === 3) { g.ammo[s] = Math.max(0, g.ammo[s] - 2); g.pts[by] += 15; g.stat[by].away++; g.cxq.push(['d', s]); g.hxq.push(['d', s, by]); } else if (id === g.toy) { g.pts[s] += 10; g.toy = 0; g.toyAt = g.q + 2; } if (got === 1 && !warm) g.stat[s].wrong++; fling(g, t, y8, p60); }
+  if (!warm && (t || h)) near_(g, p, w);
 }
-export function expose(g, i, s) { // the disguise falls off
-  const b = g.b[i]; leave(g, i); down(g, i); const a = g.as[i]; if (a) g.gone.push([g.q, a.id]); g.as[i] = null; g.coat[i] = null; g.bare[i] = Math.max(0.01, g.q); g.lock[i] = g.q + NAKED; g.fast[i] = g.q + 3; g.safe[i] = g.q + 1; fit(g, i); g.stat[i].seen++; g.fxq.push(['e', i, s, c(b.x), c(b.y), c(b.z), a ? a.kind * 8 + a.tint : -1]); if (g.auto[i]) bots.felt(g, i, s);
-  if (s >= 0) { g.pts[s] += 80; g.stat[s].found++; }
+// Everything that stands on a thing.
+const atop = (g, t) => { const l = []; if (!KINDS[t.kind].wall) world(g).round(t.x, t.z, Math.max(t.w, t.d), (u) => { if (u.thing && u !== t && !KINDS[u.kind].wall && Math.abs(u.y - t.y - t.h) < 0.07 && gap(t, u.x, u.z)[0] < 0.05) l.push(u); }, true); return l; };
+// A thing is shot off its place for the rest of the round, and what stood on it goes with it. n: how many things below it flew first
+function fling(g, t, y8, p60, n = 0) {
+  const R = lot(g), up = atop(g, t); if (num(t.id)) { R.w.drop(t); R.slots[t.id - 1] = null; R.full.delete(t.id - 1); bots.lost(R, t); g.off.push(t.id - 1); g.gone.push([g.q, t.id]); } else lift(g, t.id);
+  (g.phase === 'hide' ? g.cxq : g.fxq).push(['z', t.id, y8, p60, n]); topple(g, up, y8, p60, n);
 }
-export function caught(g, i, s) { // the second photo: this one belongs to the crew now
-  const b = g.b[i]; leave(g, i); down(g, i); if (g.as[i]) g.gone.push([g.q, g.as[i].id]); g.as[i] = null; g.coat[i] = null; g.bare[i] = 0; g.found[i] = Math.max(0.1, g.q); g.role[i] = 1; g.hold[i] = g.q + HOLD; g.warp[i]++; g.film[i] = 6; g.rest[i] = 0; g.dare[i] = null; g.gas[i] = 0; g.nerve[i] = 0; g.mind[i] = {}; const T = TOOLS[g.tool[i]]; g.uses[i] = g.opts.plain ? 0 : T.n; g.cool[i] = g.q + 8; fit(g, i);
-  if (s >= 0) { g.pts[s] += 80; g.stat[s].caught++; } g.fxq.push(['c', i, s, c(b.x), c(b.y), c(b.z)]); g.evs.push({ e: 'out', i, s });
+// Somebody who hid up there was not hit: they only drop to the floor.
+function topple(g, up, y8, p60, n) { for (const u of up) { const i = g.as.findIndex((a) => a?.id === u.id), a = (y8 / 128) * Math.PI; if (i >= 0) { leave(g, i); down(g, i); push(g, i, Math.sin(a) * 1.6, 2.2, Math.cos(a) * 1.6); } else if (u.in && n < 4) fling(g, u, y8, p60, n + 1); } }
+// A shot that lands close by: whoever hides there flinches, and everybody who looks can see it.
+function near_(g, p, w) {
+  for (const i of all(g)) { const a = g.as[i]; if (!a || !hides(g, i) || g.jolt[i] > g.q) continue; const y = a.y + KINDS[a.kind].h / 2; if (Math.hypot(a.x - p[0], y - p[1], a.z - p[2]) > BLAST || !w.open(p, [a.x, y, a.z], { bare: true })) continue; g.jolt[i] = g.q + 1.5; g.pts[i] += 5; g.cxq.push(['j', a.id]); g.hxq.push(['j', a.id, i]); bots.jolt(g, i); }
+}
+export function expose(g, i) { // closing time: the disguise falls off
+  const b = g.b[i]; leave(g, i); down(g, i); const a = g.as[i]; if (a) g.gone.push([g.q, a.id]); g.as[i] = null; g.coat[i] = null; g.bare[i] = Math.max(0.01, g.q); g.lock[i] = g.q + NAKED; g.fast[i] = g.q + 3; fit(g, i); g.fxq.push(['e', i, c(b.x), c(b.y), c(b.z)]); if (g.auto[i]) bots.felt(g, i);
+}
+export function caught(g, i, s, y8 = 0, p60 = 0) { // shot, or found by the cleaners (s: -1): this one belongs to the crew now
+  const b = g.b[i], a = g.as[i], t = own(g, i), up = t ? atop(g, t) : [], at = a || b; leave(g, i); down(g, i); if (a) g.gone.push([g.q, a.id]); g.as[i] = null; g.coat[i] = null; g.bare[i] = 0; g.found[i] = Math.max(0.1, g.q); g.role[i] = 1; g.hold[i] = g.q + HOLD; g.warp[i]++; g.ammo[i] = SHOTS / 2; g.back[i] = 0; g.rest[i] = 0; g.dare[i] = null; g.gas[i] = 0; g.nerve[i] = 0; g.mind[i] = {}; const T = TOOLS[g.tool[i]]; g.uses[i] = g.opts.plain ? 0 : T.n; g.cool[i] = g.q + 8; fit(g, i);
+  if (s >= 0) { g.pts[s] += CATCH; g.stat[s].caught++; } g.fxq.push(['c', i, s, c(b.x), c(b.y), c(b.z), a ? a.kind * 8 + a.tint : -1, c(at.x), c(at.y), c(at.z), a ? a10(a.a) : 0, y8, p60]); g.evs.push({ e: 'out', i, s }); topple(g, up, y8, p60, 0);
 }
 
 // ---------------------------------------------------------------- tricks and tools. v: which way somebody looks
@@ -188,7 +202,7 @@ export function use(g, s, yaw = g.yaw[s], pitch = g.pitch[s]) {
   if (T.k === 'horn') { g.fxq.push(['h', s, c(b.x), c(b.y), c(b.z)]); for (const i of all(g)) if (hides(g, i) && far(g.b[i], b) < 35) call(g, i); }
   if (T.k === 'fan') { g.fxq.push(['f', s, c(b.x), c(b.y), c(b.z), a8(yaw)]); for (const i of all(g)) { if (!hides(g, i)) continue; const e = g.b[i], dx = e.x - b.x, dz = e.z - b.z, l = Math.hypot(dx, dz) || 1; if (l > 13 || Math.abs(e.y - b.y) > 3 || (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / l < 0.8 || !w.open([b.x, eye(b), b.z], [e.x, e.y + 0.5, e.z], { bare: true })) continue; if (g.as[i]?.on) { leave(g, i); down(g, i); } push(g, i, (dx / l) * 6.5, 2.6, (dz / l) * 6.5); } }
   if (T.k === 'eye') { const x = b.x + Math.sin(yaw) * 0.9, z = b.z + Math.cos(yaw) * 0.9, f = w.floor(x, b.y, z, 0.6); if (!f || Math.abs(f.y - b.y) > 1) return say(g, s, 'No room here'); g.eyes.push({ id: g.serial++, s, x, y: f.y, z, hot: -9 }); ok = 'eye'; }
-  if (T.k === 'film') { if (g.film[s] > FILM - 1) return say(g, s, 'Your film is full'); g.film[s] = Math.min(FILM + 2, g.film[s] + 5); g.cxq.push(['i', s, 'film']); }
+  if (T.k === 'load') { if (g.ammo[s] >= SHOTS) return say(g, s, 'Your gun is full'); g.ammo[s] = SHOTS; g.back[s] = 0; g.cxq.push(['i', s, 'load']); }
   if (T.k === 'count') { const k = all(g).filter((i) => hides(g, i) && far(g.b[i], b) < 20).length; g.cxq.push(['n', s, k]); if (g.auto[s]) bots.told(g, s, k); }
   if (g.uses[s] < 90) g.uses[s]--; g.cool[s] = g.q + T.wait * 0.98; if (ok === 'eye') g.evs.push({ e: 'eye' }); return true;
 }
@@ -234,7 +248,7 @@ function cast(g, r) {
 }
 // What stands where on the lot in this round.
 function stage(g, r) {
-  const w = new World(), { bytes, l } = dress(w, r); g.look = pack(bytes); g.off = []; g.things = []; g.seen = {}; g.eyes = []; g.gone = []; g.count = Array(16).fill(0); g.shut = []; g.dark = {}; g.best = []; g.toy = 0; g.toyAt = 0;
+  const w = new World(), { bytes, l } = dress(w, r); g.look = pack(bytes); g.off = []; g.things = []; g.eyes = []; g.gone = []; g.count = Array(16).fill(0); g.shut = []; g.dark = {}; g.best = []; g.toy = 0; g.toyAt = 0;
   // Things that only the server knows of, so that not everything new is somebody.
   const free = SLOTS.filter((s, i) => s.base == null && !bytes[i] && r() < 0.32); for (const s of free) { const kind = s.kin[Math.floor(r() * s.kin.length)], T = tints(s, kind), t = stand(s, kind, T[Math.floor(r() * T.length)]); if (!clear(w, s, t)) continue; w.put(t); g.things.push({ id: 0, kind, tint: t.tint, x: t.x, y: t.y, z: t.z, a: t.a, v: -99 }); } for (const o of g.things) o.id = newId(g, r);
   for (let k = 0; k < 14; k++) { const i = Math.floor(r() * l.length), t = l[i]; if (t && SLOTS[i].base == null && !t.kidsOn && !SLOTS[i].on?.length && t.solid && !KINDS[t.kind].wall && r() < 0.8) { const q = settle(w, t.kind, t.tint, t.x + (r() - 0.5) * 1.6, t.y, t.z + (r() - 0.5) * 1.6, t.a + (r() - 0.5) * 1.4, 0, t); if (q && Math.hypot(q.x - t.x, q.z - t.z) > 0.15) { g.off.push(i); w.drop(t); w.put(q); g.things.push({ id: newId(g, r), kind: t.kind, tint: t.tint, x: q.x, y: q.y, z: q.z, a: q.a, v: -99 }); } } } // some real things stand a little oddly too
@@ -248,13 +262,13 @@ function closing(g, r) {
 function places(g, r) {
   const w = world(g), used = []; g.start = []; for (const i of all(g)) if (!g.role[i] && !PLACES[g.want[i]]) g.want[i] = i >= g.n || g.auto[i] ? bots.where(g, i, r) : Math.floor(r() * 16);
   const at = (i, x, y, z, yaw) => { let best = null; for (let k = 0; k < 26; k++) { const q = Math.sqrt(k / 26) * 2.6, a = k * 2.4, X = x + Math.cos(a) * q, Z = z + Math.sin(a) * q, f = w.floor(X, y + 0.4, Z, 0.2); if (!f || Math.abs(f.y - y) > 0.5 || !w.fits(X, f.y + 0.02, Z, 0.4) || used.some((u) => Math.hypot(u[0] - X, u[1] - Z) < 0.9) || !w.open([x, y + 1, z], [X, y + 1, Z], { bare: true })) continue; best = [X, f.y, Z]; break; } const p = best || bots.spot(x, y, z); used.push([p[0], p[2]]); Object.assign(g.b[i], body(...p)); g.yaw[i] = yaw; g.pitch[i] = 0; g.warp[i]++; g.room[i] = 3; g.rise[i] = 3; g.flag[i] = 0; fit(g, i); };
-  for (const i of all(g)) { if (g.role[i]) { const cx = (CREW.x0 + CREW.x1) / 2, cz = (CREW.z0 + CREW.z1) / 2; at(i, cx + (r() - 0.5) * 6, 0, cz + (r() - 0.5) * 2, 0); const T = TOOLS[g.tool[i]]; g.uses[i] = g.opts.plain ? 0 : T.n; g.film[i] = FILM; } else { const p = PLACES[g.want[i]], s = p.starts[Math.floor(r() * p.starts.length)]; at(i, s[0], s[2] || 0, s[1], Math.atan2(p.x - s[0], p.z - s[1])); g.uses[i] = g.opts.plain ? 0 : TRICKS[g.trick[i]].n; } }
+  for (const i of all(g)) { if (g.role[i]) { const cx = (CREW.x0 + CREW.x1) / 2, cz = (CREW.z0 + CREW.z1) / 2; at(i, cx + (r() - 0.5) * 6, 0, cz + (r() - 0.5) * 2, 0); const T = TOOLS[g.tool[i]]; g.uses[i] = g.opts.plain ? 0 : T.n; } else { const p = PLACES[g.want[i]], s = p.starts[Math.floor(r() * p.starts.length)]; at(i, s[0], s[2] || 0, s[1], Math.atan2(p.x - s[0], p.z - s[1])); g.uses[i] = g.opts.plain ? 0 : TRICKS[g.trick[i]].n; } }
 }
 function play(g, dt, rnd, ev) {
   g.q += dt; const r = () => rnd(1e6) / 1e6, w = world(g), seek = g.phase === 'seek'; g.beat = (g.beat || 0) + 1;
   for (const i of all(g)) {
     const b = g.b[i], a = g.as[i]; b.sp = speed(g, i); const v = b.sp, loose = g.loose[i] > g.q; g.room[i] = Math.min(loose ? 16 : 4.5, g.room[i] + (v * 1.3 + 1) * dt); g.rise[i] = Math.min(loose ? 8 : 3.4, g.rise[i] + 7 * dt); if (g.coat[i] && g.coat[i][0] < g.q) g.coat[i] = null;
-    if (g.role[i]) { if (g.film[i] < FILM) { g.back[i] += dt; if (g.back[i] >= BACK) { g.back[i] -= BACK; g.film[i] = Math.min(FILM, Math.floor(g.film[i]) + 1); } } else g.back[i] = 0; }
+    if (g.role[i]) { if (g.ammo[i] < SHOTS) { g.back[i] += dt; if (g.back[i] >= BACK) { g.back[i] -= BACK; g.ammo[i]++; } } else g.back[i] = 0; }
     if (g.auto[i]) bots.play(g, i, dt, r, w); g.hist[i].push([g.q, b.x, b.y, b.z]); if (g.hist[i].length > 16) g.hist[i].shift();
     if (hides(g, i) && seek) { const h = g.hist[i], o = h[0], sp = h.length > 5 ? Math.hypot(b.x - o[1], b.z - o[3]) / Math.max(0.1, g.q - o[0]) : 0; if (sp > 0.7) for (const e of g.eyes) if (g.q - e.hot > 1.6 && Math.hypot(e.x - b.x, e.z - b.z) < 9 && Math.abs(e.y - b.y) < 3 && w.open([e.x, e.y + 0.4, e.z], [b.x, b.y + 0.5, b.z], { bare: true })) { e.hot = g.q; g.fxq.push(['m', e.id]); bots.flash(g, e); } }
   }
@@ -267,7 +281,7 @@ function play(g, dt, rnd, ev) {
 }
 // While the others hide, the crew warms up: one of the things in its room is not what it seems and hops when nobody looks at it.
 function toy(g, r, w) {
-  if (!g.toy) { if (g.q < (g.toyAt || -99) || g.q > -3 || !all(g).some((i) => g.role[i])) return; const l = lot(g).slots.filter((t) => t && t.solid && t.x > CREW.x0 && t.x < CREW.x1 && t.z > CREW.z0 && t.z < CREW.z1 && t.y < 0.3 && t.h < 1.4); if (!l.length) return; for (let k = 0; k < 14; k++) { const s = l[Math.floor(r() * l.length)], x = CREW.x0 + 1 + r() * (CREW.x1 - CREW.x0 - 2), z = CREW.z0 + 1 + r() * (CREW.z1 - CREW.z0 - 2), t = settle(w, s.kind, s.tint, x, 0.05, z, r() * 6.28); if (t) { g.toy = lay(g, s.kind, s.tint, t.x, t.y, t.z, t.a).id; g.hop = g.q + 1.5 + r() * 2; return; } } return; }
+  if (!g.toy) { if (g.q < (g.toyAt || -99) || g.q > -3 || !all(g).some((i) => g.role[i])) return; const l = lot(g).slots.filter((t) => t && t.solid && t.x > CREW.x0 && t.x < CREW.x1 && t.z > CREW.z0 && t.z < CREW.z1 && t.y < 0.3 && t.h < 1.4); if (!l.length) l.push(...lot(g).slots.filter((t) => t && t.solid && t.h < 1.2 && t.h > 0.5)); for (let k = 0; k < 14; k++) { const s = l[Math.floor(r() * l.length)], x = CREW.x0 + 1 + r() * (CREW.x1 - CREW.x0 - 2), z = CREW.z0 + 1 + r() * (CREW.z1 - CREW.z0 - 2), t = settle(w, s.kind, s.tint, x, 0.05, z, r() * 6.28); if (t) { g.toy = lay(g, s.kind, s.tint, t.x, t.y, t.z, t.a).id; g.hop = g.q + 1.5 + r() * 2; return; } } return; }
   if (g.q < g.hop) return; g.hop = g.q + 1.6 + r() * 2.6; const o = g.things.find((t) => t.id === g.toy), was = lot(g).odd.get(g.toy); if (!o || !was) { g.toy = 0; return; } for (let k = 0; k < 8; k++) { const a = r() * 6.28, d = 0.5 + r() * 0.9, t = settle(w, o.kind, o.tint, o.x + Math.cos(a) * d, o.y + 0.02, o.z + Math.sin(a) * d, o.a + (r() - 0.5) * 2, o.id, was); if (!t || t.x < CREW.x0 + 0.4 || t.x > CREW.x1 - 0.4 || t.z < CREW.z0 + 0.4 || t.z > CREW.z1 - 0.4) continue; w.drop(was); lot(g).odd.set(o.id, w.put(t)); Object.assign(o, { x: t.x, y: t.y, z: t.z, a: t.a, v: g.q }); g.cxq.push(['o', o.id]); return; }
 }
 // Points for keeping your nerve: one a second, more with the crew close by, more as something big.
@@ -289,7 +303,7 @@ export const closes = (g, k) => g.shut.includes(k) || g.wrap.some((o) => o.at - 
 // Places that close. Whoever stays inside without the crew is found by the cleaners.
 function closed(g, dt, ev) {
   for (const o of g.wrap) { if (!o.told && g.q >= o.at - 20) { o.told = 1; ev.push({ e: 'soon', l: o.l }); } if (!o.done && g.q >= o.at) { o.done = 1; g.shut.push(...o.l); ev.push({ e: 'shut', l: o.l }); } }
-  if (!g.shut.length) return; for (const i of all(g)) { if (!hides(g, i)) continue; const b = g.b[i]; if (!g.shut.includes(tile(b.x, b.z))) { g.gas[i] = 0; continue; } if (!g.gas[i]) { g.gas[i] = g.q + 14; if (g.as[i] || g.coat[i]) expose(g, i, -1); } else if (g.q >= g.gas[i]) { caught(g, i, -1); } else if (g.as[i]) expose(g, i, -1); }
+  if (!g.shut.length) return; for (const i of all(g)) { if (!hides(g, i)) continue; const b = g.b[i]; if (!g.shut.includes(tile(b.x, b.z))) { g.gas[i] = 0; continue; } if (!g.gas[i]) { g.gas[i] = g.q + 14; if (g.as[i] || g.coat[i]) expose(g, i); } else if (g.q >= g.gas[i]) { caught(g, i, -1); } else if (g.as[i]) expose(g, i); }
 }
 function end(g, ev) { // the round is over: who hid best, and what it was worth
   g.phase = 'reveal'; g.until = g.now + REVEAL; g.stop = 0; const left = all(g).filter((i) => hides(g, i)); for (const i of left) { g.pts[i] += g.opts.last ? 150 : 60; leave(g, i); } if (!left.length) for (const i of all(g)) if (g.role[i] && !g.found[i]) g.pts[i] += 40;
