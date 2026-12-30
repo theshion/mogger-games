@@ -1,5 +1,6 @@
 // The line-up in the lobby: everybody picks a team, the free places go to computer players, and the host says how good those are.
 import { h, icon, ava, sheet, closeSheet, buzz } from './ui.js';
+import { tag } from './hall.js';
 
 const word = (v) => (v.opts.squad ? 'Squad' : 'Team'), same = (l) => l.length > 0 && l.every((x) => x === l[0]);
 // now(): the table as it is at this moment. People come and go while a sheet is open.
@@ -16,7 +17,7 @@ export function lineup(v, g, send, now) {
     const box = sheet([], { w: v.game }); draw();
   };
   const can = (t) => host && !whole && (v.random ? v.size > 2 : alone ? v.sizes[0] < v.size : v.sides[t].length + v.seats.filter((s) => s.side === t).length > 1);
-  const row = (s, i) => h(host && i !== v.you ? 'button.lu-who' : 'div.lu-who', { cls: `${i === v.you ? 'me' : ''} ${s.on ? '' : 'off'}`, onclick: host && i !== v.you ? () => person(s) : null }, ava(s, 30), h('div', null, h('b.cut', null, s.name), h('span', null, s.host ? 'Host' : i === v.you ? 'You' : s.on ? 'Ready' : 'Away')));
+  const row = (s, i) => h(host && i !== v.you ? 'button.lu-who' : 'div.lu-who', { cls: `${i === v.you ? 'me' : ''} ${s.on ? '' : 'off'}`, onclick: host && i !== v.you ? () => person(s) : null }, ava(s, 30), h('div', null, h('b.cut', null, s.name), h('span', null, s.host ? 'Host' : i === v.you ? 'You' : s.on ? 'Ready' : 'Away', tag(s))));
   const bot = (l, t, i) => h('div.lu-who.cpu', { cls: `l${l}` }, h(host ? 'button' : 'div', { onclick: host ? () => computer(t, i, l) : null, 'aria-label': host ? `Computer player, ${g.levels[l][0]}. Change it` : null }, h('i.lu-pic', null, icon('chip')), h('div', null, h('b.cut', null, 'Computer'), h('span', null, g.levels[l][0]))), can(t) && h('button.lu-no', { 'aria-label': 'Remove this computer player', onclick: () => act({ t: 'kick', side: t, i }) }, icon('close')));
   const card = (l, t) => { const mine = t === me, n = v.seats.filter((s) => s.side === t).length, full = whole && n >= v.opts.squad; return h('div.lu-side', { cls: alone ? 'one' : own || me < 0 ? (t ? 'b' : 'a') : mine ? 'a' : 'b' },
     h('div.lu-top', null, h('b', null, alone ? 'Players' : name(t)), h('span', null, n + l.length)),

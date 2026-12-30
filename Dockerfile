@@ -2,7 +2,8 @@ FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production DATA_DIR=/data NODE_OPTIONS=--no-warnings
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && mkdir /data && chown node /data
+# The library that draws the pictures of the ranks comes in two builds, Alpine needs only one of them.
+RUN npm ci --omit=dev && rm -rf node_modules/@napi-rs/canvas-linux-*-gnu && mkdir /data && chown node /data
 COPY server ./server
 COPY public ./public
 USER node

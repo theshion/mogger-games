@@ -264,6 +264,7 @@ export function seen(e, s, g) {
 }
 
 export const winners = (g) => g.roles.map((_, s) => s).filter((s) => g.jest.includes(s) || (g.win === 'maniac' ? g.roles[s] === 'maniac' && g.alive[s] : ROLES[g.roles[s]].team === g.win));
+export const through = (g, s) => !g.alive[s]; // whose game is over for good
 export function result(g) {
   if (!g.over) return null;
   const best = winners(g);

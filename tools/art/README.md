@@ -78,6 +78,21 @@ $PY cover.py ../out/act/poster                        # glow, grain and the word
 
 `far.mjs` draws the things that are far away: it takes the fine shapes of `near.bin` and leaves out corners with [meshoptimizer](https://github.com/zeux/meshoptimizer) (`npm i --no-save meshoptimizer`). `sheet.py`, `view.py` and `look.py` are only for looking at things, places and surfaces.
 
+## Ranks
+
+The hall with the three plinths, the dice heads in gold, silver and bronze and the six dice of the levels are built and lit in Blender by `ranks/hall.py`. The bot writes names, places and profile pictures into the empty windows (`server/painter.js`).
+
+```bash
+cd tools/art/ranks
+for k in hall poster card; do python hall.py $k ../out/ranks .5; done      # below .5 they come out smaller
+for m in gold silver bronze; do python hall.py trophy ../out/ranks .5 $m; done
+for n in 1 2 3 4 5 6; do python hall.py rank ../out/ranks .5 $n; done
+python pack.py ../out/ranks                           # into public/img/ranks and server/art
+python -I fonts.py ../fonts                           # Noto Sans into server/fonts, needs the unpacked @fontsource/noto-sans* packages
+```
+
+If a window in the hall moves, change its numbers in `server/painter.js` as well.
+
 The clock in the Dead Air cover uses `public/fonts/seg.woff2` (DSEG7).
 
 Needs Playwright with Chromium, numpy and Pillow. `out/grain.png` is any grey noise picture of 512 x 512.

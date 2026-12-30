@@ -1,5 +1,6 @@
 import { hold } from '../keys.js';
 import { h, fill, svg, icon, buzz, sfx, hum } from '../ui.js';
+import { tag } from '../hall.js';
 import { map, body, arenas, tracks, clamp, integrate, STEP, light, covered, marks, flood, dist } from './course.js';
 
 const num = (n) => String(n).padStart(2, '0');
@@ -28,6 +29,7 @@ export function seats(v, send) {
           null,
           badge(i),
           h('span.cut', null, s.name),
+          tag(s),
           v.host &&
             i !== v.you &&
             h('button', { 'aria-label': 'Remove ' + s.name, onclick: () => send({ t: 'kick', i }) }, icon('close'))

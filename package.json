@@ -2,10 +2,10 @@
   "name": "mogger-games",
   "version": "1.0.0",
   "private": true,
-  "description": "Dead Air, Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini App",
+  "description": "Eleven multiplayer games with weekly ranks as a Telegram Mini App and a bot",
   "type": "module",
   "main": "server/index.js",
   "scripts": { "start": "node server/index.js", "test": "node --test test/*.test.js" },
   "engines": { "node": ">=22.13" },
-  "dependencies": { "ws": "^8.18.0" }
+  "dependencies": { "@napi-rs/canvas": "1.2.1", "ws": "^8.18.0" }
 }

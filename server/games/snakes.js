@@ -201,6 +201,7 @@ export const view = (g) => ({ n: g.n, opts: g.opts, size: endOf(g), pos: g.pos, 
   storm: g.opts.storm ? 3 * (g.n - g.out.length) - (g.moves % (3 * (g.n - g.out.length))) : 0 });
 export const seen = (e) => e;
 
+export const through = (g, s) => g.out.includes(s); // whose game is over for good
 export function result(g) {
   if (!g.over) return null;
   const rest = g.pos.map((_, s) => s).filter((s) => !g.out.includes(s)).sort((a, b) => g.pos[b] - g.pos[a]);

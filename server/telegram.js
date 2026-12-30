@@ -5,6 +5,8 @@ import { cfg, log, ROOT } from './config.js';
 import * as db from './db.js';
 import { Room, rooms, hooks } from './rooms.js';
 import { GAMES, TITLES } from './games/index.js';
+import * as rank from './rank.js';
+import * as podium from './podium.js';
 import * as chat from './chat.js';
 import * as town from './town.js';
 import * as store from './store.js';
@@ -24,7 +26,7 @@ export async function api(method, body = {}, file) {
   if (files.length) {
     opt.body = new FormData();
     for (const [k, v] of Object.entries(body)) opt.body.set(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
-    for (const f of files) opt.body.set(f.field, new Blob([fs.readFileSync(f.path)]), path.basename(f.path));
+    for (const f of files) opt.body.set(f.field, new Blob([f.data || fs.readFileSync(f.path)]), f.name || path.basename(f.path)); // a picture from the disk, or one just drawn
   } else { opt.headers = { 'content-type': 'application/json' }; opt.body = JSON.stringify(body); }
   let r;
   try { r = await (await fetch(`${cfg.api}/bot${cfg.token}/${method}`, opt)).json(); } catch (e) { throw new Error(`${method}: ${e.name}`); } // never the address: it holds the token
@@ -40,12 +42,12 @@ export async function patient(...a) { // waits when Telegram says there were too
 // goes through the bot's private chat, which shows the button there.
 export const link = (start) => (me.direct ? `https://t.me/${me.username}?startapp=${start}` : `https://t.me/${me.username}?start=${start}`);
 
-const COMMANDS = [['play', 'Pick a game'], ['paw', 'Open a Paw Heist table'], ['deadair', 'Play Dead Air · Easy'], ['howto', 'Dead Air kaise khelein? Hide and seek ke liye /howto hide'], ['uno', 'Open an Uno table'], ['ludo', 'Open a Ludo table'], ['snakes', 'Open a Snakes & Ladders table'], ['mafia', 'Open a Mafia table'], ['join', 'Join a table, add its code for a certain one'], ['modes', 'All games and modes'], ['roles', 'Who is who in Mafia'], ['top', 'This week\'s best players'], ['profile', 'Your level, coins and items'], ['store', 'Spend your coins'], ['help', 'How it works']];
+const COMMANDS = [['play', 'Pick a game'], ['paw', 'Open a Paw Heist table'], ['deadair', 'Play Dead Air · Easy'], ['howto', 'Dead Air kaise khelein? Hide and seek ke liye /howto hide'], ['uno', 'Open an Uno table'], ['ludo', 'Open a Ludo table'], ['snakes', 'Open a Snakes & Ladders table'], ['mafia', 'Open a Mafia table'], ['join', 'Join a table, add its code for a certain one'], ['modes', 'All games and modes'], ['roles', 'Who is who in Mafia'], ['top', 'Leaderboard of this week'], ['rank', 'Your rank card, or as a reply somebody else\'s'], ['profile', 'Your level, coins and items'], ['store', 'Spend your coins'], ['help', 'How it works']];
 const IN_GROUP = [...COMMANDS.slice(0, 9), ['begin', 'Start the game, for the host'], ['invite', 'Call people to the table'], ['skipturn', 'Skip a player who takes too long'], ['leave', 'Leave the table'], ['close', 'Close the table'], ...COMMANDS.slice(9)];
 const commandList = (list, scope) => ({ commands: list.map(([command, description]) => ({ command, description })), ...(scope ? { scope } : {}) });
 for (const list of [COMMANDS, IN_GROUP]) list.splice(1, 0, ['last', 'Open Last Alive, a 3D survival show'], ['cutline', 'Open Cutline, a live 3D survival show'], ['hollow', 'Open a Hollow table, a night in a haunted hotel']);
 for (const list of [COMMANDS, IN_GROUP]) list.splice(1, 0, ['hide', 'Open Act Natural, hide and seek where you turn into anything'], ['respawn', 'Open No Respawn, a 3D team shooter with one life a round']);
-const open = (text, start = '') => ({ text, web_app: { url: `${cfg.url}/${start ? `?start=${start}` : ''}` }, style: 'primary' });
+export const open = (text, start = '') => ({ text, web_app: { url: `${cfg.url}/${start ? `?start=${start}` : ''}` }, style: 'primary' });
 const cover = (name) => path.join(ROOT, 'public', 'img', `${name}.jpg`);
 
 export async function photo(chat, name, caption, keyboard, extra = {}) {
@@ -107,9 +109,16 @@ export async function sendTable(room, more = '', extra = {}) {
   if (old) api('deleteMessage', { chat_id: room.chat.id, message_id: old }).catch(() => {});
   hooks.changed(room); // somebody may have joined meanwhile
 }
+// A finished game: who won and how the board stands now, as the newest message, where everybody sees it. It stays, the message of the table goes.
+async function result(room) {
+  const c = room.chat, old = c.msg, text = podium.fit(tableText(room), podium.standing(room));
+  c.done = true; c.msg = 0;
+  await photo(c.id, room.game, text, [[{ text: 'Play again', callback_data: `new:${room.game}:${room.mode}`, style: 'success' }, podium.ranksKey(c.id)]], { disable_notification: true, ...(c.topic ? { message_thread_id: c.topic } : {}) });
+  if (old) api('deleteMessage', { chat_id: c.id, message_id: old }).catch(() => {});
+}
 const POST_AGAIN = 30e3;
 // A short note that leaves after a minute.
-async function hint(where, m, text) {
+export async function hint(where, m, text) {
   const x = await api('sendMessage', { chat_id: where.id, text, ...(m ? { reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true } } : {}), ...(m?.is_topic_message ? { message_thread_id: m.message_thread_id } : {}) });
   setTimeout(() => api('deleteMessage', { chat_id: where.id, message_id: x.message_id }).catch(() => {}), 60e3).unref();
 }
@@ -125,6 +134,7 @@ async function joinFirst(room, where, user, m, extra) {
 const tableHere = (id, game, phase) => [...rooms.values()].find((r) => r.chat?.id === id && r.game === game && r.phase === phase);
 const taken = (game) => `${TITLES[game]} is being played here right now. Wait for the end, or pick another game.`;
 async function openTable(where, game, mode, from, m) {
+  rank.meetChat(where);
   if (!me.inline || !me.direct) await meet().catch(() => {}); // perhaps it was just switched on
   const user = db.login(from), extra = m ? { reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true } } : {};
   const mine = [...rooms.values()].find((r) => r.chat?.id === where.id && r.phase === 'lobby' && r.host === user.uid && r.game === game && r.chat.msg);
@@ -148,9 +158,12 @@ async function meet() {
 const dirty = new Map();
 hooks.changed = (room, ev) => {
   chat.follow(room, ev); town.follow(room, ev); airchat.follow(room, ev);
-  if (!room.chat?.msg || dirty.has(room.code)) return;
+  const c = room.chat; if (!c) return;
+  if (!room.closed && room.phase === 'end' && !c.done && room.standings !== undefined && !chat.telling(room) && room.seats.some((s) => s.uid && !s.left && !s.auto)) return result(room).catch((e) => log(e.message));
+  if (!room.closed && room.phase === 'lobby' && c.done) { c.done = false; return sendTable(room).catch((e) => log(e.message)); }
+  if (!c.msg || dirty.has(room.code)) return;
   dirty.set(room.code, setTimeout(async () => {
-    dirty.delete(room.code);
+    dirty.delete(room.code); if (!room.chat.msg) return;
     const text = room.closed && room.phase !== 'end' ? `<b>${esc(TITLES[room.game])}</b>\n\nThis table is closed` : tableText(room);
     if (text === room.chat.text) return;
     room.chat.text = text;
@@ -160,7 +173,7 @@ hooks.changed = (room, ev) => {
 };
 
 const HOME_TEXT = '<b>Mogger Games</b>\n\nPaw Heist, Dead Air, Uno, Ludo, Snakes & Ladders and Mafia with your friends, live, right here in Telegram.\n\n<blockquote><b>In a group:</b> Send /play and pick a game\n<b>With friends:</b> Share your table link\n<b>Alone:</b> Quick match or the computer</blockquote>'.replace('Snakes & ', 'Snakes &amp; ');
-const GROUP_TEXT = '<b>Mogger Games</b>\n\n<blockquote>/play Pick a game\n/join Join the table\n/begin Start the game\n/invite Call people to the table\n/modes All games and modes\n/top Best in this group</blockquote>\n\nDead Air, Uno and Mafia run right here in the chat and in the app. Paw Heist (/paw), Ludo and Snakes &amp; Ladders open in the app. Dead Air samjho /howto · Khelo /deadair easy. Hide and seek samjho /howto hide · Khelo /hide';
+const GROUP_TEXT = '<b>Mogger Games</b>\n\n<blockquote>/play Pick a game\n/join Join the table\n/begin Start the game\n/invite Call people to the table\n/modes All games and modes\n/top Leaderboard of this group\n/rank Your rank card</blockquote>\n\nDead Air, Uno and Mafia run right here in the chat and in the app. Paw Heist (/paw), Ludo and Snakes &amp; Ladders open in the app. Dead Air samjho /howto · Khelo /deadair easy. Hide and seek samjho /howto hide · Khelo /hide';
 const HIDE_TEXT = ['<b>Act Natural · Chhupo ya dhundho</b>',
   'Raat ka film set. Kuch log cheezein ban kar chhupte hain, baaki air gun lekar unhe dhundhte hain.',
   '<b>Kaun kya banega</b> · Har round ke shuru mein game khud randomly chunta hai aur bada likh kar batata hai: You are a hider ya You are a seeker. Khud chunna ho toh host lobby mein We choose dabaye.',
@@ -181,22 +194,26 @@ const withHollow = (text) => text.replace('Dead Air, Uno, Ludo', 'Act Natural, N
 // A voice chat has just started. In a group that plays already, once a night at most; the message leaves after a minute.
 async function nightcall(m) {
   const key = `call:${m.chat.id}`;
-  if (Date.now() - (db.kvGet(key) || 0) < 20 * 3600e3 || !db.top({ span: 'all', chat: m.chat.id, limit: 1 }).length || [...rooms.values()].some((r) => r.chat?.id === m.chat.id && r.phase !== 'end')) return;
+  if (Date.now() - (db.kvGet(key) || 0) < 20 * 3600e3 || !rank.board({ span: 'all', chat: m.chat.id }).length || [...rooms.values()].some((r) => r.chat?.id === m.chat.id && r.phase !== 'end')) return;
   db.kvSet(key, Date.now());
   const x = await photo(m.chat.id, 'air', '<b>Dead Air · Easy</b>\n3 round, 1 Ghost. Mic zaroori nahi. Kaise khelein? /howto', [[{ text: 'Open a table', callback_data: 'new:air:easy', style: 'primary' }]], { disable_notification: true, ...(m.is_topic_message ? { message_thread_id: m.message_thread_id } : {}) });
   setTimeout(() => api('deleteMessage', { chat_id: m.chat.id, message_id: x.message_id }).catch(() => {}), 60e3).unref();
 }
 
+export const pick = (where, m) => photo(where.id, 'home', '<b>What are we playing?</b>\nPick a game and I open a table', pickKeys, m?.is_topic_message ? { message_thread_id: m.message_thread_id } : {});
+
 async function onMessage(m) {
   if (m.via_bot?.id === me.id) return m.from && m.chat.type !== 'private' ? chat.played(m) : undefined;
   if (m.successful_payment) return store.paid(m);
+  if (m.migrate_to_chat_id) { rank.moveChat(m.chat.id, m.migrate_to_chat_id); for (const r of rooms.values()) if (r.chat?.id === m.chat.id) Object.assign(r.chat, { id: m.migrate_to_chat_id, msg: 0 }); return; } // the group got a new number
+  if (m.new_chat_title && rank.chatOf(m.chat.id)) return rank.meetChat({ ...m.chat, title: m.new_chat_title });
   if (m.video_chat_started && m.chat.type !== 'private') return nightcall(m);
   if (m.from && m.chat.type !== 'private' && (town.hush(m) || airchat.heard(m))) return;
   if (m.from && m.chat.type === 'private' && m.text && m.text[0] !== '/') return town.heard(m);
   const text = m.text || '', cmd = text.match(/^\/([a-z]+)(?:@(\w+))?(?:\s+(\S+))?/i);
   if (!cmd || (cmd[2] && cmd[2].toLowerCase() !== me.username.toLowerCase()) || !m.from || m.from.is_bot) return;
   let name = cmd[1].toLowerCase(), arg = cmd[3] || '';
-  const dm = m.chat.type === 'private';
+  const dm = m.chat.type === 'private'; if (!dm) rank.meetChat(m.chat);
   if (name === 'play' && Object.hasOwn(GAMES, arg.toLowerCase())) { name = arg.toLowerCase(); arg = ''; }
   if (name === 'deadair') name = 'air';
   if (name === 'hide') name = 'act';
@@ -208,11 +225,8 @@ async function onMessage(m) {
   }
   if (name === 'air' && !arg) arg = 'easy';
   if (name === 'modes') return api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', text: chat.modesText() });
-  if (name === 'top') {
-    const list = db.top({ span: 'week', chat: dm ? 0 : m.chat.id, limit: 10 });
-    const rows = list.map((u, i) => `<b>${i + 1}</b>  ${esc(u.name)} · ${u.xp} XP · ${u.wins} ${u.wins === 1 ? 'win' : 'wins'}`);
-    return api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', text: list.length ? `<b>${dm ? 'Best players' : 'Best in this group'}</b> · this week\n<blockquote>${rows.join('\n')}</blockquote>` : '<b>Nobody on the board yet</b>\nSend /play to start' });
-  }
+  if (['top', 'leaderboard', 'ranks', 'lb'].includes(name)) return podium.top(m, arg);
+  if (name === 'rank') return podium.card(m);
   if (name === 'roles') return api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', text: town.rolesText() });
   if (name === 'profile' || name === 'store') {
     if (dm) return store.show(m.chat.id, name === 'store' ? 'home' : 'me', db.login(m.from));
@@ -232,16 +246,17 @@ async function onMessage(m) {
       return api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', ...(room ? { text: `<b>${esc(TITLES[room.game])}</b> · table ${room.code}\nTap to sit down`, reply_markup: { inline_keyboard: [[open('Join the table', `r_${code}`)]] } } : { text: code ? 'No table with that code' : 'Send the code too, like <code>/join ABCDE</code>' }) });
     }
     const known = /^(r|g_[a-z]+)_[A-Z0-9]{4,12}$/.test(arg);
+    if (name === 'start' && /^(b_([0-9a-f]{12}|all)|p_[\w-]{12})$/.test(arg)) return api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', text: arg[0] === 'p' ? '<b>Ready for a duel?</b>\nTap to see their card and challenge them' : '<b>The ranks</b>\nTap to see the whole board', reply_markup: { inline_keyboard: [[open(arg[0] === 'p' ? 'Open the card' : 'Open the ranks', arg)]] } });
     if (name === 'start' && known) return api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', text: '<b>Your table is ready</b>\nTap to sit down', reply_markup: { inline_keyboard: [[open('Join the table', arg)]] } });
     if (GAMES[name]) return photo(m.chat.id, name, `<b>${esc(TITLES[name])}</b>\nPick a mode and play`, [[open('Play', `o_${name}`)]]);
-    if (['start', 'help', 'play'].includes(name)) return photo(m.chat.id, 'home', withHollow(HOME_TEXT), [[open('Play')], [{ text: 'Profile', callback_data: 's:open:me' }, { text: 'Store', callback_data: 's:open:home' }], [{ text: 'Add to a group', url: `https://t.me/${me.username}?startgroup=true` }]]);
+    if (['start', 'help', 'play'].includes(name)) return photo(m.chat.id, 'home', withHollow(HOME_TEXT), [[open('Play')], [{ text: 'Profile', callback_data: 's:open:me' }, { text: 'Store', callback_data: 's:open:home' }], [{ text: 'Ranks', callback_data: 'r:top' }], [{ text: 'Add to a group', url: `https://t.me/${me.username}?startgroup=true` }]]);
     return;
   }
   if (Object.hasOwn(GAMES, name)) return openTable(m.chat, name, Object.hasOwn(GAMES[name].modes, arg.toLowerCase()) ? arg.toLowerCase() : 'classic', m.from, m);
   if (name === 'play' && arg && !cmd[2]) return; // "/play some song" is for a music bot
   if (await chat.command(name, arg, m)) return;
   const topic = m.is_topic_message ? { message_thread_id: m.message_thread_id } : {};
-  if (name === 'play') return photo(m.chat.id, 'home', '<b>What are we playing?</b>\nPick a game and I open a table', pickKeys, topic);
+  if (name === 'play') return pick(m.chat, m);
   if (['help', 'start'].includes(name)) return photo(m.chat.id, 'home', withHollow(GROUP_TEXT), pickKeys, topic);
 }
 
@@ -263,6 +278,7 @@ async function onCallback(q) {
   if (q.data?.startsWith('m:')) return town.tap(q);
   if (q.data?.startsWith('x:')) return chat.closeTap(q);
   if (q.data?.startsWith('a:')) return airchat.tap(q);
+  if (q.data?.startsWith('r:')) return podium.tap(q);
   if (q.data?.startsWith('s:open:')) { api('answerCallbackQuery', { callback_query_id: q.id }).catch(() => {}); return store.show(q.message.chat.id, q.data === 's:open:me' ? 'me' : 'home', db.login(q.from)); }
   if (q.data?.startsWith('s:')) return store.tap(q);
   if (old && !rooms.has(old[1])) q.data = `new:${old[2] || 'uno'}:classic`; // that table is long gone
@@ -281,6 +297,7 @@ async function onCallback(q) {
 async function onMember(u) {
   const now = u.new_chat_member?.status, was = u.old_chat_member?.status;
   if (!/group$/.test(u.chat.type) || !['member', 'administrator'].includes(now)) return;
+  rank.meetChat(u.chat);
   await api('setMyCommands', commandList(IN_GROUP, { type: 'chat', chat_id: u.chat.id })).catch((e) => log(e.message));
   if (['left', 'kicked', undefined].includes(was)) await photo(u.chat.id, 'home', withHollow(GROUP_TEXT), pickKeys);
 }
@@ -299,18 +316,18 @@ const onInline = (q) => api('answerInlineQuery', {
 
 // ------------------------------------------------------------ profile pictures
 const AVA_AGE = 24 * 3600e3, busy = new Map();
-export async function avatar(key) {
-  const u = db.byKey(key);
+export async function avatar(key, big = false) { // big: for the hall and the pictures of the ranks
+  const u = db.byKey(key), id = key + (big ? '-b' : '');
   if (!u) return null;
-  const file = path.join(cfg.data, 'ava', `${u.key}.jpg`), none = `${file}.none`;
+  const file = path.join(cfg.data, 'ava', `${id}.jpg`), none = `${file}.none`;
   const fresh = (f) => { try { return Date.now() - fs.statSync(f).mtimeMs < AVA_AGE; } catch { return false; } };
   if (fresh(file)) return file;
   if (fresh(none)) return fs.existsSync(file) ? file : null;
-  if (!busy.has(key)) busy.set(key, fetchAvatar(u, file, none).finally(() => busy.delete(key)));
-  await busy.get(key);
+  if (!busy.has(id)) busy.set(id, fetchAvatar(u, file, none, big ? 600 : 160).finally(() => busy.delete(id)));
+  await busy.get(id);
   return fs.existsSync(file) ? file : null;
 }
-async function fetchAvatar(u, file, none) {
+async function fetchAvatar(u, file, none, want) {
   const get = async (url) => {
     const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
     const b = Buffer.from(await r.arrayBuffer());
@@ -320,7 +337,7 @@ async function fetchAvatar(u, file, none) {
   if (cfg.token) try {
     const p = await api('getUserProfilePhotos', { user_id: u.uid, limit: 1 });
     if (p.photos[0]) {
-      const size = p.photos[0].find((s) => s.width >= 160) || p.photos[0].at(-1), f = await api('getFile', { file_id: size.file_id });
+      const size = p.photos[0].find((s) => s.width >= want) || p.photos[0].at(-1), f = await api('getFile', { file_id: size.file_id });
       return await get(`${cfg.api}/file/bot${cfg.token}/${f.file_path}`);
     }
   } catch { /* try the address from the login */ }
@@ -343,6 +360,7 @@ export async function run() {
   await dressUp(me.id).catch((e) => log(e.message));
   if (me.inline) chat.makePack(); // look for the card stickers
   setInterval(() => meet().catch(() => {}), 10 * 60e3).unref();
+  podium.run();
   const on = { message: onMessage, callback_query: onCallback, inline_query: onInline, my_chat_member: onMember, pre_checkout_query: store.checkout };
   for (let offset = 0; ;) {
     try {

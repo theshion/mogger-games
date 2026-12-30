@@ -2,6 +2,7 @@
 import crypto from 'node:crypto';
 import { GAMES, TIME, catalog } from './games/index.js';
 import * as db from './db.js';
+import * as rank from './rank.js';
 import { log } from './config.js';
 import { pay } from '../public/js/store.js';
 import * as sides from './sides.js';
@@ -56,7 +57,7 @@ export class Room {
   join(user) {
     const old = this.seats.find((s) => s.uid === user.uid);
     if (old) { // back again
-      if (old.left && this.phase !== 'lobby') { old.left = false; old.auto = false; old.miss = 0; }
+      if (old.left && this.phase !== 'lobby') Object.assign(old, { left: false, auto: false, miss: 0, quit: 0, kept: false });
       this.mine(user.uid);
       return this.changed();
     }
@@ -96,13 +97,15 @@ export class Room {
   leave(uid) {
     const i = this.seats.findIndex((s) => s.uid === uid);
     if (i < 0) return;
-    if (this.phase !== 'lobby') { this.seats[i].left = true; this.seats[i].auto = true; } // the seat numbers stay as they are
+    if (this.phase !== 'lobby') Object.assign(this.seats[i], { left: true, auto: true }, this.through(i) ? { kept: true } : { quit: Date.now() }); // the seat numbers stay as they are
     else this.unseat(i);
     if (this.host === uid) this.host = this.humans()[0]?.uid || null;
     if (!this.humans().length && !this.chat) return this.close();
     this.changed();
     if (this.phase === 'play') this.plan();
   }
+  // Whose game is over for good may go and still gets what the place is worth.
+  through(s) { return this.phase !== 'lobby' && !!this.g && s >= 0 && !!this.G.through?.(this.g, s); }
   unseat(i) { const [s] = this.seats.splice(i, 1); if (this.cpu) sides.gone(this, s); }
   addBot(quiet, side) {
     if (this.cpu) { sides.add(this, side); if (!quiet) this.changed(); return; }
@@ -125,7 +128,8 @@ export class Room {
     if (least && n < least) fail(`${this.G.modes[this.mode].name} needs at least ${least} players`);
     if (n > this.G.max) fail('Too many players');
     clearTimeout(this.autoTimer); this.autoAt = 0;
-    for (const s of this.seats) { s.auto = false; s.miss = 0; s.left = false; }
+    for (const s of this.seats) Object.assign(s, { auto: false, miss: 0, left: false, quit: 0, kept: false });
+    this.startAt = Date.now(); this.upset = rank.upset(this.seats.map((s) => s.uid).filter(Boolean), this.chat?.id); this.paid = {}; this.standings = null;
     if (this.cpu) sides.fit(this);
     this.phase = 'play'; this.result = null; this.round++;
     this.g = this.G.create(n, this.G.phased ? { ...this.opts, talk: this.time, ...(this.cpu ? { cpu: this.cpu, ...(this.random || sides.now(this).alone ? {} : { sides: this.seats.map((s) => s.side) }) } : {}), ...(this.G.wire && this.seats.some((s) => s.chat) ? { chat: true } : {}) } : this.opts, rnd, this.G.phased && !this.opts.fair ? this.seats.map((s) => (s.uid ? db.gear(s.uid) : [])) : []);
@@ -281,27 +285,22 @@ export class Room {
   finish() {
     clearTimeout(this.timer); clearTimeout(this.reactTimer); this.still();
     this.phase = 'end'; this.turnEnds = 0;
-    const groups = this.G.result(this.g), humans = this.humans().length, players = this.seats.length, rows = [], xp = {};
+    const groups = this.G.result(this.g), here = this.seats.filter((s) => s.uid && (!s.left || s.kept)).length, now = Date.now(), began = this.startAt || now, people = [];
     let place = 1;
-    const earned = {};
     this.result = groups.map((seats, i) => {
       const at = place; place += seats.length;
-      for (const s of seats) {
-        const seat = this.seats[s];
-        if (!seat.uid) continue;
-        const win = i === 0 && !seat.left;
-        const gain = seat.left ? 0 : humans > 1 ? (win ? 50 + 10 * (humans - 2) : Math.max(10, 30 - 8 * i)) : win ? 12 : 4;
-        xp[s] = gain; earned[s] = seat.left ? 0 : pay(this.game, win, humans);
-        rows.push({ uid: seat.uid, game: this.game, mode: this.mode, place: seat.left ? players : at, win: win ? 1 : 0, players, humans, xp: gain, coins: earned[s], chat: this.chat?.id });
-      }
+      for (const s of seats) { const p = this.seats[s]; if (p.uid) people.push({ s, uid: p.uid, group: i, at, gone: p.left ? !p.kept : !!p.auto && !this.through(s), stay: (p.quit || now) - began }); }
       return { place: at, seats };
     });
     if (this.G.lasted?.(this.g) > 0) { // how long this group, or this host, ever lasted
       const key = `best:${this.game}:${this.chat?.id || this.host}`, best = Math.max(db.kvGet(key) || 0, this.G.lasted(this.g));
       db.kvSet(key, this.g.best = best);
     }
-    this.xp = xp; this.coins = earned;
-    try { db.record(rows); } catch (e) { log('result not saved', e.message); }
+    try {
+      const coins = (x) => (x.gone ? 0 : pay(this.game, x.win, here)), { scores, standings } = rank.played({ people, ms: now - began, game: this.game, mode: this.mode, players: this.seats.length, chat: this.chat?.id, title: this.chat?.title, upset: this.upset?.uid, coins });
+      this.standings = standings;
+      this.paid = Object.fromEntries(scores.map((x) => [x.s, { xp: x.xp, coins: coins(x), how: { beat: x.beat, win: x.win, extra: x.extra, times: x.times, min: x.min, why: x.why }, climb: x.climb }]));
+    } catch (e) { log('result not saved', e.stack); }
     this.seats.forEach((s) => { if (!s.uid) return; const u = db.user(s.uid); if (u) s.lvl = db.level(u.xp).n; });
   }
   // stay: back to the lobby, also alone, to change something
@@ -326,14 +325,20 @@ export class Room {
     hooks.changed(this);
   }
 
+  // Where the people at this table stand this week, in the group or among everybody.
+  places() {
+    const list = rank.board({ chat: this.chat?.id });
+    if (this.stood?.list !== list) this.stood = { list, of: new Map(list.slice(0, 10).map((u, i) => [u.uid, i + 1])) };
+    return this.stood.of;
+  }
   view(user, ev = []) {
-    const you = this.seatOf(user.uid);
+    const you = this.seatOf(user.uid), places = this.phase === 'lobby' && this.places(), best = this.phase === 'lobby' && rank.upset(this.seats.map((s) => s.uid).filter(Boolean), this.chat?.id);
     return {
       t: 'room', code: this.code, game: this.game, mode: this.mode, opts: this.opts, time: this.time, pub: this.pub, phase: this.phase, cap: this.cap, ...(this.G.crowd && this.phase === 'lobby' ? { size: this.size, sizes: this.sizes, ...(this.cpu ? { sides: this.cpu, level: this.level } : {}) } : {}), random: this.G.random ? !!this.random : undefined, seq: this.seq, round: this.round, you, host: this.host === user.uid, boss: this.phase === 'lobby' && this.host && !this.pub && this.seatOf(this.host) < 0 ? db.user(this.host)?.name : undefined,
-      seats: this.seats.map((s) => ({ key: s.key, name: s.name, bot: !!s.bot, auto: !!s.auto, left: !!s.left, on: !!s.bot || !!s.chat || !!s.dm || this.online(s.uid), host: !!s.uid && s.uid === this.host, side: s.side })),
+      seats: this.seats.map((s) => ({ key: s.key, name: s.name, bot: !!s.bot, auto: !!s.auto, left: !!s.left, on: !!s.bot || !!s.chat || !!s.dm || this.online(s.uid), host: !!s.uid && s.uid === this.host, side: s.side, place: places ? places.get(s.uid) : undefined, medal: s.uid && this.phase !== 'play' ? rank.medal(s.uid, this.chat?.id) : undefined })),
       g: this.g ? this.G.view(this.g, you) : null, ev: ev.map((e) => this.G.seen(e, you, this.g)).filter(Boolean), group: !!this.chat, simple: !!this.G.wire && this.seats.some((s) => s.chat), vc: this.G.pulse && this.chat?.name ? `https://t.me/${this.chat.name}?videochat` : undefined,
       ends: this.turnEnds ? Math.max(0, this.turnEnds - Date.now()) : 0, total: this.turnTime, starts: this.autoAt ? Math.max(0, this.autoAt - Date.now()) : 0,
-      result: this.result, xp: this.xp?.[you] || 0, coins: this.coins?.[you] || 0, watching: Math.max(0, new Set([...this.watch].filter((c) => this.seatOf(c.user.uid) < 0).map((c) => c.user.uid)).size),
+      result: this.result, xp: 0, coins: 0, ...this.paid?.[you], best: best ? { s: this.seatOf(best.uid), place: best.place } : undefined, safe: this.phase === 'play' && this.through(you) || undefined, watching: Math.max(0, new Set([...this.watch].filter((c) => this.seatOf(c.user.uid) < 0).map((c) => c.user.uid)).size),
     };
   }
   changed(ev = []) {
@@ -426,13 +431,13 @@ setInterval(() => {
 
 export function save() {
   db.kvSet('rooms', [...rooms.values()].filter((r) => r.phase === 'play' || (r.phase === 'lobby' && !r.pub)).map((r) => {
-    const { code, game, mode, opts, time, host, opener, chat, seats, phase, g, seq, round, cpu, level, random } = r;
-    return { code, game, mode, opts, time, host, opener, chat, seats, phase, g, seq, round, cpu, level, random };
+    const { code, game, mode, opts, time, host, opener, chat, seats, phase, g, seq, round, cpu, level, random, upset } = r;
+    return { code, game, mode, opts, time, host, opener, chat, seats, phase, g, seq, round, cpu, level, random, upset, ran: r.startAt ? Date.now() - r.startAt : 0 };
   }));
 }
 export function load() {
   for (const s of db.kvGet('rooms') || []) {
-    try { const r = new Room(s); Object.assign(r, { opener: s.opener ?? s.host, opts: s.opts, time: s.time, seats: s.seats, phase: s.phase, g: s.g, seq: s.seq, round: s.round, cpu: s.cpu, level: s.level, random: !!s.random }); if (r.phase === 'play' && r.G.made && s.g?.made !== r.G.made) Object.assign(r, { phase: 'lobby', g: null }); if (r.G.teams) sides.fit(r); // a match from before an update with new rules starts again from its table
+    try { const r = new Room(s); Object.assign(r, { opener: s.opener ?? s.host, opts: s.opts, time: s.time, seats: s.seats, phase: s.phase, g: s.g, seq: s.seq, round: s.round, cpu: s.cpu, level: s.level, random: !!s.random, upset: s.upset, startAt: Date.now() - (s.ran || 0) }); if (r.phase === 'play' && r.G.made && s.g?.made !== r.G.made) Object.assign(r, { phase: 'lobby', g: null }); if (r.G.teams) sides.fit(r); // a match from before an update with new rules starts again from its table
       if (r.phase === 'play') r.plan(8000); } catch (e) { log('table not restored', e.message); }
   }
   db.kvSet('rooms', []);

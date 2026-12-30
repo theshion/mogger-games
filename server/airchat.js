@@ -4,6 +4,7 @@
 import { log } from './config.js';
 import { rooms } from './rooms.js';
 import { api, link, esc, photo, patient, sendTable } from './telegram.js';
+import { fit, standing, ranksKey } from './podium.js';
 import { headline, score } from './airtext.js';
 import { echo, describe, view } from './games/air.js';
 import { steps, needVotes, easyGuide, easyResult } from '../public/js/airsteps.js';
@@ -155,8 +156,8 @@ function post(room, kind, head = '') {
   const f = feed(room);
   finish(f);
   const end = kind === 'end', p = { kind, head: head ? `${head}\n\n` : '', pic: kind === 'intro' || end, chat: room.chat.id, id: 0, timer: 0 };
-  p.text = p.head + (end ? endText(room) : paint(room, kind));
-  p.keys = end ? [[{ text: 'Play again', callback_data: `t:again:${room.code}:air`, style: 'success' }]] : keys[kind](room);
+  p.text = end ? fit(p.head + endText(room), standing(room)) : p.head + paint(room, kind);
+  p.keys = end ? [[{ text: 'Play again', callback_data: `t:again:${room.code}:air`, style: 'success' }, ranksKey(room.chat.id)]] : keys[kind](room);
   if (!end) f.live = p;
   const { text, keys: buttons } = p;
   run(f, async () => { p.id = (p.pic ? await photo(p.chat, 'air', text, buttons, topic(room)) : await patient('sendMessage', { chat_id: p.chat, parse_mode: 'HTML', text, reply_markup: { inline_keyboard: buttons }, ...topic(room) })).message_id; });

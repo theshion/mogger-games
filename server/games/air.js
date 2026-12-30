@@ -418,6 +418,7 @@ export function awards(g) {
   const top = (k) => { const v = Math.max(...g.sum.map((x) => x[k])); return v > 1 ? g.sum.findIndex((x) => x[k] === v) : -1; };
   return [['did', 'Best hands'], ['lost', 'Nobody listens to'], ['stray', 'Presses everything']].map(([k, t]) => ({ t, s: top(k) })).filter((x) => x.s >= 0);
 }
+export const through = (g, s) => g.gone.includes(s); // whose game is over for good
 export function result(g) {
   if (!g.over) return null;
   const all = g.roles.map((_, s) => s);

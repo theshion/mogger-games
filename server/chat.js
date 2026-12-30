@@ -11,6 +11,7 @@ import { CARDS, COLOR_NAMES } from '../public/js/cards.js';
 import { api, me, link, esc, sendTable, tableText, patient } from './telegram.js';
 import * as town from './town.js';
 import { isAir } from './airchat.js';
+import { fit, standing, ranksKey } from './podium.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fail = (text) => { throw Object.assign(new Error(text), { shown: true }); };
@@ -96,6 +97,7 @@ function story(room, ev) {
 // One turn message at a time. Moves of the computer and of people in the app are collected
 // into the next one, because a group may only get about 20 messages a minute.
 const feeds = new Map();
+export const telling = (room) => feeds.has(room.code); // the end of this game comes as a message of its own
 const to = (room, body) => ({ chat_id: room.chat.id, parse_mode: 'HTML', ...(room.chat.topic ? { message_thread_id: room.chat.topic } : {}), ...body });
 const drop = (chat, id) => { if (id) api('deleteMessage', { chat_id: chat, message_id: id }).catch(() => {}); };
 
@@ -125,7 +127,7 @@ async function tell(room, f) {
   try {
     if (end) {
       feeds.delete(room.code); room.chat.turn = null; room.chat.done = true;
-      await api('sendMessage', to(room, { text: tableText(room), reply_markup: { inline_keyboard: [[{ text: 'Play again', callback_data: `t:again:${room.code}`, style: 'success' }]] } }));
+      await api('sendMessage', to(room, { text: fit(tableText(room), standing(room), 4096), reply_markup: { inline_keyboard: [[{ text: 'Play again', callback_data: `t:again:${room.code}`, style: 'success' }, ranksKey(room.chat.id)]] } }));
     } else if (room.humans().some((s) => s.chat)) {
       if (start && pack) await api('sendSticker', to(room, { sticker: pack.id[faceOf(room.g.pile[0])] })).catch((e) => log(e.message));
       const keys = [[{ text: 'Your cards', switch_inline_query_current_chat: '', style: 'primary' }], [{ text: 'Open in the app', url: link(`r_${room.code}`) }]];

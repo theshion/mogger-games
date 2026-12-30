@@ -8,9 +8,11 @@ import { cfg, log, ROOT } from './config.js';
 import { verify } from './auth.js';
 import * as db from './db.js';
 import * as R from './rooms.js';
+import * as rank from './rank.js';
 import * as tg from './telegram.js';
 import { GAMES, catalog } from './games/index.js';
 import * as store from './store.js';
+import * as podium from './podium.js';
 import { ITEMS, DAILY, PACKS } from '../public/js/store.js';
 
 const PUBLIC = path.join(ROOT, 'public');
@@ -29,9 +31,9 @@ const server = http.createServer(async (req, res) => {
   const send = (code, body = '', head = {}) => { res.writeHead(code, { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', ...head }); res.end(req.method === 'HEAD' ? undefined : body); };
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(405);
   if (p === '/health') return send(200, 'ok');
-  const a = p.match(/^\/a\/([\w-]{12})\.jpg$/);
+  const a = p.match(/^\/a\/([\w-]{12})(-b)?\.jpg$/);
   if (a) {
-    const file = await tg.avatar(a[1]).catch(() => null);
+    const file = await tg.avatar(a[1], !!a[2]).catch(() => null);
     return file ? send(200, fs.readFileSync(file), { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=3600' }) : send(404, '', { 'cache-control': 'private, max-age=600' });
   }
   const f = files.get(p === '/' ? '/index.html' : p);
@@ -48,7 +50,7 @@ const conns = new Set();
 R.hooks.send = (c, m) => { if (c.ws.readyState === 1) c.ws.send(JSON.stringify(m)); };
 const send = R.hooks.send;
 const online = () => new Set([...conns].map((c) => c.user?.uid).filter(Boolean)).size;
-const profile = (u) => ({ key: u.key, name: u.name, xp: u.xp, level: db.level(u.xp), streak: u.streak, best: u.best, hidden: !!u.hidden, coins: u.coins, bag: db.bag(u), daily: db.dailyReady(u), ...db.stats(u.uid) });
+const profile = (u) => ({ key: u.key, name: u.name, xp: u.xp, level: db.level(u.xp), streak: u.streak, best: u.best, hidden: !!u.hidden, quiet: !!u.quiet, coins: u.coins, bag: db.bag(u), daily: db.dailyReady(u), ...db.stats(u.uid), medal: rank.medal(u.uid), trophies: rank.trophies(u.uid), week: rank.home(u.uid), news: rank.news(u) });
 
 // Open the table a link points to: r_CODE, or g_GAME_CODE from an inline message.
 function openLink(c, start) {
@@ -62,6 +64,21 @@ function openLink(c, start) {
 }
 
 store.hooks.coins = (uid) => { for (const c of conns) if (c.user.uid === uid) handlers.me(c); };
+rank.hooks.passed = (p) => { if (![...conns].some((c) => c.user.uid === p.uid)) podium.passed(p); }; // whoever is in the app sees it there
+rank.hooks.week = (w) => { for (const c of conns) if (!c.room) handlers.me(c); podium.week(w); };
+// A challenge: a table opens, and the other person hears about it in the app or from the bot. Not too often.
+const dared = new Map();
+function challenge(c, u, game) {
+  const t = Date.now(), list = (dared.get(u.uid) || []).filter((x) => t - x.at < 3600e3);
+  if (u.quiet) throw new Error(`${u.name} does not take challenges right now`);
+  if (list.some((x) => x.by === c.user.uid && t - x.at < 600e3)) throw new Error('You just asked them, give them ten minutes');
+  if (list.length > 3) throw new Error('Others have asked them already, try again later');
+  dared.set(u.uid, [...list, { by: c.user.uid, at: t }]); if (dared.size > 5000) dared.clear();
+  handlers.create(c, { game, kind: 'friends' });
+  const { room } = c, there = [...conns].filter((x) => x.user.uid === u.uid && x.room?.phase !== 'play'), say = (ok) => send(c, { t: 'asked', name: u.name, code: room.code, ok });
+  for (const x of there) send(x, { t: 'dared', from: { key: c.user.key, name: c.user.name }, game, code: room.code });
+  if (there.length) say(true); else podium.challenge(u, c.user, room).then(say, (e) => { log(e.message); say(false); });
+}
 
 const handlers = {
   create(c, m) {
@@ -98,12 +115,22 @@ const handlers = {
     c.said = Date.now();
     for (const x of c.room.watch) send(x, { t: 'say', s, i: m.i });
   },
-  top(c, m) {
-    const game = Object.hasOwn(GAMES, m.game) ? m.game : '', span = m.span === 'all' ? 'all' : 'week';
-    send(c, { t: 'top', game, span, list: db.top({ game, span }).map(({ key, name, xp, wins, games }) => ({ key, name, xp, wins, games, level: undefined })) });
+  // One board: everybody or a group, this week, all time or the winners of the weeks before.
+  board(c, m) {
+    const mine = rank.chatsOf(c.user.uid), chat = m.chat ? rank.chatBy(m.chat) : null, groups = [...mine, ...(c.guest && !mine.some((x) => x.id === c.guest.id) ? [c.guest] : [])];
+    if (m.chat && !groups.some((x) => x.id === chat?.id)) throw new Error('That board is for people who play in that group');
+    const id = chat?.id || 0, game = Object.hasOwn(GAMES, m.game) ? m.game : '', span = ['all', 'past'].includes(m.span) ? m.span : 'week';
+    send(c, { t: 'board', chat: chat?.key || '', title: chat?.title || '', game, span, week: rank.number(), ends: rank.endsIn(), groups: groups.map(({ key, title }) => ({ key, title })), ...(span === 'past' ? { past: rank.past(id) } : { ...rank.show({ chat: id, game, span }, c.user.uid), leaders: rank.leaders(id), latest: rank.latest(id, game) }) });
   },
+  who(c, m) {
+    const u = db.byKey(String(m.key)); if (!u) return;
+    send(c, { t: 'who', ...(u.hidden && u.uid !== c.user.uid ? { key: u.key, name: u.name, hidden: true } : { ...rank.person(u, c.user.uid), quiet: !!u.quiet, here: [...conns].some((x) => x.user.uid === u.uid) }) });
+  },
+  dare(c, m) { const u = db.byKey(String(m.key)); if (u && u.uid !== c.user.uid && Object.hasOwn(GAMES, m.game)) challenge(c, u, m.game); },
+  quiet(c, m) { db.setQuiet(c.user.uid, m.on === true); handlers.me(c); },
+  saw(c) { rank.sawNews(c.user.uid); },
   me: (c) => send(c, { t: 'me', me: profile(db.user(c.user.uid)), online: online() }),
-  hide(c, m) { db.setHidden(c.user.uid, m.on === true); handlers.me(c); },
+  hide(c, m) { db.setHidden(c.user.uid, m.on === true); rank.forget(true); handlers.me(c); },
   buy(c, m) { if (!Object.hasOwn(ITEMS, m.item)) return; db.buy(c.user.uid, m.item, ITEMS[m.item].price); handlers.me(c); },
   use(c, m) { if (!Object.hasOwn(ITEMS, m.item)) return; db.useItem(c.user.uid, m.item); handlers.me(c); },
   daily(c) { db.daily(c.user.uid, DAILY); handlers.me(c); },
@@ -126,6 +153,9 @@ function hello(c, m) {
   const start = m.start || u.start;
   if (m.back && R.rooms.get(m.back)?.seatOf(c.user.uid) >= 0) return R.enter(c, R.rooms.get(m.back)); // the connection dropped for a moment
   if (openLink(c, start)) return;
+  const [, go, key] = /^(b|p)_([\w-]{12}|all)$/.exec(start || '') || []; // from a button in a group: its board, or the card of a person
+  if (go === 'b' && (key === 'all' || (c.guest = rank.chatBy(key)))) send(c, { t: 'go', chat: key === 'all' ? '' : key });
+  if (go === 'p') { const u = db.byKey(key); if (u && u.uid !== c.user.uid) send(c, { t: 'go', who: { key: u.key, name: u.name } }); }
   const room = R.roomOf(c.user.uid);
   if (room) send(c, { t: 'resume', code: room.code, game: room.game, phase: room.phase });
 }
@@ -159,6 +189,7 @@ setInterval(() => { for (const ws of wss.clients) ws.ping(); for (const c of con
 setInterval(() => R.save(), 15000).unref();
 
 R.load();
+rank.run();
 server.listen(cfg.port, cfg.host, () => log(`Mogger Games on port ${server.address().port}`));
 tg.run().catch((e) => log('bot stopped', e.message));
 

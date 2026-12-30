@@ -20,9 +20,9 @@ Hide and seek, a team shooter and more big 3D games, Paw Heist, Dead Air, Uno, L
 
 - Quick match, private tables with a code and an invite link, or games against the computer
 - House rules and seconds a turn, chosen by the host
-- In groups: `/hide` (`/howto hide` explains it in Hinglish), `/respawn`, `/paw`, `/cutline`, `/deadair`, `/uno`, `/ludo`, `/snakes`, `/mafia` post a table that stays up to date, `/top` shows the best players of the group
+- In groups: `/hide` (`/howto hide` explains it in Hinglish), `/respawn`, `/paw`, `/cutline`, `/deadair`, `/uno`, `/ludo`, `/snakes`, `/mafia` post a table that stays up to date, `/top` shows the leaderboard of the group and `/rank` the card of one person
 - Coins for finished games and a small store with things to take along to a Mafia table
-- XP, levels, streaks, weekly and all-time ranks, last games
+- A leaderboard that starts from zero every week, for each group, each game and everybody together, with trophies, coins and challenges. See [Ranks](#ranks)
 - Lost connection? Your seat waits, and after two missed turns the computer plays for you until you are back
 - On a computer everything works with the keyboard (arrows, Enter, Space, and the keys shown on the buttons) and with only a mouse. The big games take the whole screen there, because Telegram opens every app in a window with the shape of a phone; the button with the four corners goes back
 - The server rolls the dice and deals the cards, so nobody can cheat from their phone. Games survive a restart
@@ -36,6 +36,35 @@ Send `/paw` in a group or pick Paw Heist → With friends in the Mini App. Share
 Pick a vault privately, see anonymous headcounts, then tap again to stay for a bonus or switch planets. Each cat gets the listed gems unless too many land there, in which case everyone there gets zero. Unclaimed vaults build up extra loot. Highest total wins.
 
 In `/paw ghost`, arm Ghost Ping before choosing a vault to add a single fake contact to its scan. Each player can do this once per match. Only real landings count for scoring.
+
+## Ranks
+
+Every game with other people counts. A week ends on Sunday at 22:00 in India, then the winners get trophies and coins and everybody starts from zero again. There is a board for each group, one for each game, and one for everybody.
+
+| What you do | XP |
+| --- | --- |
+| Finish a game | 5 |
+| Each person who finishes behind you | 10 |
+| Win | 20 |
+| Finish ahead of the best placed person at the table | 20 extra |
+
+A longer game pays more, up to three times as much after 20 minutes. Whoever leaves gets nothing. Games against the computer count only for the level, and so do more than five games a day between the same two people.
+
+| Prizes of a week | 1st | 2nd | 3rd | 4th to 10th |
+| --- | --- | --- | --- | --- |
+| Everybody | 500 coins | 300 | 200 | 75 |
+| Your group | 150 coins | 100 | 50 | |
+| The best in a game | 100 coins | | | |
+
+The first three of a board and the best of each game also get a trophy, which stays in their profile. A board needs at least three people. Whoever is in several groups gets the coins of one of them, the best one.
+
+**In the app** the lobby shows who at the table is on the board, and after a game you see yourself climb. Tap anybody for their card: place, trophies, best games, and who finishes ahead when the two of you play. **Challenge** opens a table and calls them.
+
+**In a group** `/top` posts the leaderboard as a picture, also for one game (`/top uno`). `/rank` shows your own card, or somebody else's when you answer one of their messages. Under every finished game stands how the board looks now. Two hours before the week ends the bot says how close it is, and then it posts the winners.
+
+**In private** the bot writes when somebody pushes you out of a place among the first three (once a day at most), when you won something, and when somebody challenges you. One tap switches these messages off. In the profile everybody can also hide from the ranks.
+
+The points, prizes and names of the levels are in `public/js/ranks.js`.
 
 ## Put it on a server
 
@@ -220,6 +249,6 @@ npm install && DEV=1 npm start   # http://localhost:8080/?guest=Ana  (another na
 npm test
 ```
 
-`server/games/` holds the rules, one file a game. `server/rooms.js` runs the tables, `server/telegram.js` is the bot, `server/chat.js` is Uno in the group chat, `server/town.js` is Mafia there, `server/airchat.js` is Dead Air there, `server/store.js` is the store, `public/` is the app. The pictures are drawn by the files in `tools/art/`. `DEV=1` lets anyone in without Telegram: never use it on a server.
+`server/games/` holds the rules, one file a game. `server/rooms.js` runs the tables, `server/telegram.js` is the bot, `server/chat.js` is Uno in the group chat, `server/town.js` is Mafia there, `server/airchat.js` is Dead Air there, `server/store.js` is the store, `public/` is the app. `server/rank.js` keeps the ranks, `server/podium.js` shows them in Telegram, and `server/painter.js` draws the pictures for that in a process of its own, so no game waits for them. The pictures are drawn by the files in `tools/art/`. `DEV=1` lets anyone in without Telegram: never use it on a server.
 
-Fonts: Onest, Syne, Anybody, Gasoek One, Pirata One, Big Shoulders, Space Mono, Doto, Instrument Serif, Archivo, League Gothic, Covered By Your Grace and DSEG7, all under the SIL Open Font License. The people in Hollow were made from the base figure of [MakeHuman](https://github.com/makehumancommunity/makehuman), which is in the public domain (CC0), and so were the contestant of Last Alive and the players of No Respawn and Act Natural. Its 3D is drawn with [three.js](https://threejs.org), under the MIT License; see `public/js/three.LICENSE.txt`. Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.
+Fonts: Onest, Syne, Anybody, Gasoek One, Pirata One, Big Shoulders, Space Mono, Doto, Instrument Serif, Archivo, League Gothic, Covered By Your Grace and DSEG7, all under the SIL Open Font License. The names in the bot's pictures also use Noto Sans in fifteen scripts, under the same license; see `server/fonts/LICENSE.txt`. The pictures are drawn with [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas), under the MIT License. The people in Hollow were made from the base figure of [MakeHuman](https://github.com/makehumancommunity/makehuman), which is in the public domain (CC0), and so were the contestant of Last Alive and the players of No Respawn and Act Natural. Its 3D is drawn with [three.js](https://threejs.org), under the MIT License; see `public/js/three.LICENSE.txt`. Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.

@@ -144,6 +144,7 @@ export const view = (g) => ({ n: g.n, opts: g.opts, pos: g.pos, turn: g.turn, ph
 export const seen = (e) => e;
 export const legal = (g, s) => g.turn === s && !g.over;
 
+export const through = (g, s) => !g.opts.team && g.out.includes(s); // whose game is over for good
 export function result(g) {
   if (!g.over) return null;
   const far = (s) => g.pos[s].reduce((a, b) => a + b, 0);

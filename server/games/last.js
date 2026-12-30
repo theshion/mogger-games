@@ -69,6 +69,8 @@ export const span = () => 0;
 export const ready = () => false;
 export const forced = () => null;
 export const bot = () => null;
+const over = (g, s) => !!g.opts.hard && !g.alive[s]; // whose game is over for good
+export { over as through };
 export function result(g) { // the winner first; when a computer from the crowd wins, the first place stays empty
   const seats = g.order.filter((i) => i < g.n), rest = all(g).filter((i) => i < g.n && !seats.includes(i)), list = [...seats, ...rest];
   return g.winner < g.n && g.winner != null ? list.map((i) => [i]) : [[], ...list.map((i) => [i])];

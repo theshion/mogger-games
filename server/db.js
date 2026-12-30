@@ -15,11 +15,22 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
 `);
 const has = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name)); // columns that came later
-for (const [name, type] of [['coins', 'INTEGER DEFAULT 0'], ['daily', 'INTEGER DEFAULT 0'], ['bag', 'TEXT']]) if (!has.has(name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${type}`);
+for (const [name, type] of [['coins', 'INTEGER DEFAULT 0'], ['daily', 'INTEGER DEFAULT 0'], ['bag', 'TEXT'], ['saw', 'INTEGER DEFAULT 0'], ['quiet', 'INTEGER DEFAULT 0'], ['told', 'INTEGER DEFAULT 0']]) if (!has.has(name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${type}`);
+// pts: the XP that counts for the ranks, nothing if nobody else could win. beat: how many people finished behind. match: the same number for everybody who was at the table.
+if (!db.prepare('PRAGMA table_info(results)').all().some((c) => c.name === 'pts')) db.exec(`BEGIN;
+  ALTER TABLE results ADD COLUMN pts INTEGER; ALTER TABLE results ADD COLUMN beat INTEGER; ALTER TABLE results ADD COLUMN match INTEGER;
+  UPDATE results SET pts=xp WHERE humans>1;
+  UPDATE results SET match=(SELECT MIN(b.id) FROM results b WHERE b.ts=results.ts AND b.game=results.game AND b.players=results.players AND b.humans=results.humans AND b.chat IS results.chat);
+  COMMIT`);
+db.exec(`CREATE INDEX IF NOT EXISTS results_match ON results(match);
+  CREATE TABLE IF NOT EXISTS chats(id INTEGER PRIMARY KEY, key TEXT UNIQUE NOT NULL, title TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS trophies(week INTEGER, uid INTEGER, chat INTEGER DEFAULT 0, game TEXT DEFAULT '', place INTEGER, xp INTEGER, people INTEGER, coins INTEGER DEFAULT 0, PRIMARY KEY(week, uid, chat, game));
+  CREATE INDEX IF NOT EXISTS trophies_uid ON trophies(uid)`);
 db.exec('CREATE TABLE IF NOT EXISTS pays(charge TEXT PRIMARY KEY, uid INTEGER, coins INTEGER, stars INTEGER, ts INTEGER, back INTEGER DEFAULT 0)');
 const cache = new Map();
-const q = (sql) => { let s = cache.get(sql); if (!s) cache.set(sql, s = db.prepare(sql)); return s; };
-const now = () => Math.floor(Date.now() / 1000);
+export const q = (sql) => { let s = cache.get(sql); if (!s) cache.set(sql, s = db.prepare(sql)); return s; };
+export const now = () => Math.floor(Date.now() / 1000);
+export function tx(job) { db.exec('BEGIN'); try { const x = job(); db.exec('COMMIT'); return x; } catch (e) { db.exec('ROLLBACK'); throw e; } } // all of it or nothing
 
 // Control and direction characters could break other people's screens.
 export const cleanName = (s) => String(s || '').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Player';
@@ -34,6 +45,7 @@ export function login(u) {
 export const user = (uid) => q('SELECT * FROM users WHERE uid=?').get(uid);
 export const byKey = (key) => q('SELECT * FROM users WHERE key=?').get(key);
 export const setHidden = (uid, on) => q('UPDATE users SET hidden=? WHERE uid=?').run(on ? 1 : 0, uid);
+export const setQuiet = (uid, on) => q('UPDATE users SET quiet=? WHERE uid=?').run(on ? 1 : 0, uid); // no private messages about ranks and challenges
 
 // A level needs a bit more each time: 100, 200, 300...
 export function level(xp) {
@@ -42,17 +54,16 @@ export function level(xp) {
   return { n, have: xp, need };
 }
 
-export function record(rows) {
-  db.exec('BEGIN');
-  try {
-    for (const r of rows) {
-      q('INSERT INTO results(ts,game,mode,uid,place,win,players,humans,xp,chat) VALUES(?,?,?,?,?,?,?,?,?,?)').run(now(), r.game, r.mode, r.uid, r.place, r.win, r.players, r.humans, r.xp, r.chat || null);
-      if (r.humans > 1) q('UPDATE users SET streak=CASE WHEN ? THEN streak+1 ELSE 0 END WHERE uid=?').run(r.win, r.uid);
-      q('UPDATE users SET xp=xp+?, best=MAX(best,streak), coins=coins+? WHERE uid=?').run(r.xp, r.coins || 0, r.uid);
-    }
-    db.exec('COMMIT');
-  } catch (e) { db.exec('ROLLBACK'); throw e; }
-}
+// One finished game, a row for every person. pts is null when it does not count for the ranks.
+export const record = (rows) => tx(() => {
+  let match = null;
+  for (const r of rows) {
+    const { lastInsertRowid: id } = q('INSERT INTO results(ts,game,mode,uid,place,win,players,humans,xp,chat,pts,beat,match) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(now(), r.game, r.mode, r.uid, r.place, r.win ? 1 : 0, r.players, r.humans, r.xp, r.chat || null, r.pts ?? null, r.beat || 0, match);
+    if (match == null) q('UPDATE results SET match=? WHERE id=?').run(match = id, id);
+    if (r.pts != null) q('UPDATE users SET streak=CASE WHEN ? THEN streak+1 ELSE 0 END WHERE uid=?').run(r.win ? 1 : 0, r.uid);
+    q('UPDATE users SET xp=xp+?, best=MAX(best,streak), coins=coins+? WHERE uid=?').run(r.xp, r.coins || 0, r.uid);
+  }
+});
 
 // ------------------------------------------------------------ coins and items
 // The bag is { item: how many, off: [items not to use] }.
@@ -81,13 +92,6 @@ export function payBack(charge) {
   if (q('UPDATE pays SET back=1 WHERE charge=? AND back=0').run(charge).changes) { const p = payOf(charge); q('UPDATE users SET coins=MAX(0,coins-?) WHERE uid=?').run(p.coins, p.uid); }
 }
 
-const BACK = { week: 7 * 86400, all: 1e10 };
-// Only wins against people count for the board.
-export function top({ game = '', span = 'week', chat = 0, limit = 30 }) {
-  return q(`SELECT u.key, u.name, u.photo, SUM(r.xp) xp, SUM(r.win AND r.humans>1) wins, COUNT(*) games FROM results r JOIN users u USING(uid)
-    WHERE r.ts>? AND (?='' OR r.game=?) AND (?=0 OR r.chat=?) AND u.hidden=0 GROUP BY r.uid HAVING SUM(r.xp)>0 ORDER BY xp DESC, wins DESC LIMIT ?`)
-    .all(now() - (BACK[span] || BACK.week), game, game, chat, chat, limit);
-}
 // People who played in this group lately, to call them to a new table.
 export const regulars = (chat, limit = 12) => q('SELECT u.uid, u.name FROM results r JOIN users u USING(uid) WHERE r.chat=? AND u.hidden=0 GROUP BY r.uid ORDER BY MAX(r.ts) DESC LIMIT ?').all(chat, limit);
 export function stats(uid) {

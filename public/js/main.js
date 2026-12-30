@@ -8,12 +8,14 @@ import * as mafia from './mafia.js';
 import * as air from './air.js';
 import * as airGuide from './airguide.js';
 import { ITEMS, DAILY, PACKS } from './store.js';
+import { nth } from './ranks.js';
 import * as cutline from './show/client.js';
 import * as hollow from './hollow.js';
 import * as last from './last.js';
 import * as respawn from './respawn.js';
 import * as act from './act.js';
 import * as sides from './sides.js';
+import * as hall from './hall.js';
 import { steer, focusOn } from './keys.js';
 import { canFill, filled, onFill, swap, enter, leave as shrink } from './wide.js';
 
@@ -24,7 +26,7 @@ BOARDS.last = last;
 BOARDS.cutline = cutline;
 BOARDS.respawn = respawn;
 BOARDS.act = act;
-const S = { me: null, games: null, phrases: [], times: [], online: 0, link: '', tab: 'play', room: null, resume: null, top: { game: '', span: 'week', list: null }, mode: {} };
+const S = { me: null, games: null, phrases: [], times: [], online: 0, link: '', tab: 'play', room: null, resume: null, mode: {} };
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 // ---------------------------------------------------------------- connection
@@ -55,7 +57,7 @@ function on(m) {
   if (m.t === 'ready') {
     if (S.build && m.build !== S.build) { if (S.room) table(S.room.code); return location.reload(); } // the server was updated while this app was open
     S.build = m.build; tries = 0; banner(false);
-    Object.assign(S, { me: m.me, games: m.games, phrases: m.phrases, times: m.times, stars: m.stars, online: m.online, link: m.link });
+    m.me.at = performance.now(); Object.assign(S, { me: m.me, games: m.games, phrases: m.phrases, times: m.times, stars: m.stars, online: m.online, link: m.link });
     const start = first ? tg()?.initDataUnsafe?.start_param || query.get('start') || '' : '';
     if (first || !S.room) home();
     else S.room.waiting = true; // the server puts us back at the table, or it is gone
@@ -70,9 +72,9 @@ function on(m) {
   else if (m.t === 'resume') { S.resume = m; if (!S.room) home(); }
   else if (m.t === 'err') { toast(m.text); buzz('error'); if (S.room?.waiting) { S.room = null; game = null; home(); } }
   else if (m.t === 'say') bubble(m);
-  else if (m.t === 'top') { if (m.game === S.top.game && m.span === S.top.span) { S.top.list = m.list; if (S.tab === 'rank' && !S.room) home(); } }
   else if (m.t === 'invoice') pay(m.url);
-  else if (m.t === 'me') { S.me = m.me; S.online = m.online; if (!S.room) home(); }
+  else if (m.t === 'me') { S.me = m.me; S.me.at = performance.now(); S.online = m.online; if (!S.room) home(); }
+  else hall.on(m);
 }
 
 // ---------------------------------------------------------------- telegram around the app
@@ -100,7 +102,7 @@ function goBack() {
   if (S.room) leave(); else if (S.tab !== 'play') { S.tab = 'play'; home(); }
 }
 async function leave() {
-  if (S.room?.phase === 'play' && S.room.you >= 0 && !(await ask('Leave this game?', 'The computer plays on for you and you get no XP.', 'Leave'))) return;
+  if (S.room?.phase === 'play' && S.room.you >= 0 && !S.room.safe && !(await ask('Leave this game?', 'The computer plays on for you and you get no XP.', 'Leave'))) return;
   if (!S.room) return;
   send({ t: 'leave' });
   S.room = null; game = null; home(); send({ t: 'me' });
@@ -120,14 +122,15 @@ function home() {
   const old = $('.scroll', app), keep = old && app.dataset.at === S.tab ? old.scrollTop : 0;
   const lv = S.me.level;
   fill(app,
-    h('div.head', null, ava(S.me, 44), h('div.grow', null, h('div.cut', null, h('b', null, S.me.name)), h('div.small.dim', null, `Level ${lv.n} · ${S.online} online`), h('div.bar', null, h('i', { style: { width: `${(lv.have / lv.need) * 100}%` } }))), h('button.coins', { 'aria-label': 'Store', onclick: () => tab('store') }, h('img', { src: '/img/item-coin.webp', alt: '' }), S.me.coins), fullBtn(), soundBtn()),
-    h('div.scroll', null, S.tab === 'play' ? playTab() : S.tab === 'rank' ? rankTab() : S.tab === 'store' ? storeTab() : meTab()),
+    h('div.head', null, ava(S.me, 44), h('div.grow', null, h('div.cut', null, h('b', null, S.me.name)), h('div.rk-sub', null, hall.die(hall.side(lv.n)), h('span.cut', null, `Level ${lv.n} · ${S.online} online`)), h('div.bar', null, h('i', { style: { width: `${(lv.have / lv.need) * 100}%` } }))), h('button.coins', { 'aria-label': 'Store', onclick: () => tab('store') }, h('img', { src: '/img/item-coin.webp', alt: '' }), S.me.coins), fullBtn(), soundBtn()),
+    h('div.scroll', null, S.tab === 'play' ? playTab() : S.tab === 'rank' ? hall.view() : S.tab === 'store' ? storeTab() : meTab()),
     h('nav.tabs', null, [['play', 'Play'], ['rank', 'Ranks'], ['store', 'Store'], ['me', 'Profile']].map(([k, t]) => h('button', { cls: S.tab === k ? 'on' : '', onclick: () => tab(k) }, icon(k), t))),
   );
   app.dataset.at = S.tab;
   $('.scroll', app).scrollTop = keep;
+  hall.news();
 }
-function tab(k) { S.tab = k; buzz('tick'); if (k === 'rank') loadTop(); if (k === 'me' || k === 'store') send({ t: 'me' }); home(); }
+function tab(k) { S.tab = k; buzz('tick'); if (k === 'rank') hall.load({ fresh: true }); if (k === 'me' || k === 'store') send({ t: 'me' }); home(); }
 function soundBtn() { const b = h('button.icon', { 'aria-label': 'Sound', onclick: () => { setSound(!soundOn()); fill(b, icon(soundOn() ? 'sound' : 'mute')); toast(soundOn() ? 'Sound on' : 'Sound off'); } }, icon(soundOn() ? 'sound' : 'mute')); return b; }
 
 // The whole screen, only on a computer.
@@ -140,6 +143,7 @@ function playTab() {
   const go = () => { if (input.value.trim()) send({ t: 'join', code: input.value }); else input.focus(); };
   return [
     S.resume && h('button.resume', { onclick: () => send({ t: 'join', code: S.resume.code }) }, h('img', { src: `/img/${S.resume.game}-t.jpg`, alt: '' }), h('div.grow', null, h('b', null, 'Back to your table'), h('span.small', null, `${S.games[S.resume.game].title} · ${S.resume.code}`)), icon('play')),
+    hall.strip(),
     h('div.tiles', null, Object.entries(S.games).map(([k, g]) => h('button.tile', { 'data-w': k, onclick: () => pick(k) }, h('b', null, g.title), h('span', null, `${g.min} to ${g.max} players`)))),
     h('div.code', null, input, h('button.btn', { onclick: go }, 'Join')),
   ];
@@ -183,7 +187,7 @@ function storeTab() {
     })),
     S.stars && [h('h2.sec', null, 'Get coins'), h('div.packs', null, PACKS.map((p, i) => h('button.pack', { onclick: () => send({ t: 'pay', i }) }, h('img', { src: '/img/item-coin.webp', alt: '' }), h('b', null, p.coins), h('span', null, `${p.stars} Stars`)))), h('p.small.dim', { style: { 'margin-top': '10px' } }, 'Coins are only for this game and cannot be turned back into money. A question about a payment? Send /paysupport to the bot.')],
     h('h2.sec', null, 'How to get coins'),
-    h('div.list', null, [['Win No Respawn, Last Alive, Hollow, Dead Air or Mafia', '+50'], ['Win any other game', '+25'], ['Play a game to the end', '+6'], ['Come by every day', `+${DAILY}`]].map(([a, b]) => h('div.li', null, h('div.grow', null, a), h('b', null, b)))),
+    h('div.list', null, [['Win No Respawn, Last Alive, Hollow, Dead Air or Mafia', '+50'], ['Win any other game', '+25'], ['Play a game to the end', '+6'], ['Come by every day', `+${DAILY}`], ['Finish a week in the top ten', '+75 to +500']].map(([a, b]) => h('div.li', null, h('div.grow', null, a), h('b', null, b)))),
     h('p.small.dim', { style: { margin: '10px 0' } }, 'Full coins need at least two people at the table.'),
   ];
 }
@@ -246,25 +250,18 @@ const howTo = (k) => k === 'air' && (S.room?.mode ?? S.mode.air) === 'easy'
   ? airGuide.help(S.room, S.room ? null : () => pick(k))
   : sheet([h('h2', null, `How to play ${S.games[k].title}`), HOW[k].map((p) => h('p', null, Array.isArray(p) ? [h('b', null, `${p[0]}: `), p[1]] : p)), k === 'mafia' && mafia.allRoles(), h('button.btn', { onclick: closeSheet }, 'Got it')], { w: k });
 
-function loadTop() { S.top.list = null; send({ t: 'top', game: S.top.game, span: S.top.span }); }
-function rankTab() {
-  const set = (o) => { Object.assign(S.top, o); buzz('tick'); loadTop(); home(); }, chip = (on, text, o) => h('button.chip', { cls: on ? 'on' : '', onclick: () => set(o) }, text);
-  return [
-    h('div.chips', null, chip(S.top.span === 'week', 'This week', { span: 'week' }), chip(S.top.span === 'all', 'All time', { span: 'all' })),
-    h('div.chips', { style: { margin: '8px 0 14px' } }, chip(!S.top.game, 'All games', { game: '' }), Object.keys(S.games).map((k) => chip(S.top.game === k, k === 'snakes' ? 'Snakes' : S.games[k].title, { game: k }))),
-    !S.top.list ? h('div.empty', null, 'Loading') : !S.top.list.length ? h('div.empty', null, 'Nobody is on the board yet. Win a game and take the first place.')
-      : h('div.list', null, S.top.list.map((u, i) => h('div.li', { cls: u.key === S.me.key ? 'me' : '' }, h('div.num', null, i + 1), ava(u, 40), h('div.grow', null, h('div.cut', null, h('b', null, u.name)), h('div.small.dim', null, `${count(u.wins, 'win')} · ${count(u.games, 'game')}`)), h('b', null, `${u.xp} XP`)))),
-  ];
-}
-const PLACE = ['', '1st', '2nd', '3rd'], place = (n) => PLACE[n] || `${n}th`;
 function meTab() {
   const m = S.me, sum = (k) => m.games.reduce((a, g) => a + g[k], 0);
   return [
+    hall.mePart(m),
     h('div.stat', null, [[sum('played'), 'Played'], [sum('wins'), 'Won'], [m.best, 'Best streak']].map(([a, b]) => h('div', null, h('b', null, a), h('span', null, b)))),
+    hall.myShelf(m),
+    h('h2.sec', null, 'Games'),
     h('div.list', null, Object.entries(S.games).map(([k, g]) => { const x = m.games.find((y) => y.game === k) || { played: 0, wins: 0 }; return h('div.li', null, h('img', { src: `/img/${k}-t.jpg`, alt: '', width: 40, height: 40, style: { 'border-radius': '8px' } }), h('div.grow', null, h('b', null, g.title), h('div.small.dim', null, `${count(x.played, 'game')}`)), h('b', null, x.played ? `${Math.round((x.wins / x.played) * 100)}% won` : 'Not played')); })),
-    m.last.length > 0 && [h('h2.sec', null, 'Last games'), h('div.list', null, m.last.map((r) => h('div.li', null, h('div.num', null, r.place), h('div.grow', null, h('b', null, S.games[r.game].title), h('div.small.dim', null, `${S.games[r.game].modes[r.mode]?.name || ''} · ${place(r.place)} of ${r.players}`)), h('b', null, `+${r.xp} XP`))))],
+    m.last.length > 0 && [h('h2.sec', null, 'Last games'), h('div.list', null, m.last.map((r) => h('div.li', null, h('div.num', null, r.place), h('div.grow', null, h('b', null, S.games[r.game].title), h('div.small.dim', null, `${S.games[r.game].modes[r.mode]?.name || ''} · ${nth(r.place)} of ${r.players}`)), h('b', null, `+${r.xp} XP`))))],
     h('h2.sec', null, 'Settings'),
-    h('div.list', null, h('button.opt', { cls: m.hidden ? 'on' : '', onclick: () => send({ t: 'hide', on: !m.hidden }) }, h('div.grow', null, h('b', null, 'Hide me from ranks'), h('div.small.dim', null, 'Your name and picture stay out of the list')), h('i.sw'))),
+    h('div.list', null, h('button.opt', { cls: m.hidden ? 'on' : '', onclick: () => send({ t: 'hide', on: !m.hidden }) }, h('div.grow', null, h('b', null, 'Hide me from ranks'), h('div.small.dim', null, 'Your name and picture stay out of the boards, and you win no trophies')), h('i.sw')),
+      h('button.opt', { cls: m.quiet ? 'on' : '', onclick: () => send({ t: 'quiet', on: !m.quiet }) }, h('div.grow', null, h('b', null, 'No messages about ranks'), h('div.small.dim', null, 'No challenges, and the bot does not write when somebody passes you')), h('i.sw'))),
   ];
 }
 
@@ -293,7 +290,7 @@ function lobby(v) {
   const g = S.games[v.game], m = g.modes[v.mode], keep = $('.scroll', app)?.scrollTop || 0, free = v.cap - v.seats.length;
   const team = !!v.opts.team, need = m.seats || m.least || g.min, ready = v.seats.length >= need;
   const opt = (o) => { buzz('tick'); send({ t: 'opts', ...o }); };
-  const seat = (s, i) => h('div.seat', null, h('div', { cls: s.on ? '' : 'off' }, ava(s, 56, i === v.you ? 'ring' : '')), h('div.nm.cut', null, s.name), h('div.tag', null, team ? `Team ${i % 2 ? 'B' : 'A'}` : s.host ? 'Host' : s.bot ? 'Computer' : s.on ? 'Ready' : 'Away'),
+  const seat = (s, i) => h('div.seat', null, h('div', { cls: s.on ? '' : 'off', style: { position: 'relative' } }, ava(s, 56, i === v.you ? 'ring' : ''), hall.tag(s)), h('div.nm.cut', null, s.name), h('div.tag', null, team ? `Team ${i % 2 ? 'B' : 'A'}` : s.host ? 'Host' : s.bot ? 'Computer' : s.on ? 'Ready' : 'Away'),
     v.host && i !== v.you && h('button.x', { 'aria-label': `Remove ${s.name}`, onclick: () => send({ t: 'kick', i }) }, icon('close')));
   fill(app,
     h('div.gbar', null, h('button.icon', { 'aria-label': 'Leave', onclick: leave }, icon('back')), h('div.t', null, h('b', null, g.title)), fullBtn(), h('button.icon', { 'aria-label': 'How to play', onclick: () => howTo(v.game) }, icon('rules'))),
@@ -304,6 +301,7 @@ function lobby(v) {
       v.game === 'air' && !v.pub && !v.opts.easy && h('div.vc', null, h('img', { src: '/img/air-mic.webp', alt: '' }), h('div.grow', null, h('b', null, 'Share hints with your friends'), h('p', null, v.simple ? 'Someone is in the group chat. Play the slower rounds together.' : 'Every phone is different. Talk or use the text box.')), v.vc && h('button.btn', { onclick: () => { const t = tg(); t?.openTelegramLink ? t.openTelegramLink(v.vc) : open(v.vc); } }, 'Open')),
       v.random != null && sides.how(v, g, send),
       v.game === 'cutline' ? cutline.seats(v, send) : v.sides ? sides.lineup(v, g, send, () => S.room) : h('div.seats', null, v.seats.map(seat), g.crowd ? computers(v, opt) : Array.from({ length: Math.min(free, Math.max(8, Math.ceil((v.seats.length + 1) / 4) * 4) - v.seats.length) }, () => (v.host && !v.pub ? h('button.seat.none', { onclick: () => { buzz('tick'); send({ t: 'bot' }); } }, h('div.ava', { style: { '--s': '56px' } }, icon('plus')), h('div.tag', null, 'Add computer')) : h('div.seat.none', null, h('div.ava', { style: { '--s': '56px' } }), h('div.tag', null, 'Empty'))))),
+      !v.pub && hall.aim(v),
       g.crowd && h('p.note', { style: { 'text-align': 'center', 'text-wrap': 'balance', margin: '2px 0 12px' } }, `${BOARDS[v.game].crowd?.(v) || `${v.size} contestants`}. ${v.size > v.seats.length ? 'Computer players make room when friends join' : 'No computer players'}`), v.sides && v.host && !v.pub && sides.levels(v, g, send)), h('div', null,
       v.pub ? h('div.mode.on', null, h('i'), h('div.grow', null, h('b', null, m.name), h('span', null, m.about))) : [
         h('h2.sec', null, 'Mode'),
@@ -404,7 +402,7 @@ function result(v) {
       B.finale ? B.finale(v) : h('div.champ', { style: { zoom: best.length > 6 ? 0.34 : best.length > 2 ? 0.46 : best.length > 1 ? 0.72 : 1 } }, best.map((s) => h('div.ringed', null, ava(v.seats[s]), h('img', { src: '/img/home-art.webp', alt: '' })))),
       h('h1', null, B.headline ? B.headline(v.g) : won ? 'You won' : `${names.join(' + ')} won`),
       reason && h('p', { style: { margin: '-2px 0 10px', color: 'var(--dim)' } }, reason),
-      v.xp > 0 && h('div.pls', null, `+${v.xp} XP${v.coins ? ` · +${v.coins} coins` : ''}`),
+      v.xp > 0 && h('div.pls', null, `+${v.xp} XP${v.coins ? ` · +${v.coins} coins` : ''}`), hall.climb(v),
       h('div.list', null, r.flatMap((x) => x.seats.map((s) => h('div.li', { cls: s === v.you ? 'me' : '' }, B.headline ? '' : h('div.num', null, x.place), B.badge ? B.badge(s) : ava(v.seats[s], 38), h('div.grow', null, h('div.cut', null, h('b', null, v.seats[s].name)), h('div.small.dim', null, B.badge ? B.score(v.g, s) : B.headline ? B.score(v.g, s) : v.seats[s].left ? 'Left' : v.seats[s].bot ? 'Computer' : B.score?.(v.g, s) || '')))))),
       B.extra?.(v),
     ),
@@ -438,4 +436,4 @@ function back() { // opened again
   fit(); connect();
 })();
 addEventListener('keydown', (e) => e.key === 'Escape' && goBack());
-focusOn(app); steer();
+hall.init(S, { send, home, tab }); focusOn(app); steer();
