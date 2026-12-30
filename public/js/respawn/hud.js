@@ -1,7 +1,7 @@
 // No Respawn: everything that lies over the picture while a round is on.
 import { h, fill } from '../ui.js';
 import { glyph } from './glyphs.js';
-import { GUNS, TOOLS, CARDS, have, stormAt, topAt, tall, uses } from './play.js';
+import { GUNS, TOOLS, CARDS, LASTS, have, stormAt, topAt, tall, uses } from './play.js';
 import { S as SOLIDS, POOLS, PLACES, HALF } from './map.js';
 import { times } from './text.js';
 
@@ -80,7 +80,7 @@ export class Hud {
     // where a crate comes down or lies
     const box = g.phase === 'play' && mine && S.life() === 0 ? (g.box || []).filter((q) => q[5] < 0) : []; this.drops.forEach((e, i) => { const q = box[i]; this.set(`bx${i}`, !!q, (v) => { e.hidden = !v; }); if (!q) return; const [x, y] = S.edge({ x: q[2], y: q[3] + 2.1, z: q[4] }, 26), d = Math.hypot(q[2] - me.x, q[3] - me.y, q[4] - me.z); e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; this.set(`bd${i}`, `${Math.round(d)} m`, (v) => { e.lastChild.textContent = v; }); this.set(`bn${i}`, d < 7 ? 'gone' : Math.hypot(x - wide / 2, y - high / 2) < 54 ? 'dim' : '', (v) => { e.className = `nr-drop ${v}`; }); });
     // down, or picking somebody up
-    const down = mine && S.life() === 1, to = S.helping; this.set('help', down ? 'down' : to >= 0 ? `to${to}` : '', (v) => { this.help.hidden = !v; this.help.className = `nr-help ${down ? 'down' : ''}`; if (down) { this.help.children[0].textContent = 'You are down'; } else if (v) this.help.children[0].textContent = `Picking up ${S.name(to)}`; }); if (down) { const p = S.helpK, l = S.bleed; this.set('ht', p > 0 ? 'A mate is helping you' : `Crawl to a mate. ${times(Math.ceil(l), 'second')} left`, (v) => { this.help.children[1].textContent = v; }); this.help.querySelector('.bar i').style.transform = `scaleX(${p > 0 ? p / 100 : clamp(l / 22)})`; this.help.classList.toggle('up', p > 0); } else if (to >= 0) { this.set('ht', 'Stay close', (v) => { this.help.children[1].textContent = v; }); this.help.querySelector('.bar i').style.transform = `scaleX(${S.helpK / 100})`; }
+    const down = mine && S.life() === 1, to = S.helping; this.set('help', down ? 'down' : to >= 0 ? `to${to}` : '', (v) => { this.help.hidden = !v; this.help.className = `nr-help ${down ? 'down' : ''}`; if (down) { this.help.children[0].textContent = 'You are down'; } else if (v) this.help.children[0].textContent = `Picking up ${S.name(to)}`; }); if (down) { const p = S.helpK, l = S.bleed; this.set('ht', p > 0 ? 'A mate is helping you' : `Crawl to a mate. ${times(Math.ceil(l), 'second')} left`, (v) => { this.help.children[1].textContent = v; }); this.help.querySelector('.bar i').style.transform = `scaleX(${p > 0 ? p / 100 : clamp(l / LASTS)})`; this.help.classList.toggle('up', p > 0); } else if (to >= 0) { this.set('ht', 'Stay close', (v) => { this.help.children[1].textContent = v; }); this.help.querySelector('.bar i').style.transform = `scaleX(${S.helpK / 100})`; }
     this.set('watch', !mine && w >= 0 && ['play'].includes(g.phase) ? `${w}` : '', (v) => { this.watch.hidden = !v; if (v) fill(this.watch, h('button', { 'aria-label': 'Watch the one before', onpointerdown: (e) => { e.stopPropagation(); S.nextWatch(-1); } }, glyph('ui', 'prev')), h('div', null, h('span', null, seat >= 0 ? 'You are out. Watching' : 'Watching'), h('b', { cls: S.foe(w) ? 'foe' : '' }, S.name(w))), h('button', { 'aria-label': 'Watch the next one', onpointerdown: (e) => { e.stopPropagation(); S.nextWatch(1); } }, glyph('ui', 'next'))); });
     this.names(); this.turn = !this.turn; if (this.turn) this.minimap(now);
   }

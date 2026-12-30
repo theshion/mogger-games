@@ -176,6 +176,7 @@ export function fly(p, dt, w, g = 14, bounce = 0) {
   const t = Math.max(0, h.t - 0.08); p.x += dx * t; p.y += dy * t; p.z += dz * t; if (!bounce) return 'hit';
   const [nx, ny, nz] = h.n, q = p.vx * nx + p.vy * ny + p.vz * nz, f = ny > 0.5 ? 0.72 : 0.9; p.vx = (p.vx - (1 + bounce) * q * nx) * f; p.vy = (p.vy - (1 + bounce) * q * ny) * f; p.vz = (p.vz - (1 + bounce) * q * nz) * f; if (ny > 0.5 && Math.abs(p.vy) < 1) p.vy = 0; p.x += nx * 0.02; p.y += ny * 0.02; p.z += nz * 0.02; return 'bounce';
 }
+export const LASTS = 60; // so many seconds somebody on the ground can still be picked up
 // The storm: circles over time [second, x, z, radius], straight lines between them.
 export function stormAt(list, t) { if (!list) return [0, 0, 999]; let i = 0; while (i + 1 < list.length && list[i + 1][0] <= t) i++; const a = list[i], b = list[i + 1]; if (!b) return [a[1], a[2], a[3]]; const k = (t - a[0]) / (b[0] - a[0]); return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k]; }
 export const way = (yaw, pitch) => { const c = Math.cos(pitch); return [Math.sin(yaw) * c, Math.sin(pitch), Math.cos(yaw) * c]; };

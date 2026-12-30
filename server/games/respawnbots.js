@@ -2,7 +2,7 @@
 import * as N from './respawnnav.js';
 import { World, step, tall, eye, meets, fly, way, arm, health, have, weaker, GUNS, TOOLS, RUN } from '../../public/js/respawn/play.js';
 import { PLACES, DECOR, POOLS } from '../../public/js/respawn/map.js';
-import { all, foes, harm, reload, use, stormAt, speed, far } from './respawn.js';
+import { all, foes, harm, reload, use, stormAt, speed, far, lies } from './respawn.js';
 
 const IDEAL = { rifle: [10, 30], smg: [4, 13], shotgun: [1.5, 7], long: [26, 70], burst: [12, 36], heavy: [9, 28], hand: [7, 22], boom: [9, 24] }, turn = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // How good they are, from easy to unbeatable. eyes: seconds between two looks, wide: how far to the side they see, ear, bang: metres at which they hear steps and shots, react: seconds until the first shot, spin: how fast they turn,
@@ -16,6 +16,7 @@ export const GRADES = [
   { eyes: [0.05, 0.02], wide: 1.4, ear: 17, bang: 80, react: [0.1, 0], spin: [17, 0], miss: [0.004, 0], calm: [1, 0], rest: [0, 0.02], slack: [0, 0.02], scope: [0, 0.05], head: [0.95, 0], kind: 1, dodge: 2, keep: 7, guns: [0, 0, 0, 4, 4, 5, 6, 3], kit: ['med', 'med', 'dash', 'frag', 'scout'], ace: true },
 ];
 const grade = (g, i) => GRADES[g.lvl?.[i] ?? (g.opts.tough ? 2 : 1)], pace = (g, j) => { const v = g.hist[j]; if (!v || v.length < 4) return [0, 0]; const a = v.at(-4), b = v.at(-1), t = b[0] - a[0] || 1; return [(b[1] - a[1]) / t, (b[3] - a[3]) / t]; }; // how fast somebody moves
+const spare = (g, T, j) => g.st[j] === 1 && (!T.bang || g.q - lies(g, j) < 15); // they leave people on the ground alone. Only the good ones shoot again, and only after a while
 const LONG = GUNS.findIndex((q) => q.scope);
 // The cards the good ones like, the best first.
 const LIKES = ['hard', 'thick', 'second', 'quick', 'refill', 'heal', 'big', 'steady', 'light', 'medic', 'last', 'rush', 'spare', 'hop', 'mark', 'ears', 'soft', 'slider', 'storm', 'wide'];
@@ -46,7 +47,7 @@ function look(g, i, w, r) { // what can this one see right now?
     const soft = have(g.cards[j], 'soft'), run = T.bang && Math.hypot(...pace(g, j)); if (T.bang && ((d < T.bang && g.q - (g.bang?.[j] ?? -9) < 0.45) || (d < T.ear && run > 3.4 && !soft && !(g.flag[j] & 2)))) told(g, i, j); // ears
     const a = Math.abs(turn(Math.atan2(e.x - b.x, e.z - b.z) - g.yaw[i])), near = soft ? 2.5 : Math.min(9, T.ear); const fresh = see[j] && g.q - see[j].at < 0.8; if (a > T.wide && d > near && !fresh) continue; if (!T.ace && !fresh && d > 16 && r() > (g.q - g.hurt[j] < 1 ? 1 : 1.15 - d / 62) * (g.flag[j] & 2 ? 0.55 : 1)) continue;
     if (!w.open(o, [e.x, e.y + tall(e) - 0.18, e.z], true) && !w.open(o, [e.x, e.y + 0.8, e.z], true)) continue;
-    see[j] = { at: g.q, x: e.x, y: e.y, z: e.z, eyes: true }; if (!know[j] || g.q - know[j].at > 0.8) know[j] = { at: g.q, x: e.x, y: e.y, z: e.z };
+    see[j] = { at: g.q, x: e.x, y: e.y, z: e.z, eyes: true }; if (!know[j] || g.q - know[j].at > 0.8) know[j] = { at: g.q, x: e.x, y: e.y, z: e.z }; if (spare(g, T, j)) continue;
     const v = T.ace ? d * 0.4 + g.hp[j] * 0.14 + (g.st[j] === 1 ? 60 : 0) - (m.tgt === j ? 3 : 0) - (Math.abs(turn(Math.atan2(b.x - e.x, b.z - e.z) - g.yaw[j])) < 0.2 ? 9 : 0) : d + (g.st[j] === 1 ? 30 : 0) - (m.tgt === j ? 7 : 0) - (g.hp[j] < 45 ? 4 : 0); if (v < d0) { d0 = v; best = j; } // the best take the one that is nearly out, or looks at them
   }
   if (best != null && best !== m.tgt) { if (m.tgt == null || g.q - (see[m.tgt]?.at ?? -9) > 0.5) m.tgtAt = g.q; m.tgt = best; m.head = !!T.ace; }
@@ -67,7 +68,7 @@ function plan(g, i, w, r) {
   if (hurt && (!m.hid || (T.ace && q - m.hid > 3)) && (vis != null || q - g.hurt[i] < 1.5)) { const t = vis != null ? g.b[vis] : see[m.tgt]; if (t) { const n = cover(g, i, t, w, r); if (n >= 0 && goTo(g, i, n, w)) { m.why = 'hide'; m.hid = q; m.plan = q + 2.6; return; } } }
   if (m.hid && q - m.hid > 7) m.hid = 0;
   if (g.K < g.N) { // a mate on the ground
-    let best = null, d0 = 42; for (const j of all(g)) if (j !== i && g.team[j] === g.team[i] && g.st[j] === 1) { const d = far(b, g.b[j]), other = all(g).some((k) => k !== i && k !== j && g.team[k] === g.team[i] && g.st[k] === 0 && g.auto[k] && g.mind[k].why === 'help' && g.mind[k].who === j); if (d < d0 && !other && g.life[j] - q > d / 6 + 1) { d0 = d; best = j; } }
+    let best = null, d0 = 80; for (const j of all(g)) if (j !== i && g.team[j] === g.team[i] && g.st[j] === 1) { const d = far(b, g.b[j]), other = all(g).some((k) => k !== i && k !== j && g.team[k] === g.team[i] && g.st[k] === 0 && g.auto[k] && g.mind[k].why === 'help' && g.mind[k].who === j); if (d < d0 && !other && g.life[j] - q > d / 6 + 1) { d0 = d; best = j; } }
     if (best != null && (vis == null || d0 < 5)) { if (goTo(g, i, N.node(g.b[best].x, g.b[best].y, g.b[best].z), w)) { m.why = 'help'; m.who = best; return; } }
   }
   if (vis != null && !m.shy) m.shy = T.ace ? (many > 1 ? q + 0.5 + r() * 0.5 : q + 99) : q + 1.1 + r() * 2.2; if (vis == null && q - (m.hid2 || 0) > 2) m.shy = 0;
@@ -95,6 +96,7 @@ export function play(g, i, dt, r, w) {
   const m = g.mind[i], b = g.b[i], q = g.q, sk = g.skill[i], a = arm(g.gun[i], g.cards[i]), k = g.cards[i], T = grade(g, i), of = (x) => x[0] + x[1] * sk, some = (x) => x[0] + x[1] * r();
   if (m.eye == null) { m.eye = q + r() * 0.2; m.plan = q + r() * 0.3; m.side = r() < 0.5 ? 1 : -1; m.see = {}; }
   if (q >= m.eye) { m.eye = q + some(T.eyes); look(g, i, w, r); }
+  if (m.tgt != null && spare(g, T, m.tgt)) { m.tgt = null; m.plan = Math.min(m.plan, q + 0.2); }
   const down = g.st[i] === 1, seen = m.tgt != null ? m.see[m.tgt] : null, vis = seen?.eyes && q - seen.at < 0.32 && g.st[m.tgt] !== 2;
   if (m.tgt != null && g.st[m.tgt] === 2) { m.tgt = null; m.plan = Math.min(m.plan, q + 0.2); }
   if (q >= m.plan) plan(g, i, w, r);
@@ -136,7 +138,7 @@ export function play(g, i, dt, r, w) {
   while (m.next <= q && g.mag[i] > 0) {
     m.run = (m.run ?? 5) - 1; fire(g, i, m, b, e, a, r, w, sk);
     if (a.burst) m.next += m.run % a.burst ? a.gap : 1 / a.rate + some(T.slack); else if (a.auto) m.next += m.run <= 0 && !T.ace ? ((m.run = 4 + Math.floor(r() * 7)), some(T.rest)) : 1 / a.rate; else m.next += 1 / a.rate + some(a.k === 'long' ? T.scope : T.slack);
-    m.head = r() < of(T.head); if (g.st[m.tgt] === 2 || g.phase !== 'play') break;
+    m.head = r() < of(T.head); if (g.st[m.tgt] === 2 || spare(g, T, m.tgt) || g.phase !== 'play') break;
   }
 }
 function fire(g, i, m, b, e, a, r, w, sk) {

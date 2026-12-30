@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process';
 import WebSocket from 'ws';
 import * as R from '../server/games/respawn.js';
 import * as nav from '../server/games/respawnnav.js';
-import { World, body, step, eye, tall, way, meets, barrier, stormAt, arm, health, uses, GUNS, TOOLS, CARDS, RUN } from '../public/js/respawn/play.js';
+import { World, body, step, eye, tall, way, meets, barrier, stormAt, arm, health, uses, GUNS, TOOLS, CARDS, RUN, LASTS } from '../public/js/respawn/play.js';
 import { PLACES, STARTS, S, HALF } from '../public/js/respawn/map.js';
 import { WHERE, ABOUT, headline, why, score, now } from '../public/js/respawn/text.js';
 import { unpack } from '../public/js/respawn/unpack.js';
@@ -70,8 +70,20 @@ test('a shot counts when it can hit: not through walls, not mates, not faster th
 test('down, picked up, out: one life a round', () => {
   const x = match(2, 'classic', { talk: 6 }), g = field(x), j = foe(g), m = mate(g); R.harm(g, m, 500, j, { gun: 0 }); assert.equal(g.st[m], 1, 'down, not out'); Object.assign(g.b[0], { x: g.b[m].x + 1, z: g.b[m].z }); g.hist[0] = [];
   for (let i = 0; i < 90 && g.st[m] === 1; i++) { say(g, 0, { h: m }); x.tick(); } assert.equal(g.st[m], 0, 'a mate picks up'); assert.equal(g.stat[0].up, 1); assert.ok(g.hp[m] > 0);
-  R.harm(g, m, 500, j); assert.equal(g.st[m], 1); x.tick(20 * 23); assert.equal(g.st[m], 2, 'nobody came'); assert.equal(g.phase, 'play'); for (const i of R.all(g).filter((q) => g.team[q] === g.team[0])) { R.harm(g, i, 500, j); R.harm(g, i, 500, j); } x.tick(); assert.equal(g.phase, 'after'); assert.equal(g.score[g.team[j]], 1); assert.ok(g.stat[j].out >= 2); assert.equal(g.log.length, 1); assert.equal(g.log[0][1], g.team[j]);
+  R.harm(g, m, 500, j); assert.equal(g.st[m], 1); x.tick(20 * (LASTS - 2)); assert.equal(g.st[m], 1, 'a minute to be picked up'); x.tick(20 * 3); assert.equal(g.st[m], 2, 'nobody came'); assert.equal(g.phase, 'play'); for (const i of R.all(g).filter((q) => g.team[q] === g.team[0])) { R.harm(g, i, 500, j); R.harm(g, i, 500, j); } x.tick(); assert.equal(g.phase, 'after'); assert.equal(g.score[g.team[j]], 1); assert.ok(g.stat[j].out >= 2); assert.equal(g.log.length, 1); assert.equal(g.log[0][1], g.team[j]);
   x.till('ready'); assert.ok(R.all(g).every((i) => g.st[i] === 0), 'everybody is back in the next round');
+});
+
+test('whoever goes down is not finished at once', () => {
+  const x = match(2, 'classic', { talk: 6 }), g = field(x), j = foe(g), m = mate(g), left = () => g.life[m] - g.q; R.harm(g, m, 500, j, { gun: 0 }); assert.equal(g.st[m], 1); R.harm(g, m, 900, j, { gun: 0 }); assert.equal(g.st[m], 1, 'the rest of the burst does nothing'); assert.ok(left() > LASTS - 0.1);
+  x.tick(60); R.harm(g, m, 100, j, { gun: 0 }); assert.equal(g.st[m], 1); assert.ok(left() < LASTS - 20 && left() > LASTS - 26, `${left()}`); R.harm(g, m, 250, j, { gun: 0 }); assert.equal(g.st[m], 2, 'but it can be done');
+  const y = match(2, 'classic', { talk: 6 }), f = field(y), a = foe(f), b = mate(f); R.harm(f, b, 500, a); f.storm = [[0, 60, 60, 5], [999, 60, 60, 5]]; y.tick(200); assert.equal(f.st[b], 1); const l = f.life[b] - f.q; assert.ok(l > LASTS - 15 && l < LASTS - 10, `in the storm the time runs a little faster: ${l}`);
+});
+
+test('computer players leave people on the ground alone, the good ones for a while', () => {
+  for (const [lvl, wait, end] of [[0, 30, 1], [1, 30, 1], [2, 12, 2], [3, 12, 2]]) { const x = match(2, 'classic', { talk: 4 }), g = field(x, 9), m = mate(g), bots = R.all(g).filter((i) => R.foes(g, 0, i)); g.lvl = g.team.map(() => lvl); Object.assign(g.b[0], { x: 150, z: 160 }); /* the only mate is far away */ x.auto.push(...bots.filter((i) => i < g.n)); R.harm(g, m, 500, bots[0]); assert.equal(g.st[m], 1); x.tick();
+    for (const i of bots) { g.auto[i] = true; g.mind[i] = {}; } const left = () => g.life[m] - g.q; let hit = 0; for (let t = 0; t < 20 * wait; t++) { for (const i of bots) { Object.assign(g.b[i], { x: g.b[m].x + (i - bots[0]) * 2 - 1, z: g.b[m].z + 9 }); g.yaw[i] = Math.PI; } x.tick(); hit += g.fx.filter((e) => e[0] === 'h' && e[2] === m).length; } assert.equal(hit, 0, `level ${lvl}: no shot in ${wait} seconds`); assert.equal(g.st[m], 1); assert.ok(left() > LASTS - wait - 1);
+    if (end === 2) { for (let t = 0; t < 20 * 20 && g.st[m] === 1; t++) { for (const i of bots) { Object.assign(g.b[i], { x: g.b[m].x + (i - bots[0]) * 2 - 1, z: g.b[m].z + 9 }); g.yaw[i] = Math.PI; } x.tick(); } assert.equal(g.st[m], 2, `level ${lvl} shoots again after a while`); } }
 });
 
 test('tools: each one does its thing and then has to wait', () => {
@@ -115,7 +127,16 @@ test('a match from before an update goes on to its end', () => {
 
 test('the storm closes and hurts everybody outside', () => {
   for (const mode of ['classic', 'last', 'duel']) { const x = match(2, mode, { talk: 12 }); x.till('play'); const l = x.g.storm; assert.equal(l.at(-1)[3], 0, 'at the end nothing is safe'); for (let i = 1; i < l.length; i++) { assert.ok(l[i][0] > l[i - 1][0]); assert.ok(l[i][3] <= l[i - 1][3]); assert.ok(Math.hypot(l[i][1] - l[i - 1][1], l[i][2] - l[i - 1][2]) <= l[i - 1][3] + 0.01, 'the next circle lies in the last one'); } }
-  const x = match(2), g = field(x); g.storm = [[0, 60, 60, 5], [999, 60, 60, 5]]; const a = g.hp[0]; x.tick(40); assert.ok(g.hp[0] < a - 4); assert.deepEqual(stormAt([[0, 0, 0, 10], [10, 10, 0, 0]], 5), [5, 0, 5]);
+  const x = match(2), g = field(x); g.storm = [[0, 60, 60, 5], [999, 60, 60, 5]]; const a = g.hp[0]; x.tick(80); assert.ok(g.hp[0] < a - 6 && g.hp[0] > a - 10, `${g.hp[0]}`); assert.deepEqual(stormAt([[0, 0, 0, 10], [10, 10, 0, 0]], 5), [5, 0, 5]);
+});
+
+test('whoever runs when the storm comes gets out alive', () => {
+  nav.build(); let all = 0, live = 0, hurt = 0; for (const [mode, talk] of [['classic', 10], ['last', 12], ['squads', 12]]) for (let s = 0; s < 6; s++) { const x = match(2, mode, { talk }, 70 + s), l = (x.till('play'), x.g.storm), rnd = rng(900 + s), part = () => rnd(1e4) / 1e4; let before = 0;
+    for (let i = 0; i + 1 < l.length; i++) { const [t0, x0, z0, r0] = l[i], [t1, x1, z1, r1] = l[i + 1]; if (r1 > r0 - 0.01) continue; const k = R.bite(l, t0 + 0.1); assert.ok(k >= before && k <= 6, `${k} a second`); before = k; if (r1 < 1) continue;
+      for (let n = 0; n < 5; n++) { const a = part() * Math.PI * 2, d = Math.sqrt(part()) * r0, px = x0 + Math.cos(a) * d, pz = z0 + Math.sin(a) * d, away = Math.hypot(px - x1, pz - z1); if (away < r1 + 1 || Math.abs(px) > 170 || Math.abs(pz) > 170) continue; const from = nav.node(px, 0, pz, 3), to = nav.around(x1 + ((px - x1) / away) * r1 * 0.75, z1 + ((pz - z1) / away) * r1 * 0.75, Math.max(3, r1 * 0.24), part); if (from < 0 || to < 0) continue; const way = nav.path(from, to); if (!way) continue;
+        let q = t0; while (q < t1) { const [X, Z, r] = stormAt(l, q); if (Math.hypot(px - X, pz - Z) > r) break; q += 0.1; } let hp = 100, at = 0, u = [nav.X[from], nav.Z[from]], out = false; for (let t = 0; t < 90 && hp > 0; t += 0.05) { const [X, Z, r] = stormAt(l, q + t), o = Math.hypot(u[0] - X, u[1] - Z) > r; if (o) hp -= R.bite(l, q + t) * 0.05; else if (t > 0.3) { out = true; break; } if (t > 1.5) for (let w = RUN * 0.9 * 0.05; w > 0 && at + 1 < way.length;) { const b = way[at + 1], dx = nav.X[b] - u[0], dz = nav.Z[b] - u[1], L = Math.hypot(dx, dz); if (L <= w) { u = [nav.X[b], nav.Z[b]]; at++; w -= L; } else { u = [u[0] + (dx / L) * w, u[1] + (dz / L) * w]; w = 0; } } }
+        all++; if (out) { live++; hurt += 100 - hp; } } } }
+  assert.ok(all > 100 && live / all > 0.97, `${live} of ${all}`); assert.ok(hurt / live < 15, `${(hurt / live).toFixed(1)} health lost`);
 });
 
 test('the phones are not told what others may choose or how hurt an opponent is', () => {
