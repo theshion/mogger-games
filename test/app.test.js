@@ -323,6 +323,28 @@ test('one table for each game in a group, a second request sits down at the firs
   say(91, '/close'); await note(/closed/);
 });
 
+test('whoever opened the table is the host, no matter who sits down first', { timeout: 30000 }, async () => {
+  calls.length = 0;
+  const gc = { id: -1007777, type: 'supergroup' }, say = (n, text) => updates.push({ update_id: id++, message: { message_id: ++mid, chat: gc, from: who(n), text } });
+  const at = () => [...new Set([...JSON.stringify(calls.filter(([, b]) => b.chat_id === gc.id)).matchAll(/startapp=r_([A-Z0-9]{5})/g)].map((x) => x[1]))]; // tables of earlier tests may still be talking
+  for (const [k, game] of [[0, 'hide'], [1, 'ludo'], [2, 'last'], [3, 'respawn']]) {
+    const [mine, first, late] = [120, 121, 122].map((n) => n + 10 * k); say(mine, `/${game}`); const code = await until(() => at()[k]);
+    const b = await player(first, `r_${code}`); await until(() => b.room); assert.equal(b.room.host, false, 'sat down first'); assert.equal(b.room.boss, `P${mine}`); assert.ok(!b.room.seats[0].host);
+    b.send({ t: 'start' }); assert.match((await until(() => b.last('err'))).text, /Only the host/);
+    await until(() => calls.some(([m, x]) => m === 'editMessageCaption' && x.caption.includes(`Tap join, P${mine} starts the game`)), 6000);
+    const a = await player(mine, `r_${code}`); await until(() => a.room?.seats.length === 2); assert.equal(a.room.host, true); assert.deepEqual(a.room.seats.map((s) => s.host), [false, true]); assert.equal(a.room.boss, undefined);
+    // Goes out and comes back: another host meanwhile, and then the first one again.
+    a.send({ t: 'leave' }); await until(() => b.room.host); const c = await player(late, `r_${code}`); await until(() => c.room); assert.equal(c.room.host, false);
+    a.send({ t: 'join', code }); await until(() => b.room.seats.length === 3 && !b.room.host); await until(() => a.room.seats.length === 3 && a.room.host);
+    a.send({ t: 'start' }); await until(() => c.room.phase === 'play'); for (const p of [a, b, c]) { p.send({ t: 'leave' }); p.ws.close(); }
+  }
+  // Shared into a chat: the table belongs to whoever shared it, also if somebody else opens it first.
+  updates.push({ update_id: id++, inline_query: { id: 'share', from: who(170), query: '', chat_type: 'group' } });
+  const [, g, code] = /g_(uno)_([A-Z0-9]{8})/.exec(JSON.stringify(await until(() => sent('answerInlineQuery', (b) => b.inline_query_id === 'share'))));
+  const b = await player(171, `g_${g}_${code}`); await until(() => b.room); assert.equal(b.room.host, false); const a = await player(170, `g_${g}_${code}`); await until(() => a.room?.host); assert.equal(b.room.host, false);
+  for (const p of [a, b]) p.ws.close();
+});
+
 test('a host who went away: somebody else takes over, an old table makes room for a new one', { timeout: 40000 }, async () => {
   process.env.HOST_AWAY = '900'; await halt(); await boot();
   try {
@@ -333,14 +355,14 @@ test('a host who went away: somebody else takes over, an old table makes room fo
     say(101, '/deadair'); const code = await until(() => codes()[0]);
     assert.equal((await press(102, `t:join:${code}`)).text, 'You are in');
     assert.match((await press(102, `t:bot:${code}`)).text, /Only the host/);
-    // A group admin at the table need not wait.
-    await press(109, `t:join:${code}`); await press(109, `t:bot:${code}`);
-    assert.match((await press(101, `t:bot:${code}`)).text, /Only the host/);
+    // A group admin at the table need not wait, and the host stays the host.
+    await press(109, `t:join:${code}`); assert.match((await press(109, `t:bot:${code}`)).text, /sits down/);
+    assert.match((await press(101, `t:bot:${code}`)).text, /sits down/); assert.match((await press(102, `t:bot:${code}`)).text, /Only the host/);
     await rest(1000);
     assert.match((await press(103, `t:bot:${code}`)).text, /Join the table first/);
     say(104, '/deadair'); await until(() => sent('sendMessage', (b) => /The host is away, so you are the host now/.test(b.text)));
-    assert.match((await press(101, `t:start:${code}`)).text, /Only the host/, 'the first host has to wait now');
-    await press(104, `t:bot:${code}`); assert.equal(codes().length, 1);
+    assert.match((await press(104, `t:bot:${code}`)).text, /sits down/); assert.match((await press(101, `t:bot:${code}`)).text, /sits down/, 'who opened the table is back');
+    assert.match((await press(104, `t:bot:${code}`)).text, /Only the host/); assert.equal(codes().length, 1);
     await rest(1000);
     assert.equal((await press(102, `t:start:${code}`)).text, 'Here we go', 'anybody at the table, after two minutes');
     // Nobody touched this one for a long time.

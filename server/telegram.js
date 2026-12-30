@@ -91,8 +91,9 @@ export function tableText(room) {
       '1 Ghost chhupa hai. Mic zaroori nahi. Kaise khelein? /howto', 'Table code <code>' + room.code + '</code>'].filter(Boolean).join('\n\n');
   }
   const side = (i) => (room.game === 'act' ? `${room.seats[i].side ? 'Seeks' : 'Hides'}${room.mode === 'last' || room.opts.keep ? '' : ' first'}` : `${room.opts.squad ? 'Squad' : 'Team'} ${room.seats[i].side + 1}`);
+  const boss = room.host && room.seatOf(room.host) < 0 ? esc([...(db.user(room.host)?.name || 'The host')].slice(0, 24).join('')) : ''; // opened the table and is not here yet
   const who = names.length ? `<blockquote>${names.map((n, i) => `<b>${i + 1}</b>  ${n}${room.phase === 'lobby' && room.host && room.seats[i].uid === room.host ? ' · host' : ''}${room.cpu?.length > 1 ? ` · ${side(i)}` : ''}`).join('\n')}</blockquote>` : '<blockquote>Nobody yet, be the first</blockquote>';
-  return room.phase === 'play' ? `${head}\n\n<b>Playing now</b>\n${who}` : `${head}\n\n<b>${names.length < room.cap ? 'Table is open' : 'Table is full'}</b> · ${names.length} of ${room.cap}\n${who}\n${room.game === 'mafia' && names.length < room.G.min ? `<i>${room.G.min - names.length} more to start, or add computer players</i>` : chat.inChat(room) ? `<i>${room.game === 'mafia' ? 'Your role comes by private message, the vote is here' : room.game === 'air' ? 'Go to the voice chat and tap Join. You play right here, or in the app for more kinds of rounds' : 'Play right here with cards, or in the app'}</i>` : `<i>${names.length < room.cap ? 'Tap join, the host starts the game' : 'The host can start the game now'}${room.size > names.length ? `. ${room.size - names.length} ${room.size - names.length > 1 ? 'computer players fill' : 'computer player fills'} up` : ''}${room.random ? '. The game draws who hides and who seeks' : ''}</i>`}\n\nTable code: <code>${room.code}</code>`;
+  return room.phase === 'play' ? `${head}\n\n<b>Playing now</b>\n${who}` : `${head}\n\n<b>${names.length < room.cap ? 'Table is open' : 'Table is full'}</b> · ${names.length} of ${room.cap}\n${who}\n${room.game === 'mafia' && names.length < room.G.min ? `<i>${room.G.min - names.length} more to start, or add computer players</i>` : chat.inChat(room) ? `<i>${room.game === 'mafia' ? 'Your role comes by private message, the vote is here' : room.game === 'air' ? 'Go to the voice chat and tap Join. You play right here, or in the app for more kinds of rounds' : 'Play right here with cards, or in the app'}</i>` : `<i>${names.length < room.cap ? `Tap join, ${boss || 'the host'} starts the game` : `${boss || 'The host'} can start the game now`}${room.size > names.length ? `. ${room.size - names.length} ${room.size - names.length > 1 ? 'computer players fill' : 'computer player fills'} up` : ''}${room.random ? '. The game draws who hides and who seeks' : ''}</i>`}\n\nTable code: <code>${room.code}</code>`;
 }
 const tableKeys = (room) => (room.phase === 'lobby' && chat.inChat(room) ? chat.lobbyKeys(room) : room.phase === 'end' ? [[{ text: 'Play again', callback_data: `new:${room.game}:${room.mode}`, style: 'success' }]]
   : [[{ text: room.phase === 'play' ? 'Watch' : room.seats.length < room.cap ? 'Join the table' : 'Open the table', url: link(`r_${room.code}`), style: room.phase === 'play' ? undefined : 'primary' }], ...(room.phase === 'lobby' ? [[chat.inviteKey(room)]] : [])]);
@@ -284,10 +285,13 @@ async function onMember(u) {
   if (['left', 'kicked', undefined].includes(was)) await photo(u.chat.id, 'home', withHollow(GROUP_TEXT), pickKeys);
 }
 
+const shared = new Map(); // tables that were offered in a chat: who opened them
+export const sharedBy = (code) => shared.get(code) || null;
+const share = (code, from) => { if (from) { db.login(from); shared.set(code, from.id); if (shared.size > 6000) for (const k of [...shared.keys()].slice(0, 2000)) shared.delete(k); } return code; };
 const onInline = (q) => api('answerInlineQuery', {
   inline_query_id: q.id, cache_time: 0, is_personal: true,
   results: chat.cards(q) || Object.keys(GAMES).map((g) => {
-    const code = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[b % 31]).join('');
+    const code = share(Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[b % 31]).join(''), q.from);
     return { type: 'article', id: code, title: TITLES[g], description: 'Open a table in this chat', thumbnail_url: `${cfg.url}/img/${g}-t.jpg`,
       input_message_content: { message_text: `<b>${esc(TITLES[g])}</b>\nA table is open, come and play`, parse_mode: 'HTML' }, reply_markup: { inline_keyboard: [[{ text: 'Join the table', url: link(`g_${g}_${code}`), style: 'primary' }]] } };
   }),

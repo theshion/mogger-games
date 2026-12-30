@@ -55,7 +55,7 @@ function openLink(c, start) {
   const [, kind, game, code] = /^(r|g_([a-z]+))_([A-Z0-9]{4,12})$/.exec(start || '') || [];
   if (!kind) return false;
   let room = R.rooms.get(code);
-  if (!room && game && Object.hasOwn(GAMES, game)) room = new R.Room({ code, game, mode: game === 'air' ? 'easy' : 'classic' });
+  if (!room && game && Object.hasOwn(GAMES, game)) room = new R.Room({ code, game, mode: game === 'air' ? 'easy' : 'classic', host: tg.sharedBy(code) });
   if (!room) { send(c, { t: 'err', text: 'That table is closed, open a new one' }); return false; }
   R.enter(c, room);
   return true;
@@ -68,7 +68,7 @@ const handlers = {
     if (!Object.hasOwn(GAMES, m.game)) throw new Error('Unknown game');
     const mode = Object.hasOwn(GAMES[m.game].modes, m.mode) ? m.mode : 'classic';
     if (m.kind === 'quick') return R.enter(c, R.quick(m.game, mode));
-    const room = new R.Room({ game: m.game, mode });
+    const room = new R.Room({ game: m.game, mode, host: c.user.uid });
     R.enter(c, room);
     if (room.cpu && (m.level != null || m.random != null)) R.lobby(room, c.user, { t: 'opts', level: m.level, random: m.random });
     if (m.kind === 'bots') {

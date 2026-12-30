@@ -316,7 +316,7 @@ function lobby(v) {
       ]))),
     h('div.foot', null, v.pub ? h('button.btn', { disabled: true, id: 'soon' }, 'Starting soon')
       : v.host ? h('div.row', null, team && v.seats.length > 2 && h('button.btn', { style: { width: '64px', padding: 0 }, 'aria-label': 'Mix teams', onclick: () => send({ t: 'mix' }) }, icon('mix')), h('button.btn.red.grow', { disabled: !ready, onclick: () => { buzz('medium'); send({ t: 'start' }); } }, ready ? 'Start the game' : `Needs ${count(need - v.seats.length, 'more player')}`))
-        : h('button.btn', { disabled: true }, v.you < 0 ? 'The table is full, you are watching' : 'Waiting for the host')),
+        : h('button.btn', { disabled: true }, v.you < 0 ? 'The table is full, you are watching' : v.boss ? [h('span.cut', null, `Waiting for ${v.boss}`)] : 'Waiting for the host')),
   );
   $('.scroll', app).scrollTop = keep;
   tick();

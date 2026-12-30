@@ -200,11 +200,11 @@ export const inviteKey = (room) => ({ text: 'Invite', url: `https://t.me/share/u
 
 const acts = {
   async join(room, user) { const was = room.seatOf(user.uid) >= 0; await sit(room, user); return was ? 'You are at the table' : 'You are in'; },
-  start(room, user) { seated(room, user); lobby(room, user, { t: 'start' }); return 'Here we go'; },
-  bot(room, user) { lobby(room, user, { t: 'bot' }); return 'A computer player sits down'; },
-  mode(room, user) {
+  start(room, user, may) { seated(room, user); lobby(room, user, { t: 'start' }, may); return 'Here we go'; },
+  bot(room, user, may) { lobby(room, user, { t: 'bot' }, may); return 'A computer player sits down'; },
+  mode(room, user, may) {
     const list = Object.keys(room.G.modes).filter((k) => (room.G.modes[k].seats || 99) >= room.humans().length), next = list[(list.indexOf(room.mode) + 1) % list.length];
-    lobby(room, user, { t: 'opts', mode: next });
+    lobby(room, user, { t: 'opts', mode: next }, may);
     return `${room.G.modes[next].name}: ${room.G.modes[next].about}`;
   },
   async again(room, user) {
@@ -224,8 +224,8 @@ export async function sit(room, user) {
 }
 export const isOwner = (uid) => !!cfg.owner && uid === cfg.owner; // OWNER_ID in .env, may close any table anywhere
 const isAdmin = async (chat, uid) => isOwner(uid) || ['creator', 'administrator'].includes((await api('getChatMember', { chat_id: chat, user_id: uid }).catch(() => null))?.status);
-// A group admin at the table does not have to wait for the host.
-async function adminTakes(room, user) { if (room.phase === 'lobby' && room.host !== user.uid && !room.away && room.seatOf(user.uid) >= 0 && await isAdmin(room.chat.id, user.uid)) room.host = user.uid; }
+// A group admin at the table does not have to wait for the host, who stays the host.
+const adminMay = async (room, user) => room.phase === 'lobby' && room.host !== user.uid && !room.away && room.seatOf(user.uid) >= 0 && isAdmin(room.chat.id, user.uid);
 const seated = (room, user) => { if (room.seatOf(user.uid) < 0) fail('Join the table first'); };
 function finishPick(room, user, more) {
   const p = room.pick;
@@ -240,8 +240,7 @@ export async function tap(q) {
   try {
     if (!room || !Object.hasOwn(acts, act) || room.chat?.id !== q.message?.chat.id) fail('This table is closed, send /play for a new one');
     const user = db.login(q.from);
-    if (['start', 'bot', 'mode'].includes(act)) await adminTakes(room, user);
-    text = await acts[act](room, user, arg);
+    text = await acts[act](room, user, ['start', 'bot', 'mode'].includes(act) ? await adminMay(room, user) : arg);
   } catch (e) { if (e.constructor !== Error) log(e.stack); bad = true; url = e.url; text = e.constructor === Error ? e.message : 'Something went wrong'; }
   return api('answerCallbackQuery', { callback_query_id: q.id, ...(url ? { url } : { text, show_alert: bad }) });
 }
@@ -288,8 +287,7 @@ const commands = {
   async start(m, user) {
     const room = openHere(m.chat.id).find((r) => r.phase === 'lobby' && r.seatOf(user.uid) >= 0);
     if (!room) fail('Join a table first, or send /play to open one');
-    await adminTakes(room, user);
-    lobby(room, user, { t: 'start' });
+    lobby(room, user, { t: 'start' }, await adminMay(room, user));
   },
   leave(m, user) {
     const room = openHere(m.chat.id).find((r) => r.seatOf(user.uid) >= 0);

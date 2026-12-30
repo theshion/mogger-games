@@ -24,15 +24,17 @@ export class Room {
     this.code = code || newCode();
     Object.assign(this, { game, host, pub, chat, seats: [], phase: 'lobby', g: null, seq: 0, result: null, autoAt: 0, turnEnds: 0, turnTime: 0, born: Date.now(), active: Date.now(), round: 0 });
     this.watch = new Set(); // open connections
+    this.opener = host; // whoever opened the table
     this.random = !!this.G.random; // the game draws who plays on which side, until the host lets people choose
     this.setMode(mode);
     rooms.set(this.code, this);
     if (pub) { this.autoAt = Date.now() + QUICK_WAIT; this.autoTimer = setTimeout(() => this.autoStart(), QUICK_WAIT); }
   }
-  // The host can go away: then somebody else at the table may take over.
+  // The host is whoever opened the table, no matter who sits down first. While they are away somebody else at the table may take over, until they are back.
   get host() { return this.boss; }
   set host(uid) { if (uid !== this.boss) this.hostAt = Date.now(); this.boss = uid; }
   seen(uid) { if (uid === this.host) this.hostAt = Date.now(); }
+  mine(uid) { if (uid === this.opener && this.phase === 'lobby' && this.seatOf(uid) >= 0) this.host = uid; }
   get away() { return this.phase === 'lobby' && !!this.host && !this.online(this.host) && Date.now() - this.hostAt > AWAY; }
   get stale() { return this.away && Date.now() - this.active > 5 * AWAY; } // nobody came for a long time either
   get G() { return GAMES[this.game]; }
@@ -55,6 +57,7 @@ export class Room {
     const old = this.seats.find((s) => s.uid === user.uid);
     if (old) { // back again
       if (old.left && this.phase !== 'lobby') { old.left = false; old.auto = false; old.miss = 0; }
+      this.mine(user.uid);
       return this.changed();
     }
     if (this.phase !== 'lobby') return; // watching
@@ -65,7 +68,8 @@ export class Room {
     }
     this.seats.push({ uid: user.uid, key: user.key, name: user.name });
     if (this.cpu) sides.fit(this);
-    if (!this.host || this.seatOf(this.host) < 0) this.host = user.uid;
+    this.mine(user.uid);
+    if (!this.host || (this.host !== this.opener && this.seatOf(this.host) < 0)) this.host = user.uid;
     if (this.pub && this.seats.length === this.cap && this.autoAt - Date.now() > 4000) this.countdown(4000);
     this.changed();
   }
@@ -307,6 +311,7 @@ export class Room {
     const here = (s) => (s.bot && !this.G.autoFill) || (!s.left && (s.chat || s.dm || this.online(s.uid)));
     for (let i = this.seats.length - 1; i >= 0; i--) if (!here(this.seats[i])) this.unseat(i);
     Object.assign(this, { phase: 'lobby', g: null, result: null, pub: false, active: Date.now() });
+    this.mine(this.opener);
     if (this.seatOf(this.host) < 0) this.host = this.humans()[0]?.uid || null;
     if (!stay && this.humans().length === 1 && this.seats.length >= (this.G.modes[this.mode].seats || this.G.modes[this.mode].least || this.G.min) && !this.chat) return this.start(); // alone with the computer: straight on
     this.changed();
@@ -324,7 +329,7 @@ export class Room {
   view(user, ev = []) {
     const you = this.seatOf(user.uid);
     return {
-      t: 'room', code: this.code, game: this.game, mode: this.mode, opts: this.opts, time: this.time, pub: this.pub, phase: this.phase, cap: this.cap, ...(this.G.crowd && this.phase === 'lobby' ? { size: this.size, sizes: this.sizes, ...(this.cpu ? { sides: this.cpu, level: this.level } : {}) } : {}), random: this.G.random ? !!this.random : undefined, seq: this.seq, round: this.round, you, host: this.host === user.uid,
+      t: 'room', code: this.code, game: this.game, mode: this.mode, opts: this.opts, time: this.time, pub: this.pub, phase: this.phase, cap: this.cap, ...(this.G.crowd && this.phase === 'lobby' ? { size: this.size, sizes: this.sizes, ...(this.cpu ? { sides: this.cpu, level: this.level } : {}) } : {}), random: this.G.random ? !!this.random : undefined, seq: this.seq, round: this.round, you, host: this.host === user.uid, boss: this.phase === 'lobby' && this.host && !this.pub && this.seatOf(this.host) < 0 ? db.user(this.host)?.name : undefined,
       seats: this.seats.map((s) => ({ key: s.key, name: s.name, bot: !!s.bot, auto: !!s.auto, left: !!s.left, on: !!s.bot || !!s.chat || !!s.dm || this.online(s.uid), host: !!s.uid && s.uid === this.host, side: s.side })),
       g: this.g ? this.G.view(this.g, you) : null, ev: ev.map((e) => this.G.seen(e, you, this.g)).filter(Boolean), group: !!this.chat, simple: !!this.G.wire && this.seats.some((s) => s.chat), vc: this.G.pulse && this.chat?.name ? `https://t.me/${this.chat.name}?videochat` : undefined,
       ends: this.turnEnds ? Math.max(0, this.turnEnds - Date.now()) : 0, total: this.turnTime, starts: this.autoAt ? Math.max(0, this.autoAt - Date.now()) : 0,
@@ -368,14 +373,16 @@ export function quick(game, mode) {
   return new Room({ game, mode, pub: true });
 }
 
-export function lobby(room, user, m) {
+// may = a group admin, who can help without becoming the host
+export function lobby(room, user, m, may = false) {
   if (room.phase !== 'lobby') fail('The game has started');
   for (const k of ['i', 'to', 'side', 'level']) if (!Number.isInteger(m[k]) || m[k] < 0) m[k] = null; // places are numbers, nothing else
   if (m.t === 'side' && m.i == null) { // everybody picks the own side
     const s = room.seats[room.seatOf(user.uid)]; if (!s) fail('Join the table first');
     if (!room.cpu || room.pub) return; room.seen(user.uid); room.active = Date.now(); sides.move(room, s, m.to); return room.changed();
   }
-  if (room.host !== user.uid) {
+  room.mine(user.uid);
+  if (room.host !== user.uid && !may) {
     if (!room.away) fail('Only the host or a group admin can do that. If the host is away for 2 minutes, anybody at the table can');
     if (room.seatOf(user.uid) < 0) fail('Join the table first');
     room.host = user.uid;
@@ -419,13 +426,13 @@ setInterval(() => {
 
 export function save() {
   db.kvSet('rooms', [...rooms.values()].filter((r) => r.phase === 'play' || (r.phase === 'lobby' && !r.pub)).map((r) => {
-    const { code, game, mode, opts, time, host, chat, seats, phase, g, seq, round, cpu, level, random } = r;
-    return { code, game, mode, opts, time, host, chat, seats, phase, g, seq, round, cpu, level, random };
+    const { code, game, mode, opts, time, host, opener, chat, seats, phase, g, seq, round, cpu, level, random } = r;
+    return { code, game, mode, opts, time, host, opener, chat, seats, phase, g, seq, round, cpu, level, random };
   }));
 }
 export function load() {
   for (const s of db.kvGet('rooms') || []) {
-    try { const r = new Room(s); Object.assign(r, { opts: s.opts, time: s.time, seats: s.seats, phase: s.phase, g: s.g, seq: s.seq, round: s.round, cpu: s.cpu, level: s.level, random: !!s.random }); if (r.phase === 'play' && r.G.made && s.g?.made !== r.G.made) Object.assign(r, { phase: 'lobby', g: null }); if (r.G.teams) sides.fit(r); // a match from before an update with new rules starts again from its table
+    try { const r = new Room(s); Object.assign(r, { opener: s.opener ?? s.host, opts: s.opts, time: s.time, seats: s.seats, phase: s.phase, g: s.g, seq: s.seq, round: s.round, cpu: s.cpu, level: s.level, random: !!s.random }); if (r.phase === 'play' && r.G.made && s.g?.made !== r.G.made) Object.assign(r, { phase: 'lobby', g: null }); if (r.G.teams) sides.fit(r); // a match from before an update with new rules starts again from its table
       if (r.phase === 'play') r.plan(8000); } catch (e) { log('table not restored', e.message); }
   }
   db.kvSet('rooms', []);
