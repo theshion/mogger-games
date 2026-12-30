@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { GAMES, TIME, catalog } from './games/index.js';
 import * as db from './db.js';
 import * as rank from './rank.js';
-import { log } from './config.js';
+import { cfg, log } from './config.js';
 import { pay } from '../public/js/store.js';
 import * as sides from './sides.js';
 
@@ -134,6 +134,7 @@ export class Room {
     this.phase = 'play'; this.result = null; this.round++;
     this.g = this.G.create(n, this.G.phased ? { ...this.opts, talk: this.time, ...(this.cpu ? { cpu: this.cpu, ...(this.random || sides.now(this).alone ? {} : { sides: this.seats.map((s) => s.side) }) } : {}), ...(this.G.wire && this.seats.some((s) => s.chat) ? { chat: true } : {}) } : this.opts, rnd, this.G.phased && !this.opts.fair ? this.seats.map((s) => (s.uid ? db.gear(s.uid) : [])) : []);
     if (this.G.live) this.g.names = this.seats.map((s) => s.name);
+    if (this.G.aces && cfg.boost.length) this.g.ace = this.seats.flatMap((s, i) => (cfg.boost.includes(s.uid) ? [i] : []));
     this.step = null; this.settle();
     this.plan(1200);
     this.changed([{ e: 'start' }]);

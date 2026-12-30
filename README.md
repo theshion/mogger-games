@@ -236,6 +236,8 @@ Already have a web server on ports 80 and 443? Put `LOCAL_PORT=8080` and `DOMAIN
 
 `./games.sh owner YOUR_ID` makes you the owner (send `/id` to the bot for the number). The owner can close any table: `/tables` in the private chat lists them all with buttons, `/close` works in every group, also with a game or a code, like `/close ludo`. Group admins can close and start the tables of their own group.
 
+`./games.sh boost ID` gives an account a head start in No Respawn: its weapon hits harder, fires and loads faster and helps with the aim, it takes half the damage, and it always sees the others, also through walls and on the map. Several IDs go one after another with spaces between them, `./games.sh boost off` takes it away again. The IDs stay in `.env` on your server. The numbers are in `ACE` in `public/js/respawn/play.js`.
+
 ### Selling coins for Telegram Stars
 
 Off unless you turn it on. Send `/id` to your bot, then add `OWNER_ID=your id` and `STARS=on` to `.env` and run `./games.sh restart`. The owner can give a payment back with `/refund`.

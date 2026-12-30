@@ -1,8 +1,8 @@
 // No Respawn: the computer players. They see what a person would see, need a moment to react, miss, hide, help their mates and run from the storm.
 import * as N from './respawnnav.js';
-import { World, step, tall, eye, meets, fly, way, arm, health, have, weaker, GUNS, TOOLS, RUN } from '../../public/js/respawn/play.js';
+import { World, step, tall, eye, meets, fly, way, health, have, weaker, GUNS, TOOLS, RUN } from '../../public/js/respawn/play.js';
 import { PLACES, DECOR, POOLS } from '../../public/js/respawn/map.js';
-import { all, foes, harm, reload, use, stormAt, speed, far, lies } from './respawn.js';
+import { all, foes, harm, reload, use, stormAt, speed, far, lies, held } from './respawn.js';
 
 const IDEAL = { rifle: [10, 30], smg: [4, 13], shotgun: [1.5, 7], long: [26, 70], burst: [12, 36], heavy: [9, 28], hand: [7, 22], boom: [9, 24] }, turn = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // How good they are, from easy to unbeatable. eyes: seconds between two looks, wide: how far to the side they see, ear, bang: metres at which they hear steps and shots, react: seconds until the first shot, spin: how fast they turn,
@@ -93,7 +93,7 @@ function plan(g, i, w, r) {
 
 const straight = (w, x, y, z, n) => { const dx = N.X[n] - x, dz = N.Z[n] - z, d = Math.hypot(dx, dz), k = Math.ceil(d / 0.6); if (Math.abs(N.Y[n] - y) > 0.5) return false; for (let q = 1; q <= k; q++) { const px = x + (dx * q) / k, pz = z + (dz * q) / k, f = w.floor(px, y, pz, 0.4); if (!f || Math.abs(f.y - y) > 0.42 || !w.fits(px, f.y + 0.03, pz, 0.42)) return false; } return true; };
 export function play(g, i, dt, r, w) {
-  const m = g.mind[i], b = g.b[i], q = g.q, sk = g.skill[i], a = arm(g.gun[i], g.cards[i]), k = g.cards[i], T = grade(g, i), of = (x) => x[0] + x[1] * sk, some = (x) => x[0] + x[1] * r();
+  const m = g.mind[i], b = g.b[i], q = g.q, sk = g.skill[i], a = held(g, i), k = g.cards[i], T = grade(g, i), of = (x) => x[0] + x[1] * sk, some = (x) => x[0] + x[1] * r();
   if (m.eye == null) { m.eye = q + r() * 0.2; m.plan = q + r() * 0.3; m.side = r() < 0.5 ? 1 : -1; m.see = {}; }
   if (q >= m.eye) { m.eye = q + some(T.eyes); look(g, i, w, r); }
   if (m.tgt != null && spare(g, T, m.tgt)) { m.tgt = null; m.plan = Math.min(m.plan, q + 0.2); }

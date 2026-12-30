@@ -40,10 +40,13 @@ export const CARDS = [
 ];
 const count = (c, k) => (c || []).reduce((n, x) => n + (x === k ? 1 : 0), 0);
 export const have = (c, k) => !!c && c.includes(k);
+// A head start for the accounts named with `./games.sh boost ID`: their weapon hits harder, fires and loads faster, shoots straighter and further, what they aim at is easier to hit,
+// they always see the others, and less of what hits them gets through. The server alone knows who has it.
+export const ACE = { dmg: 1.9, rate: 1.25, load: 0.4, mag: 1.5, spread: 0.2, kick: 0.2, reach: 2, low: 0.9, more: 0.45, wide: 0.02, hurt: 0.5, rest: 2, heal: 30 };
 // What a weapon is like in somebody's hands, with their cards.
-export function arm(gun, cards) {
-  const g = GUNS[gun], n = (k) => count(cards, k);
-  return { ...g, i: gun, mag: Math.round(g.mag * (1 + 0.4 * n('big'))), load: g.load / (1 + 0.5 * n('quick')), spread: g.spread * 0.6 ** n('steady'), run: g.run * 0.7 ** n('steady'), dmg: g.dmg * (1 + 0.09 * n('hard')), move: g.move * (1 + 0.08 * n('light')) };
+export function arm(gun, cards, ace = false) {
+  const g = GUNS[gun], n = (k) => count(cards, k), a = { ...g, i: gun, mag: Math.round(g.mag * (1 + 0.4 * n('big'))), load: g.load / (1 + 0.5 * n('quick')), spread: g.spread * 0.6 ** n('steady'), run: g.run * 0.7 ** n('steady'), dmg: g.dmg * (1 + 0.09 * n('hard')), move: g.move * (1 + 0.08 * n('light')) };
+  return ace ? { ...a, dmg: a.dmg * ACE.dmg, rate: a.rate * ACE.rate, load: a.load * ACE.load, mag: Math.round(a.mag * ACE.mag), spread: a.spread * ACE.spread, run: a.run * ACE.spread, kick: a.kick * ACE.kick, near: a.near * ACE.reach, far: a.far * ACE.reach, low: Math.max(a.low, ACE.low), ...(a.hip ? { hip: a.hip * ACE.spread } : {}) } : a;
 }
 export const health = (cards) => HP + 20 * count(cards, 'thick');
 export const uses = (tool, cards) => { const t = TOOLS[tool], n = count(cards, 'spare'); return t.n > 50 ? { n: t.n, wait: t.wait * 0.65 ** n } : { n: t.n + n, wait: t.wait }; };
