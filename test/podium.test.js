@@ -72,6 +72,9 @@ test('/rank: your own card, somebody else\'s as an answer, and people who are no
   const reply = (i, chat, who) => ask(i, chat, { reply_to_message: { message_id: 4, from: who } });
   await podium.card(reply(0, -2, { id: uid(1), first_name: 'Meher' })); [, b] = of(-2)[0]; assert.match(b.caption, /<b>Meher<\/b>[\s\S]*Against Kabir: 1 to 1/); assert.equal(keys(b)[0].text, 'Challenge Meher'); assert.match(keys(b)[0].url, new RegExp(`startapp=p_${db.user(uid(1)).key}$`));
   await podium.card(reply(0, -3, { id: 99, first_name: 'New' })); assert.match(of(-3).at(-1)[1].text, /New has not played yet/); db.setHidden(uid(2), true); rank.forget(); await podium.card(reply(0, -4, { id: uid(2), first_name: 'Zoya' })); assert.match(of(-4).at(-1)[1].text, /Zoya is hidden/); db.setHidden(uid(2), false); rank.forget();
+  // In private: the board of a group in which both play, or else everybody. Nobody learns the name of a group that is not theirs.
+  const about = (i, j) => ask(i, uid(i), { entities: [{ type: 'text_mention', user: { id: uid(j), first_name: NAMES[j] } }] }), last = (i) => of(uid(i)).at(-1)[1].caption;
+  await podium.card(about(0, 3)); assert.match(last(0), /^<b>Arjun<\/b> · NPC, level 1\n\d(st|nd|rd|th) of everyone this week, /); await podium.card(about(1, 0)); assert.match(last(1), /^<b>Kabir<\/b> · NPC, level 1\n\d(st|nd|rd|th) in Night Owls this week, /);
 });
 test('the week is over: winners in the group, a message for each of them, nothing for whoever does not want it', async () => {
   const start = rank.startOf(week - 1) + 5000; wrote(start, [4, 3, 0, 5], -5); wrote(start + 60, [4, 0, 3, 5], -5, 'ludo'); db.kvSet('week0', week - 1); db.kvSet('closed', week - 2); assert.deepEqual(rank.closeWeeks(), [week - 1]); db.setQuiet(uid(0), true); calls.length = 0;

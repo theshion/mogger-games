@@ -129,9 +129,9 @@ export function trophies(uid, by = uid) {
   return q("SELECT t.*, c.title FROM trophies t LEFT JOIN chats c ON c.id=t.chat WHERE t.uid=? AND (t.place<4 OR t.game<>'') ORDER BY t.week DESC, t.chat<>0, t.game<>'', t.place LIMIT 60").all(uid)
     .map((t) => ({ week: number(t.week), place: t.place, game: t.game, people: t.people, xp: t.xp, board: t.chat ? (!mine || mine.has(t.chat) ? t.title : '') || 'A group' : '' }));
 }
-export function person(u, by = u.uid) {
-  const list = board(), i = placeOf(list, u.uid);
-  return { key: u.key, name: u.name, xp: u.xp, level: level(u.xp), streak: u.streak, best: u.best, hidden: !!u.hidden, medal: medal(u.uid), place: i || null, week: list[i - 1]?.xp || 0, people: list.length, trophies: trophies(u.uid, by),
+export function person(u, by = u.uid, chat = null) { // chat: the group whose board is open. Whoever is not on it is shown among everybody
+  const near = chat ? board({ chat: chat.id }) : [], here = placeOf(near, u.uid) ? chat : null, list = here ? near : board(), i = placeOf(list, u.uid);
+  return { key: u.key, name: u.name, xp: u.xp, level: level(u.xp), streak: u.streak, best: u.best, hidden: !!u.hidden, medal: medal(u.uid, here?.id), board: here?.title || '', place: i || null, week: list[i - 1]?.xp || 0, people: list.length, trophies: trophies(u.uid, by),
     games: q('SELECT game, COUNT(*) played, SUM(win) wins, SUM(pts) xp FROM results WHERE uid=? AND pts IS NOT NULL GROUP BY game ORDER BY xp DESC').all(u.uid), duel: by === u.uid ? null : versus(by, u.uid) };
 }
 // The board that matters most to somebody: the group they played in last, otherwise everybody.

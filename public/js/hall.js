@@ -95,19 +95,19 @@ const ladder = (level) => h('div.rk-ladder', null, LADDER.map(([n, name], i) => 
 let card = null;
 const badge = (level) => h('div.rk-ti', null, pic(`rank${side(level)}`), h('div', null, h('b', null, title(level)), h('span', null, `Level ${level}`)));
 const top = (m) => h('div.rk-p', { cls: m.medal ? `m${m.medal}` : '' }, h('div.rk-win', null, face(m), m.medal && h('i.rk-no', null, m.medal)), h('div.grow', null, h('h2', null, m.name), m.level?.n && badge(m.level.n), m.here && m.key !== S.me.key && h('div.rk-on', null, 'In the app now')));
-const stats = (list) => h('div.stat', null, list.map(([a, b]) => h('div', null, h('b', null, a), h('span', null, b))));
+const stats = (list) => h('div.stat', null, list.map(([a, b, c]) => h('div', null, h('b', null, a), h('span', null, b), c && h('span.cut', null, c))));
 const shelf = (list) => h('div.rk-shelf', null, list.map((t) => h('div', null, h('div', null, pic(METAL[Math.min(3, t.place)]), t.game && h('img.g', { src: `/img/${t.game}-t.jpg`, alt: '' })), h('b', null, t.game ? 'Best' : nth(t.place)), h('span', null, board(t)), h('span', null, `Week ${t.week}`))));
 const won = (m) => m.games.reduce((a, g) => a + (g.wins || 0), 0);
 export function who(p) {
   if (!p?.key) return;
   buzz('tick'); const box = sheet([top({ key: p.key, name: p.name, medal: p.medal, level: p.level?.n ? p.level : { n: p.level || 0 } }), h('div.rk-load')], { onclose: () => { card = null; } });
-  card = { key: p.key, box }; go.send({ t: 'who', key: p.key });
+  card = { key: p.key, box }; go.send({ t: 'who', key: p.key, chat: B.chat ?? S.me.week.chat });
 }
 function show(m) {
   if (card?.key !== m.key) return;
   if (!m.level) return fill(card.box, top(m), h('p', { style: { margin: '14px 0' } }, `${m.name} is hidden from the ranks.`), h('button.btn', { onclick: closeSheet }, 'Close'));
   const you = m.key === S.me.key, d = m.duel, best = m.games.filter((g) => S.games[g.game]).slice(0, 3);
-  fill(card.box, top(m), stats([[m.place ? nth(m.place) : 'None', 'This week'], [won(m), 'Games won'], [m.best, 'Best streak']]),
+  fill(card.box, top(m), stats([[m.place ? nth(m.place) : 'None', 'This week', m.board || 'Everyone'], [won(m), 'Games won'], [m.best, 'Best streak']]),
     d && h('div.rk-duel', null, h('p', null, 'When you both play, who finishes ahead?'), h('div', null, h('b', null, d.won), h('i', { style: { '--p': `${(d.won / (d.won + d.lost)) * 100}%` } }), h('b', null, d.lost)), h('div', null, h('span', null, 'You'), h('span.cut', null, m.name))),
     m.trophies.length > 0 && [h('h2.sec', null, count(m.trophies.length, 'trophy', 'trophies')), shelf(m.trophies)],
     best.length > 0 && [h('h2.sec', null, 'Best games'), h('div.list', null, best.map((g) => h('div.li', null, h('img', { src: `/img/${g.game}-t.jpg`, alt: '', width: 40, height: 40, style: { 'border-radius': '8px' } }), h('div.grow', null, h('b', null, S.games[g.game].title), h('div.small.dim', null, `${count(g.wins, 'win')} in ${count(g.played, 'game')}`)), h('b.rk-xp', null, g.xp, h('small', null, ' XP')))))],

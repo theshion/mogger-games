@@ -66,6 +66,8 @@ function openLink(c, start) {
 store.hooks.coins = (uid) => { for (const c of conns) if (c.user.uid === uid) handlers.me(c); };
 rank.hooks.passed = (p) => { if (![...conns].some((c) => c.user.uid === p.uid)) podium.passed(p); }; // whoever is in the app sees it there
 rank.hooks.week = (w) => { for (const c of conns) if (!c.room) handlers.me(c); podium.week(w); };
+// The groups whose boards somebody may see: where they played, and the one whose link they came with.
+const groupsOf = (c) => { const mine = rank.chatsOf(c.user.uid); return c.guest && !mine.some((x) => x.id === c.guest.id) ? [...mine, c.guest] : mine; };
 // A challenge: a table opens, and the other person hears about it in the app or from the bot. Not too often.
 const dared = new Map();
 function challenge(c, u, game) {
@@ -117,14 +119,14 @@ const handlers = {
   },
   // One board: everybody or a group, this week, all time or the winners of the weeks before.
   board(c, m) {
-    const mine = rank.chatsOf(c.user.uid), chat = m.chat ? rank.chatBy(m.chat) : null, groups = [...mine, ...(c.guest && !mine.some((x) => x.id === c.guest.id) ? [c.guest] : [])];
-    if (m.chat && !groups.some((x) => x.id === chat?.id)) throw new Error('That board is for people who play in that group');
+    const groups = groupsOf(c), chat = m.chat ? groups.find((g) => g.key === m.chat) : null;
+    if (m.chat && !chat) throw new Error('That board is for people who play in that group');
     const id = chat?.id || 0, game = Object.hasOwn(GAMES, m.game) ? m.game : '', span = ['all', 'past'].includes(m.span) ? m.span : 'week';
     send(c, { t: 'board', chat: chat?.key || '', title: chat?.title || '', game, span, week: rank.number(), ends: rank.endsIn(), groups: groups.map(({ key, title }) => ({ key, title })), ...(span === 'past' ? { past: rank.past(id) } : { ...rank.show({ chat: id, game, span }, c.user.uid), leaders: rank.leaders(id), latest: rank.latest(id, game) }) });
   },
   who(c, m) {
     const u = db.byKey(String(m.key)); if (!u) return;
-    send(c, { t: 'who', ...(u.hidden && u.uid !== c.user.uid ? { key: u.key, name: u.name, hidden: true } : { ...rank.person(u, c.user.uid), quiet: !!u.quiet, here: [...conns].some((x) => x.user.uid === u.uid) }) });
+    send(c, { t: 'who', ...(u.hidden && u.uid !== c.user.uid ? { key: u.key, name: u.name, hidden: true } : { ...rank.person(u, c.user.uid, m.chat && groupsOf(c).find((g) => g.key === m.chat)), quiet: !!u.quiet, here: [...conns].some((x) => x.user.uid === u.uid) }) });
   },
   dare(c, m) { const u = db.byKey(String(m.key)); if (u && u.uid !== c.user.uid && Object.hasOwn(GAMES, m.game)) challenge(c, u, m.game); },
   quiet(c, m) { db.setQuiet(c.user.uid, m.on === true); handlers.me(c); },
