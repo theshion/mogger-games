@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'boost-')); process.env.BOOST_IDS = '501, 777000';
 const db = await import('../server/db.js'), { Room, rooms, enter, exit, hooks, save, load } = await import('../server/rooms.js'), { cfg } = await import('../server/config.js'), R = await import('../server/games/respawn.js'), P = await import('../public/js/respawn/play.js');
 hooks.changed = () => {}; ['Kabir', 'Meher', 'Zoya'].forEach((n, i) => db.login({ id: 500 + i, first_name: n }));
@@ -86,4 +87,9 @@ test('Auto: the computer plays for them, finds everybody and wins against the be
   assert.equal(R.view(g, 0).robot, true); assert.equal(R.view(g, -1).robot, undefined); let n = 0; for (; n < 30000 && !g.over; n++) R.tick(g, 50, rnd, []); assert.equal(g.team[g.won[0]], 0); assert.deepEqual(g.score, [2, 0]); assert.ok(g.stat[0].out >= 6, `${g.stat[0].out} of 10`); assert.equal(g.stat[0].died, 0);
   const x = field([0]), y = x.g; R.act(y, 0, { a: 'auto', v: 1 }); x.tick(2); assert.equal(y.auto[0], true); const at = [y.b[0].x, y.b[0].z], w = y.warp[0]; assert.ok(R.walk(y, 0, at[0] + 1, y.b[0].y, 0, true, { r: y.r, w, p: 0, z: at[1] })); assert.deepEqual([y.b[0].x, y.b[0].z], at, 'the phone does not steer now'); assert.ok(R.has(y, 0, 'gun'));
   R.act(y, 0, { a: 'auto', v: 0 }); x.tick(2); assert.equal(y.auto[0], false); assert.ok(y.warp[0] > w); assert.equal(R.view(y, 0).robot, undefined); assert.deepEqual(JSON.parse(JSON.stringify(y.robot)), { 0: false });
+});
+
+test('the owner has the head start without being named, until somebody says otherwise', () => {
+  const ask = (env) => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', "import { cfg } from './server/config.js'; console.log(JSON.stringify(cfg.boost));"], { cwd: path.join(import.meta.dirname, '..'), env: { PATH: process.env.PATH, ...env } }));
+  assert.deepEqual(ask({}), []); assert.deepEqual(ask({ OWNER_ID: '7001' }), [7001]); assert.deepEqual(ask({ OWNER_ID: '7001', BOOST_IDS: '' }), []); assert.deepEqual(ask({ OWNER_ID: '7001', BOOST_IDS: '501,502' }), [501, 502]); assert.deepEqual(ask({ OWNER_ID: '0' }), [], 'computer players have no number');
 });

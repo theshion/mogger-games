@@ -14,6 +14,12 @@ need() {
   command -v curl >/dev/null || die "curl is missing: apt install -y curl"
   docker info >/dev/null 2>&1 || die "Docker does not answer. Run this as root, or with sudo."
 }
+boosted() { # said after every start, so that nobody has to guess
+  local ids; if grep -q "^BOOST_IDS=" .env; then ids=$(value BOOST_IDS); else ids=$(value OWNER_ID); fi
+  if [ -z "$ids" ]; then say "Boost in No Respawn is off. To turn it on: ./games.sh boost YOUR_ID"; return; fi
+  local one list=(); for one in ${ids//,/ }; do list+=("...${one: -4}"); done
+  say "Boost in No Respawn is on for ${list[*]}. In a new match the switch Manual / Auto is under the small map"
+}
 running() { [ -n "$(docker ps -q -f "name=^$1\$")" ]; }
 start() {
   say "Building, this takes a minute or two the first time"
@@ -37,6 +43,7 @@ start() {
     if curl -fsS -m 5 "$url/health" >/dev/null 2>&1; then
       say "Ready: $url"
       docker logs --tail 5 "$APP"
+      boosted
       return
     fi
     sleep 2

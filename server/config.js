@@ -10,7 +10,7 @@ export const cfg = {
   data: env.DATA_DIR || path.join(ROOT, 'data'),
   api: (env.BOT_API || 'https://api.telegram.org').replace(/\/+$/, ''),
   owner: +(env.OWNER_ID || 0),
-  boost: (env.BOOST_IDS || '').split(/[^0-9]+/).filter(Boolean).map(Number), // accounts with a head start in No Respawn
+  boost: (env.BOOST_IDS ?? env.OWNER_ID ?? '').split(/[^0-9]+/).map(Number).filter(Boolean), // accounts with a head start in No Respawn: the owner, unless BOOST_IDS is there. Empty: nobody
   stars: env.STARS === 'on', // sell coins for Telegram Stars
   dev: env.DEV === '1', // guests without Telegram, for trying it on your own computer only
 };
