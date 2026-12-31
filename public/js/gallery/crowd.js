@@ -35,12 +35,14 @@ export class Crowd {
       o.v += ((sp || (t - p.q < 130 ? o.v : 0)) - o.v) * soft(dt, 12); o.x = x; o.y = y; o.z = z; o.yaw = a; o.fl = q.fl; o.held = q.h; o.pose = q.act;
       if (CARRIED.has(q.act)) this.lift(o, dt); else o.by = null; const lt = o.lit; if (lt) for (let i = 0; i < 3; i++) { const w = soft(dt, 5); f.light[i] += (lt[i] - f.light[i]) * w; f.from[i] += (lt[3 + i] - f.from[i]) * w; }
       const crewed = S.mates.has(o.slot); Object.assign(f, { on: true, x: o.x, y: o.y, z: o.z, yaw: f.fresh ? a : f.yaw + turnTo(f.yaw, o.yaw) * soft(dt, 16), v: o.v, act: q.act, held: q.h, air: q.fl & 1, low: q.fl & 2 ? 1 : 0, floor: o.by != null ? o.y - 1.62 : mix(p.floor, n.floor, k), mark: o.slot === seen ? 2 : crewed ? 1 : 0, glow: S.aim === o.slot ? 1 : 0, talk: S.talks(o.slot), quick: 11 });
-      const d = hypot(o.x - e.x, o.z - e.z); f.fade = abs(o.y + 0.9 - e.y) < 1.3 ? clamp((d - 0.42) / 0.55) : 1; f.keep = q.h && (d < 45 || q.h === 10) ? (o.keep ||= new Float32Array(36)) : null; if (f.fresh) for (let i = 0; i < 3 && lt; i++) { f.light[i] = lt[i]; f.from[i] = lt[3 + i]; }
+      const d = hypot(o.x - e.x, o.z - e.z); f.fade = abs(o.y + 0.9 - e.y) < 1.3 ? clamp((d - 0.42) / 0.55) : 1; if (S.front) this.shade(o, f, S.front); f.keep = q.h && (d < 45 || q.h === 10) ? (o.keep ||= new Float32Array(36)) : null; if (f.fresh) for (let i = 0; i < 3 && lt; i++) { f.light[i] = lt[i]; f.from[i] = lt[3 + i]; }
     }
   }
   lift(o, dt) { // somebody over a shoulder goes where that shoulder goes
     let c = o.by != null ? this.at(o.by) : null; if (!c || c.held !== 11 || hypot(c.x - o.x, c.z - o.z) > 3) { o.by = null; let l = 2; for (const q of [this.own, ...this.all]) { if (!q.on || q.held !== 11) continue; const d = hypot(q.x - o.x, q.z - o.z); if (d < l) { l = d; o.by = q.slot; c = q; } } } if (!c || o.by == null) return; o.x = c.x; o.y = c.y + 1.62; o.z = c.z; o.yaw = c.yaw; void dt;
   }
+  // Whoever stands between the knife and the eye is only a shade, so that one sees what one does and still knows that somebody is there
+  shade(o, f, { F, D, k }) { const x = o.x - F.x, z = o.z - F.z, u = x * sin(F.a) + z * cos(F.a), v = x * cos(F.a) - z * sin(F.a); if (abs(o.y - F.y) < 2.6 && u > -0.2 && u < D + 0.6 && abs(v) < F.w / 2 + 0.45) f.fade = min(f.fade, 1 - 0.8 * k); }
   // The own player. p: { x, y, z, yaw, v, act, air, low, held, fade }
   self(dt, p) {
     const o = this.own, S = this.S, f = o.f; o.on = !p.off; o.slot = S.slot; if (p.off) { f.on = false; return; } const c = S.g.slot >= 0 && this.cards ? this.cards[S.slot] : S.guard ? (LOOKS_ + (S.g.look || 0)) * 4 : (S.g.look || 0) * 4; f.look = c >> 2; f.tint = c & 3; let { x, z } = p; if (p.act === ACT.sit && p.stall) { x -= sin(p.yaw) * 0.42; z -= cos(p.yaw) * 0.42; }

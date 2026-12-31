@@ -135,3 +135,11 @@ test('the lobby: twelve seats, the computer fills up, the host sets guards, pain
   const playing = tableText(room); assert.doesNotMatch(playing, /P\d+ · (Thief|Security)/, 'nobody is given away'); g.phase = 'play'; const L = line(room.view(all[0].user).g); assert.match(L, /0 of \d paintings in the van/);
 });
 test('people pick their sides, and there is always somebody on both', (t) => { const { room, all, say } = sit(t, 2); say(1, { t: 'opts', random: false }); say(2, { t: 'side', to: 1 }); assert.deepEqual(room.seats.map((p) => p.side), [0, 1]); assert.equal(room.size, 12); say(1, { t: 'start' }); assert.deepEqual(room.g.role.slice(0, 2), [0, 1]); assert.equal(room.g.role.filter(Boolean).length, 3); assert.equal(room.g.draw, false); assert.equal(room.view(all[1].user).g.van, -1); });
+
+test('no class of the game has two methods with one name: the second would quietly take the place of the first', () => {
+  const dir = new URL('../public/js/gallery/', import.meta.url); let n = 0;
+  for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.js'))) {
+    const seen = new Set(); for (const l of fs.readFileSync(new URL(f, dir), 'utf8').split('\n')) { if (/^(export )?class /.test(l)) seen.clear(); const m = /^ {2}(?:async |static )?([a-z$_]\w*)\(.*\) \{/i.exec(l); if (!m) continue; assert.ok(!seen.has(m[1]), `${f}: ${m[1]}`); seen.add(m[1]); n++; }
+  }
+  assert.ok(n > 100, `${n} methods read`);
+});
