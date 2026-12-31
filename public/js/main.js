@@ -253,6 +253,7 @@ HOW.gallery = ['An art robbery for up to 12. Thieves walk among a hundred visito
   ['Who is who', 'The game draws it and tells you in big letters before the doors open. If you would rather pick your sides yourselves, the host taps We choose in the lobby.'],
   ['The job', 'Find a camera, paints, a craft knife, tape and a blank canvas in drawers, desks and lockers. Photograph a painting, paint a fake, cut out the real one, hang the fake in its place and carry the roll to the van. A line on the screen always says what comes next.'],
   ['Your fake', 'It has to match the photo by at least 60 percent, and a number shows how close you are. A stall in the restroom is the quietest place to paint.'],
+  ['The empty frame', 'Once the real one is cut out you have 14 seconds to hang the fake. After that the alarm rings, and security sees the painting glow through the walls for a while. You can still run for it.'],
   ['Staying calm', 'Walk, look at the art, sit down, read the flyer. Running can be heard, and a visitor who sees you at work calls security.'],
   ['The van', 'It waits outside, in another place each time. Security cannot see it.'],
   ['Security', 'Look for whoever does not behave like a visitor, grab them and carry them to the yellow ring in the security room. An innocent visitor costs a strike, and the whole gallery panics.'],

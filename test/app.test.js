@@ -101,6 +101,14 @@ test('Act Natural in a group: a table with its picture, and it is in every menu'
   say('/howto hide'); const how = await until(() => calls.map((c) => JSON.stringify(c)).find((c) => c.includes('-330') && c.includes('Chhupo ya dhundho'))); assert.match(how, /new:act:classic/); say('/howto'); await until(() => calls.map((c) => JSON.stringify(c)).find((c) => c.includes('-330') && c.includes('Practice karo') && c.includes('new:air:easy')));
 });
 
+test('Paint Job in a group: a table with its picture, its guide, and it is in every menu', async () => {
+  const say = (text, chat = { id: -340, type: 'supergroup' }) => updates.push({ update_id: id++, message: { message_id: 9, chat, from: { id: 81, first_name: 'Zoya' }, text } }); let from = calls.length; const here = (x) => until(() => calls.slice(from).map((c) => JSON.stringify(c)).find((c) => c.includes('-340') && c.includes(x)));
+  say('/heist quick'); const [, t] = await until(() => calls.find(([m, b]) => m === 'sendPhoto' && JSON.stringify(b).includes('-340'))), all = JSON.stringify(t); assert.match(all, /Paint Job/); assert.match(all, /Quick job/); assert.match(all, /0 of 12/); assert.match(all, /startapp=r_/); assert.doesNotMatch(all, /Thieves|Steals/);
+  say('/help'); assert.match(await here('Pick a game'), /new:gallery:classic/); for (const [, b] of calls.filter(([m]) => m === 'setMyCommands')) assert.ok(JSON.stringify(b).includes('heist'));
+  for (const word of ['heist', 'Paint Job', 'gallery']) { from = calls.length; say(`/howto ${word}`); assert.match(await here('Chori karo ya pakdo'), /new:gallery:classic/); }
+  from = calls.length; say('/modes'); await here('Quiet day'); const parts = calls.slice(from).filter(([m, b]) => m === 'sendMessage' && b.chat_id === -340).map(([, b]) => b.text); assert.ok(parts.length > 1 && parts.every((x) => x.length < 4000), `${parts.map((x) => x.length)}`); const said = parts.join('\n'); for (const x of ['Paint Job', 'The big job', 'Act Natural', 'Uno', 'Snakes']) assert.ok(said.includes(x), x);
+});
+
 test('only logins signed by Telegram are accepted', async () => {
   const good = login(5);
   assert.equal(verify(good, TOKEN).user.id, 5);
@@ -330,11 +338,11 @@ test('one table for each game in a group, a second request sits down at the firs
   say(91, '/close'); await note(/closed/);
 });
 
-test('whoever opened the table is the host, no matter who sits down first', { timeout: 30000 }, async () => {
+test('whoever opened the table is the host, no matter who sits down first', { timeout: 40000 }, async () => {
   calls.length = 0;
   const gc = { id: -1007777, type: 'supergroup' }, say = (n, text) => updates.push({ update_id: id++, message: { message_id: ++mid, chat: gc, from: who(n), text } });
   const at = () => [...new Set([...JSON.stringify(calls.filter(([, b]) => b.chat_id === gc.id)).matchAll(/startapp=r_([A-Z0-9]{5})/g)].map((x) => x[1]))]; // tables of earlier tests may still be talking
-  for (const [k, game] of [[0, 'hide'], [1, 'ludo'], [2, 'last'], [3, 'respawn']]) {
+  for (const [k, game] of [[0, 'hide'], [1, 'ludo'], [2, 'last'], [3, 'respawn'], [4, 'heist']]) {
     const [mine, first, late] = [120, 121, 122].map((n) => n + 10 * k); say(mine, `/${game}`); const code = await until(() => at()[k]);
     const b = await player(first, `r_${code}`); await until(() => b.room); assert.equal(b.room.host, false, 'sat down first'); assert.equal(b.room.boss, `P${mine}`); assert.ok(!b.room.seats[0].host);
     b.send({ t: 'start' }); assert.match((await until(() => b.last('err'))).text, /Only the host/);

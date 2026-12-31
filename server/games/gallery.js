@@ -30,7 +30,7 @@ export const choices = {
   mins: { name: 'Minutes', list: [0, 5, 8, 12], say: ['Auto'] }, like: { name: 'Fakes must match', list: [0, 45, 60, 75], say: ['Auto'], unit: '%' },
 };
 const NAMES = ['Ash', 'Bela', 'Cyra', 'Dev', 'Elio', 'Faye', 'Gio', 'Hana', 'Idris', 'Jett', 'Kaya', 'Luca', 'Nova', 'Otis', 'Pia', 'Remy', 'Suki', 'Theo'];
-const BOARD = 5000, LOAD = 60000, LOOK = 3500, PICK = 24000, REEL = 4000, END = 15000, AGO = -999, SHIFT = 7, R_ = { bag: 3 };
+const BOARD = 5000, LOAD = 60000, LOOK = 3500, PICK = 24000, REEL = 4000, END = 15000, AGO = -999, SHIFT = 7, RINGS = 14, GLOW = 14, R_ = { bag: 3 };
 export const all = (g) => g.role.map((_, i) => i), nameOf = (g, i) => (i < g.n ? g.names[i] : g.bots[(i - g.n) % g.bots.length]);
 export const thief = (g, i) => g.role[i] === 0, guard = (g, i) => g.role[i] === 1, me = (g, i) => g.pp[g.slot[i]];
 const { hypot, sin, cos, abs, floor, round, PI, min: least, max: most } = Math;
@@ -54,10 +54,13 @@ export function create(n, { sides, cpu, ...opts }, rnd) {
 }
 // What lies in which drawer. Every kind of thing has rooms where one would look for it
 const HOME = { camera: ['lobby', 'shop', 'office'], paint: ['storage', 'closet', 'workshop'], canvas: ['storage', 'closet', 'workshop', 'archive'], knife: ['kitchen', 'office', 'workshop'], tape: ['shop', 'office', 'storage', 'archive'], key: ['lobby', 'kitchen', 'office', 'shop'], note: ['office', 'lobby', 'director'] };
-export const home = HOME;
+export const home = HOME, OPEN = ['lobby', 'shop', 'office', 'storage', 'closet', 'kitchen']; // rooms that nobody locks
 function stock(g, r) {
   const { T, need } = g, half = most(5, Math.ceil(T * 0.6)), l = [['camera', most(4, Math.ceil(T / 3))], ['paint', half], ['knife', half], ['tape', half], ['canvas', need + 4], ['key', most(3, Math.ceil(T / 2))], ['note', 2]], full = new Set();
-  for (const [k, n] of l) for (let i = 0; i < n; i++) { const open = i < (k === 'canvas' ? need : 1), rooms = HOME[k].filter((x) => !open || ['lobby', 'shop', 'office', 'storage', 'closet', 'kitchen'].includes(x)); let bs = BOXES.filter((b) => rooms.includes(b.r) && !full.has(b.i)); if (!bs.length) bs = BOXES.filter((b) => !full.has(b.i) && b.r !== 'security'); if (!bs.length) bs = BOXES; const b = bs[floor(r() * bs.length)]; full.add(b.i); item(g, k, { at: 'b', box: b.i }); } // the first of each lies where nothing is locked
+  for (const open of [true, false]) for (const [k, n] of l) for (let i = 0; i < n; i++) { // first those that lie where nothing is locked: one of each, and a canvas for every painting
+    if ((i < (k === 'canvas' ? need : 1)) !== open) continue; const free = (f) => BOXES.filter((b) => !full.has(b.i) && b.r !== 'security' && (!open || OPEN.includes(b.r)) && f(b)); let bs = free((b) => HOME[k].includes(b.r)); if (!bs.length) bs = free(() => true); if (!bs.length) bs = BOXES.filter((b) => b.r !== 'security');
+    const b = bs[floor(r() * bs.length)]; full.add(b.i); item(g, k, { at: 'b', box: b.i });
+  }
 }
 const newId = (g) => g.serial++;
 export function item(g, k, o) { const t = { id: newId(g), k: IT[k] ?? k, ...o }; g.items.push(t); touch(g, 'it'); return t; }
@@ -80,11 +83,12 @@ function people(g, s) { // nine bytes for everybody: which place in the row, whe
   const u = Buffer.alloc((out.length / 2) * FULL); for (let i = 0, j = 0; i < out.length; i += 2, j += FULL) { const o = out[i], x = round((o.x - BOX.x0) * 100), z = round((o.z - BOX.z0) * 100); u[j] = out[i + 1]; u[j + 1] = x >> 8; u[j + 2] = x; u[j + 3] = z >> 8; u[j + 4] = z; u[j + 5] = clamp(round((o.y + 0.3) * 16), 0, 255); u[j + 6] = a8(o.a); u[j + 7] = o.act | (o.f || 0) << 5; u[j + 8] = o.h || 0; }
   return u.toString('base64');
 }
-// Parts of the match that change now and then. They go out when they do, and all of them with the view.
+// Parts of the match that change now and then. They go out when they do, and all of them with the view. Security is not told how good a fake is, nor of those that nobody can see yet.
+const guards = (g, s) => s >= 0 && guard(g, s) && g.phase !== 'end';
 const PART = {
   it: (g, s) => g.items.filter((t) => t.at === 'f' || (t.at === 'b' && g.box[t.box])).map((t) => [t.id, t.k, t.at === 'f' ? 0 : t.box + 1, t.at === 'f' ? c50(t.x) : 0, t.at === 'f' ? c50(t.y) : 0, t.at === 'f' ? c50(t.z) : 0, a8(t.a || 0), t.f ?? t.c ?? 0]),
-  fr: (g) => g.fr.flatMap((f, i) => (f.s || f.e ? [[i, f.s, f.e, f.c || 0, f.pct || 0]] : [])), bx: (g) => g.box.join(''), dr: (g) => g.door.map((d) => d.o + d.u * 2).join(''), ph: (g, s) => (s >= 0 && guard(g, s) ? [] : g.photo),
-  got: (g, s) => ({ got: g.got.length, need: g.need, strikes: g.strikes, lives: g.lives, end: g.end, code: s >= 0 && thief(g, s) && g.knows ? g.code : '' }), cv: (g, s) => g.canv.map((c) => [c.id, c.f, c.pct, c.st.length]),
+  fr: (g, s) => g.fr.flatMap((f, i) => (f.s || f.e ? [[i, f.s, f.e, f.c || 0, guards(g, s) ? 0 : f.s === 2 ? (f.rung ? 0 : round(f.t + RINGS)) : f.pct || 0]] : [])), bx: (g) => g.box.join(''), dr: (g) => g.door.map((d) => d.o + d.u * 2).join(''), ph: (g, s) => (guards(g, s) ? [] : g.photo),
+  got: (g, s) => ({ got: g.got.length, need: g.need, strikes: g.strikes, lives: g.lives, end: g.end, code: s >= 0 && thief(g, s) && g.knows ? g.code : '' }), cv: (g, s) => (guards(g, s) ? g.canv.filter((c) => g.fr[c.f].c === c.id || g.items.some((t) => t.c === c.id && t.at === 'f')).map((c) => [c.id, c.f, 0, c.st.length]) : g.canv.map((c) => [c.id, c.f, c.pct, c.st.length])),
   crew: (g, s) => all(g).map((i) => (s >= 0 && guard(g, s) && thief(g, i) ? [i, -1, g.st[i] === 'cell' ? 'cell' : ''] : [i, g.slot[i], g.st[i], ...(thief(g, i) ? [g.bag[i].map((id) => get(g, id)?.k || 0), g.key[i], g.card[i], g.carry[i]?.roll ? 1 : 0] : [])])),
   bag: (g, s) => (s < 0 ? null : { bag: g.bag[s].map((id) => { const t = get(g, id); return t ? [t.id, t.k, t.c || 0] : 0; }), hand: g.hand[s], key: g.key[s], card: g.card[s], roll: g.carry[s]?.roll ? get(g, g.carry[s].roll)?.f ?? -1 : -1, man: g.carry[s]?.k ?? -1, st: g.st[s], sit: g.sit[s], cell: g.cell[s], times: g.times[s], look: g.look[s] }),
 };
@@ -205,7 +209,7 @@ export function take(g, s, id) {
   if (t.k === IT.key) { if (g.key[s]) return note(g, s, 'You have a brass key. Leave this one for the others'); g.key[s] = 1; g.items.splice(g.items.indexOf(t), 1); return true; } if (t.k === IT.card) { g.card[s] = 1; g.items.splice(g.items.indexOf(t), 1); return true; } if (t.k === IT.note) { g.knows = 1; touch(g, 'got'); g.items.splice(g.items.indexOf(t), 1); g.hxq.push(['code', s]); return true; }
   if (['camera', 'paint', 'knife', 'tape'].some((k) => IT[k] === t.k && has(g, s, k))) return note(g, s, 'You have one of these'); let i = g.bag[s].indexOf(0); if (i < 0) { i = g.hand[s] >= 0 ? g.hand[s] : g.bag[s].findIndex((q) => get(g, q)?.k !== IT.fake); if (i < 0) i = 0; put(g, s, g.bag[s][i], b); } g.bag[s][i] = t.id; t.at = 'p'; delete t.box; return true;
 }
-function put(g, i, id, b, k = 0) { const t = get(g, id); if (!t) return; g.bag[i] = g.bag[i].map((q) => (q === id ? 0 : q)); const w = world(g), a = g.yaw[i] + k * 1.3; let x = b.x + sin(a) * 0.55, z = b.z + cos(a) * 0.55; if (!w.open([b.x, b.y + 0.5, b.z], [x, b.y + 0.5, z])) { x = b.x; z = b.z; } const f = w.floor(x, b.y + 0.3, z, 0.3) || { y: b.y }; Object.assign(t, { at: 'f', x, y: f.y, z, a: g.yaw[i] }); touch(g, 'it', 'bag', 'crew'); }
+function put(g, i, id, b, k = 0) { const t = get(g, id); if (!t) return; g.bag[i] = g.bag[i].map((q) => (q === id ? 0 : q)); const w = world(g), a = g.yaw[i] + k * 1.3; let x = b.x + sin(a) * 0.55, z = b.z + cos(a) * 0.55; if (!w.open([b.x, b.y + 0.5, b.z], [x, b.y + 0.5, z])) { x = b.x; z = b.z; } const f = w.floor(x, b.y + 0.3, z, 0.3) || { y: b.y }; Object.assign(t, { at: 'f', x, y: f.y, z, a: g.yaw[i] }); touch(g, 'it', 'bag', 'crew', ...(t.c ? ['cv'] : [])); }
 export function drop(g, s, i) {
   if (g.carry[s]?.roll) return hurl_(g, s, 0.05); i = Number.isInteger(i) ? i : g.hand[s]; const id = g.bag[s][i]; if (!id) return false; quit(g, s); put(g, s, id, g.b[s]); g.fxq.push(['drop', g.slot[s]]); return true;
 }
@@ -230,11 +234,11 @@ export function paint(g, s, J, l) {
 function wipe(g, s, J) { const c = g.canv.find((q) => q.id === J.c); if (!c) return false; c.st = []; c.pct = 0; grids.get(g)?.delete(c.id); touch(g, 'cv'); return true; }
 function edge(g, s, J, e) {
   if (!Number.isInteger(e) || e < 0 || e > 3 || J.done & (1 << e) || g.q - J.at < EDGE - 0.12) return false; J.at = g.q; J.done |= 1 << e; const f = g.fr[J.id]; f.e = J.done; touch(g, 'fr'); g.fxq.push(['cut', J.id, e]); if (J.done !== 15) return true;
-  g.job[s] = null; f.s = 2; f.e = 15; f.t = g.q; f.by = s; const F = FRAMES[J.id], [x, y, z] = front(F, 0.62); item(g, 'roll', { at: 'f', f: J.id, x, y: y + ROLLR, z, a: F.a + PI / 2 }); g.fxq.push(['out', J.id]); g.hxq.push(['cutout', s, J.id]); return true;
+  g.job[s] = null; f.s = 2; f.e = 15; f.t = g.q; f.by = s; f.rung = 0; const F = FRAMES[J.id], [x, y, z] = front(F, 0.62); item(g, 'roll', { at: 'f', f: J.id, x, y: y + ROLLR, z, a: F.a + PI / 2 }); g.fxq.push(['out', J.id]); g.hxq.push(['cutout', s, J.id]); return true;
 }
 function corner(g, s, J, e) {
   if (!Number.isInteger(e) || e < 0 || e > 3 || J.done & (1 << e) || g.q - J.at < CORNER - 0.1) return false; J.at = g.q; J.done |= 1 << e; g.fxq.push(['tape', J.id, e]); if (J.done !== 15) return true;
-  const t = get(g, J.item), c = t && g.canv.find((q) => q.id === t.c), f = g.fr[J.id]; g.job[s] = null; if (!c || f.s !== 2) return false; g.bag[s] = g.bag[s].map((q) => (q === t.id ? 0 : q)); g.items.splice(g.items.indexOf(t), 1); Object.assign(f, { s: 3, c: c.id, pct: c.pct, hung: s, al: 0 }); g.stat[s].hung++; g.stat[c.by].paint = most(g.stat[c.by].paint, c.pct); g.cards.push({ f: J.id, c: c.id, pct: c.pct, by: c.by, found: 0 }); g.pings = g.pings.filter((p) => !(p.kind === 'empty' && p.f === J.id)); touch(g, 'fr', 'bag', 'crew'); g.fxq.push(['hung', J.id]); return true;
+  const t = get(g, J.item), c = t && g.canv.find((q) => q.id === t.c), f = g.fr[J.id]; g.job[s] = null; if (!c || f.s !== 2) return false; g.bag[s] = g.bag[s].map((q) => (q === t.id ? 0 : q)); g.items.splice(g.items.indexOf(t), 1); Object.assign(f, { s: 3, c: c.id, pct: c.pct, hung: s, al: 0 }); g.stat[s].hung++; g.stat[c.by].paint = most(g.stat[c.by].paint, c.pct); g.cards.push({ f: J.id, c: c.id, pct: c.pct, by: c.by, found: 0 }); g.pings = g.pings.filter((p) => !(p.kind === 'empty' && p.f === J.id)); touch(g, 'fr', 'bag', 'crew', 'cv'); g.fxq.push(['hung', J.id]); return true;
 }
 function code(g, s, J, x) { if (g.q - J.at < 0.25) return false; J.at = g.q; if (String(x) !== g.code) { g.fxq.push(['beep', J.id, 0]); return note(g, s, 'Wrong code'); } g.job[s] = null; g.door[J.id].u = 1; swing(g, J.id, 1); g.fxq.push(['beep', J.id, 1]); return true; }
 function deliver(g, s) { const t = get(g, g.carry[s]?.roll); if (!t) return; g.carry[s] = null; t.at = 'v'; const c = g.cards.find((q) => q.f === t.f && !q.found); g.got.push({ f: t.f, by: s, t: round(g.q), pct: c?.pct || 0 }); g.stat[s].out++; touch(g, 'got', 'bag', 'crew', 'it'); g.hxq.push(['van', s, t.f]); g.evs.push({ e: 'van' }); }
@@ -263,7 +267,17 @@ function inspect(g, s, id, r) {
   const f = g.fr[id], F = FRAMES[id]; if (f.s === 0) { note(g, s, 'It is real'); g.cxq.push(['real', s, id]); return; }
   if (f.s === 2) { if (!f.al) { f.al = 1; ping(g, 1, 'empty', F.x, F.y, F.z, 12); } return note(g, s, 'The frame is empty'); }
   if (f.s !== 3) return; const c = g.canv.find((q) => q.id === f.c); if (c) c.gone = 1; const card = g.cards.find((q) => q.c === f.c); if (card) card.found = s + 1; Object.assign(f, { s: 4 }); g.stat[s].found++; g.end = most(g.q + 20, g.end - 15); blank(g, r); touch(g, 'fr', 'got'); g.fxq.push(['fake', id, g.slot[s]]); g.evs.push({ e: 'fake', f: id });
-  const t = g.items.find((q) => q.k === IT.roll && q.f === id && q.at !== 'v'); if (t) g.hot = { id: t.id, until: g.q + 14 }; // the real one is still in the house: security knows where for a while
+  const t = g.items.find((q) => q.k === IT.roll && q.f === id && q.at !== 'v'); if (t) glow(g, t.id); // the real one is still in the house: security knows where for a while
+}
+const glow = (g, id) => { g.hot = (g.hot || []).filter((h) => h.id !== id); g.hot.push({ id, until: g.q + GLOW }); };
+// An empty frame rings the alarm if no fake hangs in it in time
+function alarms(g) { g.fr.forEach((f, i) => { if (f.s !== 2 || f.rung || !(g.q >= f.t + RINGS)) return; f.rung = 1; const F = FRAMES[i], t = g.items.find((q) => q.k === IT.roll && q.f === i && q.at !== 'v'); g.fxq.push(['alarm', i]); f.al = g.q + 18; ping(g, 1, 'empty', F.x, F.y, F.z, 12).f = i; if (t) glow(g, t.id); touch(g, 'fr'); }); }
+// Where a painting is that glows, as long as it is in the building
+function glowing(g) {
+  g.hot = g.hot.filter((h) => {
+    const t = get(g, h.id), i = t?.at === 'c' ? all(g).findIndex((j) => g.carry[j]?.roll === t.id) : -1, o = i >= 0 ? g.b[i] : t; if (!t || t.at === 'v' || h.until < g.q || o.x == null || outside(o.x, o.z)) { g.pings = g.pings.filter((p) => p.id !== h.p); return false; }
+    const p = g.pings.find((q) => q.id === h.p); if (p) { Object.assign(p, { x: o.x, y: o.y, z: o.z, until: g.q + 1.5 }); bots.told(g, p); } else h.p = ping(g, 1, 'roll', o.x, o.y, o.z, 1.5).id; return true;
+  });
 }
 // The shoulder: a short sprint that throws people over.
 function charge(g, s) { if (g.ram[s] > g.q || g.carry[s] || g.sit[s]) return false; quit(g, s); g.ram[s] = g.q + 7; g.dash[s] = g.q + 0.42; g.room[s] += 6; g.fxq.push(['charge', g.slot[s]]); return true; }
@@ -319,7 +333,7 @@ function play(g, dt, r, ev) {
   crowd.tick(g, dt, r); for (const i of all(g)) if (g.st[i] !== 'held') { mirror(g, i); pose(g, i, dt); } for (const i of all(g)) if (g.st[i] === 'held') { mirror(g, i); pose(g, i, dt); } for (const i of all(g)) { const c = g.carry[i]; if (c?.wrong) { const p = g.pp[c.k], b = me(g, i); p.x = b.x; p.z = b.z; p.y = b.y + 1.62; p.a = b.a; } }
   for (const t of g.items) if (t.at === 'f' && t.vx != null) { fly(t, dt / 2, w); fly(t, dt / 2, w); if (t.rest) { for (const k of ['vx', 'vy', 'vz', 'rest']) delete t[k]; const n = nav.at(t.x, t.y, t.z) >= 0 ? -1 : nav.node(t.x, t.y - ROLLR, t.z, 4); if (n >= 0) { t.x = nav.px(n); t.y = nav.py(n) + ROLLR; t.z = nav.pz(n); } touch(g, 'it'); } }
   if (g.beat % 2 === 0) doors(g); if (g.beat % 3 === 0) suspect(g, dt * 3, r); for (const e of g.evs) if (e.empty != null && g.fr[e.empty].s === 2 && (g.fr[e.empty].al ?? AGO) < g.q) { const F = FRAMES[e.empty]; g.fr[e.empty].al = g.q + 18; ping(g, 1, 'empty', F.x, F.y, F.z, 12).f = e.empty; g.fxq.push(['shout', e.k]); }
-  if (g.hot) { const t = get(g, g.hot.id); if (!t || t.at === 'v' || g.hot.until < g.q) g.hot = null; else if (g.beat % 8 === 0) { const i = t.at === 'c' ? all(g).find((j) => g.carry[j]?.roll === t.id) : -1, o = i >= 0 ? g.b[i] : t; if (o.x != null) { g.pings = g.pings.filter((p) => p.kind !== 'roll'); ping(g, 1, 'roll', o.x, o.y, o.z, 2); } } }
+  if (g.beat % 4 === 0) alarms(g); if (g.hot?.length && g.beat % 8 === 0) glowing(g);
   g.pings = g.pings.filter((p) => p.until > g.q); over(g, ev);
 }
 function doors(g) { // doors open for whoever is allowed through and close behind them

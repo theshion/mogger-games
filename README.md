@@ -1,6 +1,6 @@
 # Mogger Games
 
-Hide and seek, a team shooter and more big 3D games, Paw Heist, Dead Air, Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini App and right in the group chat. Live tables for everyone, with each player's name and profile picture.
+A museum heist, hide and seek, a team shooter and more big 3D games, Paw Heist, Dead Air, Uno, Ludo, Snakes & Ladders and Mafia as a Telegram Mini App and right in the group chat. Live tables for everyone, with each player's name and profile picture.
 
 ![Mogger Games](public/img/home.jpg)
 
@@ -16,11 +16,12 @@ Hide and seek, a team shooter and more big 3D games, Paw Heist, Dead Air, Uno, L
 | Last Alive | 1 to 30 | Full show, Short show, One life, Points |
 | No Respawn | 1 to 12 | Team elimination, Short match, Last one standing, Squads, Winner stays |
 | Act Natural | 1 to 16 | Full shoot, Short take, Last one hidden, Lights out |
+| Paint Job | 1 to 12 | The big job, Quick job, Quiet day |
 | Cutline | 1 to 30 | Full show, Short show, One life, Points |
 
 - Quick match, private tables with a code and an invite link, or games against the computer
 - House rules and seconds a turn, chosen by the host
-- In groups: `/hide` (`/howto hide` explains it in Hinglish), `/respawn`, `/paw`, `/cutline`, `/deadair`, `/uno`, `/ludo`, `/snakes`, `/mafia` post a table that stays up to date, `/top` shows the leaderboard of the group and `/rank` the card of one person
+- In groups: `/heist` and `/hide` (`/howto heist` and `/howto hide` explain them in Hinglish), `/respawn`, `/paw`, `/cutline`, `/deadair`, `/uno`, `/ludo`, `/snakes`, `/mafia` post a table that stays up to date, `/top` shows the leaderboard of the group and `/rank` the card of one person
 - Coins for finished games and a small store with things to take along to a Mafia table
 - A leaderboard that starts from zero every week, for each group, each game and everybody together, with trophies, coins and challenges. See [Ranks](#ranks)
 - Lost connection? Your seat waits, and after two missed turns the computer plays for you until you are back
@@ -219,6 +220,36 @@ Hiders bring one trick along: a copy of themselves, a swap with another thing, d
 
 How it runs: every phone moves its own player at once with the same rules as the server (`public/js/act/play.js`), and the server checks each step, each disguise and each shot: speed, walls, room to stand, distance and a free line of sight. A seeker's phone gets a hidden player as just another thing, and only from near by, so there is nothing to find in what it receives. The light was worked out before by Blender and lies in pictures. The lot comes in seventeen parts, the places around you first. Far away things are drawn simpler, and on slow phones the picture gets simpler by itself. All sounds are worked out on the phone.
 
+## Paint Job
+
+![Paint Job](public/img/gallery.jpg)
+
+A museum on a busy day, for up to 12, only in the app: `/heist` opens a table. One team are thieves, the other is security, and a hundred visitors who mean no harm walk about between them. A thief looks and moves like any visitor. While nobody is watching, a thief takes a photo of a painting, paints a fake by hand, cuts the real one out of its frame, hangs the fake in its place, rolls the real one up and runs it to the van outside, which security cannot even see. Security has to find them in the crowd, by what they do and not by how they look, and carries them off to the cell. Grab an innocent visitor and the whole hall panics.
+
+| | Phone | Computer |
+| --- | --- | --- |
+| Walk, look | Left thumb, right thumb | W A S D or the arrows, mouse |
+| Do what the sign says | The big button | E or the left button |
+| When several things are near | Tap the sign | The wheel, or R for the second one |
+| Run, sneak, jump | Buttons | Shift, Z, Space |
+| Pockets | Tap a pocket | 1, 2, 3 |
+| Paint | The big button with a blank canvas in your hand | Q |
+| Drop something, throw the painting | The big button, hold it to throw | F, hold it to throw |
+| Give something to a friend | Tap the sign | C |
+| Knock security over | Button | T |
+| Security: grab, let go | The big button, Let go | F or the left button, X |
+| Gestures, show the others a place | Buttons | G, B |
+| Microphone on and off | Tap it | V |
+| Plan of the museum, settings | Buttons at the top | M, O |
+
+The phone can be held upright or on its side. Only a mouse is enough too: the right button walks. The view turns only while the mouse moves, and − and + change how fast.
+
+**Thieves** need a camera, a paint box, a blank canvas, a craft knife and tape, all of them somewhere in 46 drawers, desks and lockers. The fake is painted with one finger or the mouse, next to the photo, and the number on the screen says how much it looks like the real one. An empty frame rings the alarm after 14 seconds, and then security sees the painting glow through the walls for a while, so the fake goes up first. 60 percent is enough, a closed stall in the restroom is the calmest place for it. An arrow and one line at the top always say what comes next. Visitors who see somebody cut or roll call security, and so do running and jumping close to a guard. **Security** wins by locking up every thief or by holding out until the time is over, and has a few strikes: every innocent visitor costs one, and with the last one they are fired. Guards can take a closer look at a painting. A fake that they find has to be painted again and costs 15 seconds. **In the cell** a sliding picture opens the vent, which leads to seven other places, and a friend with a keycard, taken from a guard's pocket, can open the gate.
+
+The big job takes 8 minutes, Quick job 5, and on a Quiet day only 45 visitors come. The game draws who is what, people of a table can also choose their sides, and the host can set the number of guards, paintings and minutes and how much a fake has to match. Computer players take the free places on both sides: Easy, Normal, Hard or Unbeatable. They only go by what they can see and hear. Whoever is close by can hear you talk, the other side too, but the microphone is off until you turn it on.
+
+How it runs: every phone moves its own player at once with the same rules as the server (`public/js/gallery/play.js`), and the server checks each step, each cut and each brush stroke: speed, walls, distance, time and a free line. A phone of security is never told who in the crowd is a thief, where the van stands or how good a fake is. All it receives is a crowd in which everybody looks alike. The museum has two floors and 23 rooms, drawn and lit before with Blender, 40 paintings that can be stolen, and downloads about 3 MB. On slow phones the picture gets simpler by itself. All sounds are worked out on the phone.
+
 ### In a group
 
 `/play` opens a table with a code. People tap Join, send `/join`, or use the code in the app or in any other chat. `/invite` calls the people who played there before. Uno can be played with card stickers right in the chat, in the app, or both at the same table. Mafia can be played in the group too: roles and night moves come in private, the talking and the vote happen in the group, so everybody has to start the bot once first. Paw Heist, Ludo, Snakes & Ladders and the 3D games open in the app. If several bots are in the group, pick commands from the `/` list or make this bot an admin, otherwise Telegram may not pass a bare `/play` on to it.
@@ -257,4 +288,4 @@ npm test
 
 `server/games/` holds the rules, one file a game. `server/rooms.js` runs the tables, `server/telegram.js` is the bot, `server/chat.js` is Uno in the group chat, `server/town.js` is Mafia there, `server/airchat.js` is Dead Air there, `server/store.js` is the store, `public/` is the app. `server/rank.js` keeps the ranks, `server/podium.js` shows them in Telegram, and `server/painter.js` draws the pictures for that in a process of its own, so no game waits for them. The pictures are drawn by the files in `tools/art/`. `DEV=1` lets anyone in without Telegram: never use it on a server.
 
-Fonts: Onest, Syne, Anybody, Gasoek One, Pirata One, Big Shoulders, Space Mono, Doto, Instrument Serif, Archivo, League Gothic, Covered By Your Grace and DSEG7, all under the SIL Open Font License. The names in the bot's pictures also use Noto Sans in fifteen scripts, under the same license; see `server/fonts/LICENSE.txt`. The pictures are drawn with [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas), under the MIT License. The people in Hollow were made from the base figure of [MakeHuman](https://github.com/makehumancommunity/makehuman), which is in the public domain (CC0), and so were the contestant of Last Alive and the players of No Respawn and Act Natural. Its 3D is drawn with [three.js](https://threejs.org), under the MIT License; see `public/js/three.LICENSE.txt`. Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.
+Fonts: Onest, Syne, Anybody, Gasoek One, Pirata One, Big Shoulders, Space Mono, Doto, Instrument Serif, Archivo, League Gothic, Covered By Your Grace, Lilita One and DSEG7, all under the SIL Open Font License. The names in the bot's pictures also use Noto Sans in fifteen scripts, under the same license; see `server/fonts/LICENSE.txt`. The pictures are drawn with [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas), under the MIT License. The people in Hollow were made from the base figure of [MakeHuman](https://github.com/makehumancommunity/makehuman), which is in the public domain (CC0), and so were the contestant of Last Alive and the players of No Respawn and Act Natural. Its 3D is drawn with [three.js](https://threejs.org), under the MIT License; see `public/js/three.LICENSE.txt`. Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.

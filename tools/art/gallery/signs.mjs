@@ -1,5 +1,5 @@
 // OUT=folder node signs.mjs   everything in the museum that is printed or lit from behind: signs, screens, posters, boards. All made up here.
-// -> signs-<n>.png (512 x 512, up to four of them), cells.json: name -> [layer, u0, v0, u1, v1]
+// -> signs-<n>.png (512 x 512, three of them), cells.json: name -> [layer, u0, v0, u1, v1]
 import { createCanvas, GlobalFonts, loadImage } from '@napi-rs/canvas'; import { writeFileSync } from 'node:fs'; import { Pic, face, torso, SKIN, lit, sin, cos, PI, TAU } from './kit.mjs'; import { ROOMS } from '../../../public/js/gallery/map.js';
 const OUT = process.env.OUT, F = new URL('../../../public/fonts/', import.meta.url).pathname; GlobalFonts.registerFromPath(`${F}lilita.woff2`, 'Lil'); GlobalFonts.registerFromPath(`${F}onest.woff2`, 'On'); GlobalFonts.registerFromPath(`${F}marker.woff2`, 'Mark');
 const L = [], add = (n, w, h, fn) => L.push({ n, w, h, fn }), S = 2; // drawn twice as big, then made smaller

@@ -78,6 +78,20 @@ $PY cover.py ../out/act/poster                        # glow, grain and the word
 
 `far.mjs` draws the things that are far away: it takes the fine shapes of `near.bin` and leaves out corners with [meshoptimizer](https://github.com/zeux/meshoptimizer) (`npm i --no-save meshoptimizer`). `sheet.py`, `view.py` and `look.py` are only for looking at things, places and surfaces.
 
+## Paint Job
+
+The museum is written down once, as walls, doors and frames, in `public/js/gallery/map.js`; the game walks on them, and `hall.py` and `place.py` draw the same numbers with arches, panels, lamps and furniture. The people are made of soft shapes that melt into each other (`clay.py`, `folk.py`), all ten on the same sixteen bones, and move by poses that are worked out on the phone (`public/js/gallery/poses.js`). The forty paintings and the seven giants are drawn by `works1.mjs` and `works2.mjs` and then painted over with strokes, canvas and varnish (`finish.mjs`). Every one is made up here, many with a wink at a famous one. `hands.mjs` tries how hard each of them is to copy, so that 60 percent means about the same work everywhere.
+
+```bash
+cd tools/art/gallery
+export OUT=$PWD/../out/gallery PY=python              # python with bpy, embreex, numpy and Pillow
+SAMPLES=64 ./all.sh                                   # about half an hour on four cores, into public/img/gallery
+mkdir -p $OUT/views; node views.mjs $OUT/views        # cover, tile, icon and backgrounds, taken inside the museum
+$PY cover.py $OUT/views                               # colour, glow and the words, then into public/img
+```
+
+`sheet.mjs` puts all paintings on one page, to look at them. The letters are Lilita One and Onest, both under the SIL Open Font License.
+
 ## Ranks
 
 The hall with the three plinths, the dice heads in gold, silver and bronze and the six dice of the levels are built and lit in Blender by `ranks/hall.py`. The bot writes names, places and profile pictures into the empty windows (`server/painter.js`).

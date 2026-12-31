@@ -193,7 +193,7 @@ const HEIST_TEXT = ['<b>Paint Job · Chori karo ya pakdo</b>',
   'Ek museum aur sau visitors. Chor unhi ke beech ghoomte hain, asli painting nikaal kar apni banayi nakli taang dete hain. Security ko unhe bheed mein dhundhna hai.',
   '<b>Kaun kya banega</b> · Game khud randomly chunta hai aur bada likh kar batata hai. Khud chunna ho toh host lobby mein We choose dabaye.',
   '<b>Chor</b> · Drawers aur lockers mein camera, paints, knife, tape aur khaali canvas dhundho. Painting ki photo lo, haath se nakli banao, asli kaato, nakli taango, roll uthao aur van tak bhaago. Agla step screen par likha rehta hai.',
-  '<b>Nakli painting</b> · Photo se kam se kam 60% milni chahiye, number screen par dikhta hai. Washroom ka band stall banane ke liye sabse shaant jagah hai.',
+  '<b>Nakli painting</b> · Photo se kam se kam 60% milni chahiye, number screen par dikhta hai. Washroom ka band stall banane ke liye sabse shaant jagah hai. Kaatne ke baad nakli turant taango: khaali frame 14 second mein alarm bajata hai, aur security ko asli painting deewar ke paar bhi dikhti hai.',
   '<b>Pakde mat jao</b> · Aaram se chalo aur paintings dekho, jaise visitor. Bhaagne ki awaaz jaati hai, aur koi visitor tumhe kaat-te dekh le toh security ko bulata hai.',
   '<b>Security</b> · Jo visitor jaisa na lage use pakdo aur security room ke yellow ring tak le jao. Galat aadmi pakda toh ek strike lagti hai aur poora hall panic karta hai. Van security ko nahi dikhti.',
   '<b>Jail</b> · Puzzle solve karo aur vent se nikal jao, ya koi dost keycard se gate khol de. Keycard guard ki jeb se, uske peeche jaakar.',
@@ -231,10 +231,10 @@ async function onMessage(m) {
   if (!cmd || (cmd[2] && cmd[2].toLowerCase() !== me.username.toLowerCase()) || !m.from || m.from.is_bot) return;
   let name = cmd[1].toLowerCase(), arg = cmd[3] || '';
   const dm = m.chat.type === 'private'; if (!dm) rank.meetChat(m.chat);
-  if (name === 'play' && gameOf(arg)) { name = gameOf(arg); arg = ''; }
+  const named = gameOf(text.replace(/^\S+\s*/, '')) || gameOf(arg); if (name === 'play' && named) { name = named; arg = ''; }
   if (Object.values(COMMAND).includes(name)) name = gameOf(name);
   if (name === 'howto' || (['air', 'act', 'gallery'].includes(name) && /^(help|howto)$/i.test(arg))) {
-    const what = name === 'howto' ? gameOf(arg) : name, hide = what === 'act';
+    const what = name === 'howto' ? named : name, hide = what === 'act';
     if (what === 'gallery') return api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', text: HEIST_TEXT, reply_markup: { inline_keyboard: [[dm ? open('Paint Job', 'o_gallery') : { text: 'Table kholo', callback_data: 'new:gallery:classic', style: 'primary' }]] }, ...(m.is_topic_message ? { message_thread_id: m.message_thread_id } : {}) });
     const button = dm ? (hide ? open('Act Natural', 'o_act') : open('Dead Air', 'o_air')) : hide ? { text: 'Table kholo', callback_data: 'new:act:classic', style: 'primary' } : { text: 'Easy khelo', callback_data: 'new:air:easy', style: 'primary' };
     return api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', text: hide ? HIDE_TEXT : airchat.guide(),

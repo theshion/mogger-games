@@ -30,13 +30,13 @@ const roomsOf = (k) => { const s = either(HOMES[k].map((r) => ROOMY[r])); return
 export function step([k, , what], o = {}) {
   if (k === 'box') return [`Find ${A[what]}`, `Search drawers and lockers. ${roomsOf(what)}`]; if (k === 'take') return [`Get ${A[what]}`, 'It lies open. Somebody left it there'];
   if (k === 'photo') return ['Take a photo', 'Walk up to a painting and photograph it']; if (k === 'paint') return [o.fake ? 'Finish your fake' : 'Paint a fake', o.stall ? 'Nobody can see you in here' : 'A restroom stall is a quiet place for it'];
-  if (k === 'cut') return ['Cut out the real one', 'Wait until nobody looks your way']; if (k === 'hang') return ['Hang your fake', 'Into the empty frame, before somebody sees it']; if (k === 'roll') return ['Pick up the painting', 'It lies on the floor. Do not leave it there'];
+  if (k === 'cut') return ['Cut out the real one', 'Wait until nobody looks your way']; if (k === 'hang') return ['Hang your fake', 'Into the empty frame, before the alarm rings']; if (k === 'roll') return ['Pick up the painting', 'It lies on the floor. Do not leave it there'];
   if (k === 'van') return [o.out ? 'Load the van' : 'Bring it to the van', o.out ? 'Run to the open back' : o.via || 'Out of the building']; if (k === 'drop') return ['Drop this fake', 'Another one hangs there already']; return ['', ''];
 }
 export const PING = { radio: 'Look here', panic: 'Panic', empty: 'Empty frame', saw: 'A visitor saw something', steps: 'Somebody runs', bell: 'Fire exit', cell: 'The cell is open', roll: 'Stolen painting' };
 export const EMOTES = [['look', 'Look around'], ['think', 'Think'], ['phone', 'On the phone'], ['point', 'Point'], ['talk', 'Chat'], ['laugh', 'Laugh'], ['wave', 'Wave'], ['read', 'Read the flyer']];
 export const PEOPLE = ['Milo', 'Greta', 'Otto', 'Pia', 'Hugo', 'Rosa', 'Bob', 'Kai', 'Frank', 'Wanda'];
 export const TIPS = {
-  0: ['Walk like everybody else. Running can be heard', 'Stand in front of a painting for a while. Visitors do that', 'An empty frame is found quickly. Hang the fake first, then run', 'A stall in the restroom is the best place to paint', 'Press on a guard from behind and their keycard is yours', 'Friends carry tools for you. Hand over what you do not need'],
+  0: ['Walk like everybody else. Running can be heard', 'Stand in front of a painting for a while. Visitors do that', 'An empty frame rings the alarm after 14 seconds. Hang the fake first, then run', 'A stall in the restroom is the best place to paint', 'Press on a guard from behind and their keycard is yours', 'Friends carry tools for you. Hand over what you do not need'],
   1: ['Everybody in here looks at art. Who does not?', 'A wrong arrest costs a strike and the whole hall panics', 'Look closely at a painting. A fake is worth 15 seconds', 'Thieves search drawers. Visitors never do', 'Somebody with a roll over their head is not a visitor', 'Watch the loading gate, the kitchen exit and the fire exit'],
 };

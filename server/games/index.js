@@ -41,7 +41,8 @@ Object.assign(TIME, { gallery: 12 });
 // Other names people type, and the command that opens a table where it is not the name itself.
 const WORDS = { hide: 'act', hideandseek: 'act', deadair: 'air', norespawn: 'respawn', lastalive: 'last', alive: 'last', heist: 'gallery', paintjob: 'gallery', museum: 'gallery' };
 export const COMMAND = { air: 'deadair', act: 'hide', gallery: 'heist' };
-export const gameOf = (word) => { const w = String(word).toLowerCase(); return Object.hasOwn(GAMES, w) ? w : Object.hasOwn(WORDS, w) ? WORDS[w] : ''; };
+const plain = (text) => String(text).toLowerCase().replace(/[^a-z]/g, '');
+export const gameOf = (word) => { const w = plain(word); return Object.hasOwn(GAMES, w) ? w : Object.hasOwn(WORDS, w) ? WORDS[w] : Object.keys(TITLES).find((k) => w && plain(TITLES[k]) === w) || ''; }; // also "Paint Job" and "no respawn"
 
 // What the app needs to draw menus.
 export const catalog = Object.fromEntries(Object.entries(GAMES).map(([key, g]) => [key, {

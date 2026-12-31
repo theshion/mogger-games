@@ -2,7 +2,7 @@
 import { h, fill } from '../ui.js';
 import { glyph } from './glyphs.js';
 import { ITEMS, IT } from './play.js';
-import { roomAt, RING, DOOR } from './map.js';
+import { roomAt, RING, DOOR, FRAMES } from './map.js';
 import { hung } from './canvas.js';
 import { step, clock, PING, EMOTES, NAME, TIPS } from './text.js';
 import { WORKS } from './names.js';
@@ -120,6 +120,7 @@ export class Hud {
   }
   points(t) { // places: the next step, what others have reported
     const S = this.S, f = S.focus(), l = []; const a = this.aim1(); if (a) l.push({ id: 'go', x: a[0], y: a[1], z: a[2], k: S.guard ? 'lock' : S.bag.roll >= 0 ? 'van' : GO[S.hint?.[0]] || 'arrow', c: 'go' }); for (const p of S.pings) { const s = p.until - S.q; if (s <= 0) continue; l.push({ id: `p${p.id}`, x: p.x, y: p.y + (p.k === 'radio' ? 0.2 : 1.6), z: p.z, k: SIGN[p.k] || 'alarm', c: `${p.k} ${S.guard ? 'g' : 't'}`, t: p.k === 'radio' && p.by >= 0 ? S.name(p.by) : PING[p.k], o: clamp(s / 1.2) }); }
+    if (!S.guard) for (const i in S.fr) { const o = S.fr[i], s = o.pct - S.q; if (o.s === 2 && s > 0) l.push({ id: `f${i}`, x: FRAMES[i].x, y: FRAMES[i].y + 0.3, z: FRAMES[i].z, k: 'bell', c: 'rings', t: `Alarm in ${ceil(s)}` }); } // an empty frame waits for its fake
     if (S.thief && !S.watching() && !S.bag?.st) for (const c of S.crew) if (c[2] === 'cell' && S.bag?.card) { l.push({ id: 'cell', x: DOOR.cell.x, y: 1.6, z: DOOR.cell.z, k: 'cell', c: 'go2', t: 'Let them out' }); break; }
     const top = this.flat ? 74 : 150, foot = this.flat ? 96 : 210; for (let i = 0; i < 12; i++) { const m = this.mark[i], o = l[i]; if (!o) { this.off(m); continue; } const d = hypot(o.x - f.x, (o.y - f.y) * 0.6, o.z - f.z), [x, y, on] = S.edge(o.x, o.y, o.z, 30, top, foot); this.put(m, o.id, `${o.c} ${on ? '' : 'far'}`, x, y); const s = `${o.k}/${o.t || ''}`; if (m.s !== s) { m.s = s; m.e.firstChild.replaceChildren(glyph(o.k)); this.text(m.e.lastChild.firstChild, o.t || ''); } const q = `${round(d)} m`; if (d < 2.2 && o.id === 'go') m.e.style.opacity = 0; else m.e.style.opacity = (o.o ?? 1).toFixed(2); this.text(m.e.lastChild.lastChild, d > 3 ? q : ''); if (!on) { const w = Math.atan2(y - S.high / 2, x - S.wide / 2); m.e.firstChild.style.setProperty('--w', `${((w * 180) / Math.PI).toFixed(0)}deg`); } } void t;
   }
