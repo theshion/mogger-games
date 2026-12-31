@@ -2,11 +2,11 @@
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
 const { chromium } = createRequire('/')('playwright'), [OUT, ONE] = process.argv.slice(2), PUB = path.join(import.meta.dirname, '../../../public');
 // cam: from, to, angle upright. people: [who, tint, x, y, z, yaw, pose, what they hold (10 = a roll over the head), more: pose = parts of poses.js]. fakes: { painting: 'lady' }. empty: paintings that are gone. van: 0 to 2. open: doors. boxes: open drawers. title: size, x, y
-const guard = (x, z, yaw) => [8, 0, x, 5.6, z, yaw, 'think'], thief = (x, z, yaw, held, pose, more) => [7, 0, x, 5.6, z, yaw, 'stand', held, { pose, ...more }], WALK = { v: 1.4, ph: 0.2 }, SLY = { HY: -0.15, GX: -0.8 };
+const guard = (x, z, yaw) => [8, 0, x, 5.6, z, yaw, 'think'], thief = (x, z, yaw, held, pose, more) => [4, 0, x, 5.6, z, yaw, 'stand', held, { pose, ...more }], WALK = { v: 1.4, ph: 0.2 }, SLY = { HY: -0.15, GX: -0.8 };
 const SHOTS = process.env.SHOTS ? JSON.parse(fs.readFileSync(process.env.SHOTS, 'utf8')) : {
   cover: { w: 1280, h: 720, exp: 1.35, lit: 1.3, cam: [-36.2, 7.1, -16.0, -41.8, 6.95, -15.9, 40], fakes: { 16: 'lady' }, near: 17, title: [156, 62, 172], line: ['Steal the painting.|Leave a fake.', 31, 68, 364], people: [guard(-40.25, -15.35, -2.45), thief(-39.3, -17.3, 1.9, 10, SLY, WALK)] },
   tile: { w: 1040, h: 440, exp: 1.35, lit: 1.45, cam: [-36.2, 7.05, -15.5, -41.8, 6.95, -15.5, 30], fakes: { 16: 'lady' }, near: 17, people: [guard(-40.35, -15.55, -2.45), thief(-40.1, -17.3, 1.9, 10, SLY, WALK)] },
-  icon: { w: 320, h: 320, exp: 1.35, lit: 1.4, cam: [-38.2, 7.36, -16.35, -41.8, 7.34, -16.45, 37], fakes: { 16: 'lady' }, near: 17, people: [thief(-39.9, -16.70, 1.4, 0, { HY: 0.1, GX: -0.5, LID: 0.1 })] },
+  icon: { w: 320, h: 320, exp: 1.35, lit: 1.4, cam: [-37.95, 7.2, -16.5, -41.8, 7.14, -16.58, 40], fakes: { 16: 'lady' }, near: 17, people: [thief(-39.9, -16.70, 1.4, 0, { HY: 0.1, GX: -0.5, LID: 0.1 })] },
   bg: { w: 780, h: 1560, exp: 1, cam: [0, 2.0, 15.6, 0, 5.2, -8, 60] },
   wide: { w: 1600, h: 900, exp: 1, cam: [0, 2.2, 18.2, 0, 4.4, -8, 56] },
 };

@@ -69,6 +69,8 @@ export function around(S) {
   out.sort((x, y) => x.v - y.v); const seen = new Set(), list = out.filter((o) => { const k = o.k === 'take' ? `take${o.item}` : o.k === 'box' || o.k === 'photo' || o.k === 'inspect' || o.k === 'stall' || o.dim ? o.k : `${o.k}${o.id}`; if (seen.has(k)) return false; seen.add(k); return true; }).sort((x, y) => (x.dim || 0) - (y.dim || 0)).slice(0, 4);
   return { list, grab };
 }
+// The nearest door back into the building for somebody who stands outside with empty hands. From outside both have a handle
+export function wayIn(S) { const b = S.me; if (!outside(b.x, b.z)) return null; const [a, c] = [['gate', 'Through the loading gate'], ['back', 'Through the kitchen exit']].map(([k, text]) => ({ x: DOOR[k].x, y: DOOR[k].y, z: DOOR[k].z, text, l: hypot(DOOR[k].x - b.x, DOOR[k].z - b.z) })); return a.l < c.l ? a : c; }
 // The nearest way out of the building for somebody with a painting: { x y z, door, text }
 export function wayOut(S) {
   const b = S.me, v = VANS[S.van]; if (!v) return null; if (outside(b.x, b.z)) return { x: v.bx, y: 0, z: v.bz, out: 1 }; let best = null;
