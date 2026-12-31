@@ -215,7 +215,7 @@ export class City {
   }
   // storm: {x, z, r} or null
   frame(time, cam, storm) {
-    const u = this.u, e = cam.position, dt = clamp(time - this.last, 0, 0.1), thick = storm ? clamp((272 - storm.r) / 14) : 0; this.last = time; u.uTime.value = time % 1000;
+    const u = this.u, e = cam.position, dt = clamp(time - this.last, 0, 0.1), thick = storm ? clamp((272 - storm.r) / 14) * (storm.thin ?? 1) : 0; this.last = time; u.uTime.value = time % 1000;
     if (thick) { u.uStorm.value.set(storm.x, storm.z, Math.max(0.01, storm.r), thick); u.uOut.value = Math.max(0, Math.hypot(e.x - storm.x, e.z - storm.z) - storm.r); } else { u.uStorm.value.w = 0; u.uOut.value = 0; } this.wall.visible = thick > 0 && storm.r > 0.5;
     this.queue.shift()?.(); for (let i = 0; i < 2 && this.fresh.length; i++) this.fresh.shift().ok = true; if ((this.beat -= dt) <= 0) { this.beat = 0.25; this.eye = { x: e.x, z: e.z }; this.tend(e, 0.25); this.lanterns(e); }
     m0.copy(cam.matrixWorld).invert().premultiply(cam.projectionMatrix); fr.setFromProjectionMatrix(m0); u.uInv.value.copy(cam.matrixWorld).multiply(cam.projectionMatrixInverse); const d1 = u.uH.value * (this.q.low ? 0.055 : 0.085), v = this.view(e), sees = (n) => !v || (v[n >> 3] >> (n & 7)) & 1;

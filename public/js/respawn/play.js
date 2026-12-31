@@ -40,16 +40,34 @@ export const CARDS = [
 ];
 const count = (c, k) => (c || []).reduce((n, x) => n + (x === k ? 1 : 0), 0);
 export const have = (c, k) => !!c && c.includes(k);
-// A head start for the accounts named with `./games.sh boost ID`: their weapon hits harder, fires and loads faster, shoots straighter and further, what they aim at is easier to hit,
-// they always see the others, and less of what hits them gets through. The server alone knows who has it.
-export const ACE = { dmg: 1.9, rate: 1.25, load: 0.4, mag: 1.5, spread: 0.2, kick: 0.2, reach: 2, low: 0.9, more: 0.45, wide: 0.02, hurt: 0.5, rest: 2, heal: 30 };
-// What a weapon is like in somebody's hands, with their cards.
-export function arm(gun, cards, ace = false) {
+// A head start for the accounts named with `./games.sh boost ID`. The server alone knows who has it, and only their own phone is told.
+// All of it is on by itself. Its owner can switch every part off in the settings of the game.
+export const BOOST = [
+  { k: 'gun', name: 'Stronger weapon', about: 'Three times the damage, faster, straight and far, no kick' },
+  { k: 'ammo', name: 'Never empty', about: 'You never have to reload' },
+  { k: 'aim', name: 'Smart shots', about: 'They find whoever is close to the crosshair' },
+  { k: 'fire', name: 'Fires by itself', about: 'As soon as somebody is under the crosshair, with a mouse too' },
+  { k: 'eyes', name: 'Sees everybody', about: 'Through walls, with health and distance, and on the map' },
+  { k: 'warn', name: 'Sixth sense', about: 'An orange arc shows from where somebody aims at you' },
+  { k: 'ghost', name: 'Ghost', about: 'Your shots are quiet and do not show you on their map' },
+  { k: 'skin', name: 'Iron skin', about: 'Almost nothing hurts, and your health comes back after two seconds' },
+  { k: 'rise', name: 'Gets up alone', about: 'Three seconds after you go down, as often as it takes' },
+  { k: 'legs', name: 'Fast legs', about: 'You run 15% faster and jump once more in the air' },
+  { k: 'storm', name: 'Storm proof', about: 'The storm hardly hurts, and you see through it' },
+  { k: 'tool', name: 'Endless tools', about: 'They never run out and are ready again quickly' },
+  { k: 'bag', name: 'Every weapon', about: 'Change your weapon and tool in the middle of a round' },
+  { k: 'cards', name: 'All cards', about: 'Every card works from the first round on' },
+];
+// more, wide: how far beside somebody a shot still counts, in metres, and for each metre between them. soon: seconds between two grenades, wait: times the wait of the other tools. fog: how much of the storm is left to see.
+export const ACE = { dmg: 3, rate: 1.25, spread: 0.2, kick: 0.2, reach: 2, low: 0.9, more: 0.5, wide: 0.035, hurt: 0.05, rest: 2, heal: 30, rise: 3, move: 1.15, storm: 0.1, soon: 3, wait: 0.25, fog: 0.16 };
+// What a weapon is like in somebody's hands, with their cards. ace: the parts of a head start that are on, or nothing. free: it never runs empty
+export function arm(gun, cards, ace = null) {
   const g = GUNS[gun], n = (k) => count(cards, k), a = { ...g, i: gun, mag: Math.round(g.mag * (1 + 0.4 * n('big'))), load: g.load / (1 + 0.5 * n('quick')), spread: g.spread * 0.6 ** n('steady'), run: g.run * 0.7 ** n('steady'), dmg: g.dmg * (1 + 0.09 * n('hard')), move: g.move * (1 + 0.08 * n('light')) };
-  return ace ? { ...a, dmg: a.dmg * ACE.dmg, rate: a.rate * ACE.rate, load: a.load * ACE.load, mag: Math.round(a.mag * ACE.mag), spread: a.spread * ACE.spread, run: a.run * ACE.spread, kick: a.kick * ACE.kick, near: a.near * ACE.reach, far: a.far * ACE.reach, low: Math.max(a.low, ACE.low), ...(a.hip ? { hip: a.hip * ACE.spread } : {}) } : a;
+  if (ace?.includes('gun')) { a.dmg *= ACE.dmg; a.rate *= ACE.rate; a.spread *= ACE.spread; a.run *= ACE.spread; a.kick *= ACE.kick; a.near *= ACE.reach; a.far *= ACE.reach; a.low = Math.max(a.low, ACE.low); if (a.hip) a.hip *= ACE.spread; }
+  if (ace?.includes('legs')) a.move *= ACE.move; if (ace?.includes('ammo')) a.free = true; return a;
 }
 export const health = (cards) => HP + 20 * count(cards, 'thick');
-export const uses = (tool, cards) => { const t = TOOLS[tool], n = count(cards, 'spare'); return t.n > 50 ? { n: t.n, wait: t.wait * 0.65 ** n } : { n: t.n + n, wait: t.wait }; };
+export const uses = (tool, cards, ace) => { const t = TOOLS[tool], n = count(cards, 'spare'); if (ace?.includes('tool')) return { n: 99, wait: t.n > 50 ? t.wait * ACE.wait : ACE.soon }; return t.n > 50 ? { n: t.n, wait: t.wait * 0.65 ** n } : { n: t.n + n, wait: t.wait }; };
 export const weaker = (g, d) => (d <= g.near ? 1 : d >= g.far ? g.low : 1 - ((d - g.near) / (g.far - g.near)) * (1 - g.low));
 
 // ---------------------------------------------------------------- the world
