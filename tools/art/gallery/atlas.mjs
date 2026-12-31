@@ -1,0 +1,31 @@
+// OUT=folder node atlas.mjs   the finished paintings for the phones: art.webp (40 small ones, those that lie are turned upright), big.webp (the giants), p-<n>.webp for the painting screen,
+// and what the rules need: public/js/gallery/refs.js (32 x 40 colours of every painting, 16 different ones each) and names.js
+import { createCanvas, loadImage } from '@napi-rs/canvas'; import { mkdirSync, writeFileSync } from 'node:fs'; import { ALL, LIE } from './works.mjs'; import { GIANTS } from '../../../public/js/gallery/map.js'; import { GW, GH, lab } from '../../../public/js/gallery/play.js'; import { eight, ease } from './hands.mjs';
+const OUT = process.env.OUT, TO = new URL('../../../public/img/gallery/', import.meta.url).pathname, JS = new URL('../../../public/js/gallery/', import.meta.url).pathname; mkdirSync(TO, { recursive: true }); const im = await Promise.all(ALL.map((_, i) => loadImage(`${OUT}/art/${i}.png`)));
+const webp = (cv, q) => cv.toBuffer('image/webp', q), CW = 256, CH = 320, a = createCanvas(CW * 8, CH * 5), c = a.getContext('2d'); c.imageSmoothingQuality = 'high'; const up = (x, k, X, Y, W, H) => { x.save(); if (LIE[k]) { x.translate(X, Y + H); x.rotate(-Math.PI / 2); x.drawImage(im[k], 0, 0, H, W); } else x.drawImage(im[k], X, Y, W, H); x.restore(); }; // a lying one stands on its right side: its left edge is below
+for (let i = 0; i < 40; i++) up(c, i, (i % 8) * CW, Math.floor(i / 8) * CH, CW, CH); writeFileSync(`${TO}art.webp`, webp(a, 80));
+const put = [], b = createCanvas(1664, 1312), d = b.getContext('2d'); d.imageSmoothingQuality = 'high'; { let x = 0, y = 0, h = 0; GIANTS.map((g, i) => i).sort((p, q) => GIANTS[q].h - GIANTS[p].h).forEach((i) => { const w = Math.round(GIANTS[i].w * 128), t = Math.round(GIANTS[i].h * 128); if (x + w > b.width) { x = 0; y += h; h = 0; } d.drawImage(im[40 + i], x, y, w, t); put[i] = [x / b.width, y / b.height, w / b.width, t / b.height].map((v) => +v.toFixed(5)); x += w; h = Math.max(h, t); }); console.log('giants need', y + h, 'of', b.height); } writeFileSync(`${TO}big.webp`, webp(b, 80));
+for (let i = 0; i < 40; i++) { const p = createCanvas(im[i].width, im[i].height); p.getContext('2d').drawImage(im[i], 0, 0); writeFileSync(`${TO}p-${i}.webp`, webp(p, 76)); }
+// 32 x 40 colours, and the sixteen that say most about them
+const EASE = [], PAL = [], far = (p, q) => (p[0] - q[0]) ** 2 + 4.4 * ((p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2), hexs = [], data = Buffer.alloc(40 * GW * GH / 2);
+for (let i = 0; i < 40; i++) {
+  const p = createCanvas(GW * 8, GH * 8), x = p.getContext('2d'); x.imageSmoothingQuality = 'high'; up(x, i, 0, 0, GW * 8, GH * 8); const e = x.getImageData(0, 0, GW * 8, GH * 8).data, px = []; for (let v = 0; v < GH; v++) for (let u = 0; u < GW; u++) { const s = [0, 0, 0]; for (let k = 0; k < 64; k++) { const o = ((v * 8 + (k >> 3)) * GW * 8 + u * 8 + (k & 7)) * 4; for (let j = 0; j < 3; j++) s[j] += e[o + j] / 64; } px.push(s.map(Math.round)); }
+  const L = px.map((q) => lab((q[0] << 16) | (q[1] << 8) | q[2])); let m = [L[0]]; while (m.length < 16) { let best = 0, top = -1; L.forEach((q, k) => { const f = Math.min(...m.map((z) => far(q, z))); if (f > top) { top = f; best = k; } }); m.push(L[best]); } let own = []; for (let t = 0; t < 14; t++) { own = L.map((q) => { let w = 0; for (let k = 1; k < 16; k++) if (far(q, m[k]) < far(q, m[w])) w = k; return w; }); m = m.map((z, k) => { const l = L.filter((_, n) => own[n] === k); return l.length ? [0, 1, 2].map((j) => l.reduce((s, q) => s + q[j], 0) / l.length) : z; }); }
+  const n = m.map((_, k) => own.filter((o) => o === k).length), ord = n.map((_, k) => k).sort((p2, q2) => n[q2] - n[p2]); hexs.push(ord.map((k) => { const l = px.filter((_, z) => own[z] === k), s = l.length ? [0, 1, 2].map((j) => Math.round(l.reduce((t, q) => t + q[j], 0) / l.length)) : [0, 0, 0]; return ((s[0] << 16) | (s[1] << 8) | s[2]).toString(16).padStart(6, '0'); }).join('')); own.forEach((o, k) => { const v = ord.indexOf(o), at = i * GW * GH / 2 + (k >> 1); data[at] |= k & 1 ? v : v << 4; });
+  const I = Array.from({ length: 16 }, (_, k) => parseInt(hexs[i].slice(k * 6, k * 6 + 6), 16)), R = Int32Array.from(own, (o) => I[ord.indexOf(o)]), e2 = ease(R, I); PAL.push(eight(R, I).map((q) => I.indexOf(q)).sort((p2, q2) => p2 - q2).map((k) => k.toString(16)).join('')); EASE.push(e2.map((v) => Math.round(v * 1000)));
+}
+writeFileSync(`${JS}refs.js`, `// Made by tools/art/gallery/atlas.mjs: what the forty paintings look like as numbers. 32 x 40 points each, in sixteen colours, the most used one first. One that lies stands on its right side here.
+import { likeness } from './play.js';
+const INK = ['${hexs.join("',\n  '")}'];
+const DOTS = '${data.toString('base64')}';
+const PAL = '${PAL.join(' ')}'.split(' '); // the eight of them that one paints with
+const EASE = ${JSON.stringify(EASE)}; // in thousandths: how alike one single colour is, and what a quick hand reaches with forty strokes (hands.mjs)
+const raw = typeof Buffer === 'undefined' ? Uint8Array.from(atob(DOTS), (c) => c.charCodeAt(0)) : Buffer.from(DOTS, 'base64'), N = 1280, kept = [];
+export const inks = (f) => Array.from({ length: 16 }, (_, k) => parseInt(INK[f].slice(k * 6, k * 6 + 6), 16));
+export function ref(f) { if (kept[f]) return kept[f]; const c = inks(f), o = new Int32Array(N); for (let i = 0; i < N; i++) { const b = raw[(f * N) / 2 + (i >> 1)]; o[i] = c[i & 1 ? b & 15 : b >> 4]; } return (kept[f] = o); }
+export const eight = (f) => [...PAL[f]].map((k) => inks(f)[parseInt(k, 16)]);
+// How alike a fake is, in per cent: about a third for one colour all over, three quarters for forty good strokes. The same work for every painting
+export function match(grid, f) { const v = likeness(grid, ref(f)), [a, b] = EASE[f].map((n) => n / 1000), p = Math.min(a, 0.35); return Math.round((v <= a ? (p * v) / a : v <= b ? p + ((0.76 - p) * (v - a)) / (b - a) : 0.76 + (0.24 * (v - b)) / (1 - b)) * 100); }
+`);
+writeFileSync(`${JS}names.js`, `// Made by tools/art/gallery/atlas.mjs from the list of paintings there: what they are called and who painted them. From 40 on: the giants, and where they are in big.webp
+export const WORKS = [\n${ALL.map((w) => `  [${JSON.stringify(w.t)}, ${JSON.stringify(w.by)}],`).join('\n')}\n];\nexport const BIGS = ${JSON.stringify(put)};\n`);

@@ -412,6 +412,8 @@ export function lobby(room, user, m, may = false) {
       while (room.seats.length > room.cap) room.seats.splice(room.seats.findLastIndex((s) => s.bot), 1);
     }
     if (m.rule && Object.hasOwn(room.G.rules, m.rule)) { if (room.opts[m.rule]) delete room.opts[m.rule]; else room.opts[m.rule] = true; }
+    const pick = m.pick && Object.hasOwn(room.G.choices || {}, m.pick) && room.G.choices[m.pick]; // numbers a game lets the host choose. The first of the list means: the game decides
+    if (pick && pick.list.includes(m.v)) { const parts = () => room.cpu && String(room.G.teams(room.opts, room.size)?.part?.(room.size)), was = parts(); if (m.v) room.opts[m.pick] = m.v; else delete room.opts[m.pick]; if (parts() !== was) sides.resize(room, room.size); }
     if (typeof m.random === 'boolean') sides.draw(room, m.random);
     if ((room.sizes || room.G.times || TIMES).includes(m.time)) { if (room.cpu) sides.resize(room, m.time); else room.time = m.time; }
     if (room.cpu && m.level != null) sides.level(room, m.level, m.side, m.i);

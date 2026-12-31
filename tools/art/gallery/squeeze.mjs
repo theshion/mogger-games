@@ -1,0 +1,4 @@
+// OUT=folder node squeeze.mjs [names]   the last step: brotli. The server hands the files out as they are
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'; import { brotliCompress, constants as c } from 'node:zlib'; import { promisify } from 'node:util';
+const OUT = process.env.OUT, TO = new URL('../../../public/img/gallery/', import.meta.url).pathname, pack = promisify(brotliCompress), only = process.argv.slice(2);
+console.log((await Promise.all(readdirSync(OUT).filter((f) => f.endsWith('.bin') && (!only.length || only.some((o) => f.startsWith(o)))).map(async (f) => { const a = readFileSync(`${OUT}/${f}`), b = await pack(a, { params: { [c.BROTLI_PARAM_QUALITY]: 11, [c.BROTLI_PARAM_LGWIN]: 24, [c.BROTLI_PARAM_SIZE_HINT]: a.length } }); writeFileSync(`${TO}${f}.br`, b); return `${f} ${Math.round(a.length / 1024)} -> ${Math.round(b.length / 1024)} kB`; }))).join('\n'));

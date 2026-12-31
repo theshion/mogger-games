@@ -33,11 +33,17 @@ Object.assign(GAMES, { act });
 Object.assign(TITLES, { act: 'Act Natural' });
 Object.assign(TIME, { act: 12 });
 
+// Paint Job, a heist in a museum full of visitors. Its time is the number of players as well.
+Object.assign(GAMES, { gallery });
+Object.assign(TITLES, { gallery: 'Paint Job' });
+Object.assign(TIME, { gallery: 12 });
+
 // What the app needs to draw menus.
 export const catalog = Object.fromEntries(Object.entries(GAMES).map(([key, g]) => [key, {
-  title: TITLES[key], min: g.min, max: g.max, time: TIME[key], modes: g.modes, rules: g.rules, powers: g.POWERS, times: g.times, timeName: g.timeName, phased: g.phased, live: g.live, crowd: g.crowd, levels: g.levels, called: g.called, random: g.random,
+  title: TITLES[key], min: g.min, max: g.max, time: TIME[key], modes: g.modes, rules: g.rules, powers: g.POWERS, times: g.times, timeName: g.timeName, phased: g.phased, live: g.live, crowd: g.crowd, levels: g.levels, called: g.called, random: g.random, choices: g.choices,
 }]));
 import * as hollow from './hollow.js';
 import * as last from './last.js';
 import * as respawn from './respawn.js';
 import * as act from './act.js';
+import * as gallery from './gallery.js';

@@ -1,0 +1,4 @@
+"""What the museum is made of: the layers of its texture and how many metres one tile is. signs1 to signs3 are pictures; their fourth channel says what glows."""
+LAYERS = 'plain stucco damask parquet planks grain slate pale mosaic check tiles metro terrazzo carpet concrete brick asphalt paving marble fabric metal ceiling stars crate pop books town dado coffer signs1 signs2 signs3'.split()
+L = {n: i for i, n in enumerate(LAYERS)}; ART = L['signs1']; L.update(leather=L['fabric'], worn=L['metal'], card=L['crate'])
+SIZE = dict(plain=1.6, stucco=2.6, damask=1.7, parquet=2., planks=2.4, grain=1.1, slate=2.4, pale=2.8, mosaic=1.4, check=2., tiles=1.2, metro=1.2, terrazzo=2.4, carpet=1.6, concrete=4., brick=2.4, asphalt=7., paving=3., marble=2.6, fabric=.8, metal=1.6, ceiling=2.4, stars=5., crate=2., pop=5.6, books=1.6, town=9., dado=1.2, coffer=2.4)
