@@ -312,7 +312,7 @@ function lobby(v) {
         h('p.small.dim', { style: { margin: '8px 0 0' } }, m.about),
         v.game !== 'cutline' && !(v.game === 'air' && v.opts.easy) && [(v.host || !v.sides) && [h('h2.sec', null, g.timeName || 'Seconds a turn'),
         h('div.chips', null, (!g.crowd ? g.times || S.times : v.sizes.length < 9 ? v.sizes : [...new Set([v.sizes[0], ...g.times.filter((t) => v.sizes.includes(t))])]).filter((t) => v.host || t === (v.size || v.time)).map((t) => h('button.chip', { cls: t === (v.size || v.time) ? 'on' : '', disabled: !v.host, onclick: () => opt({ time: t }) }, t)))],
-        g.choices && Object.entries(g.choices).map(([k, c]) => { const now = v.opts[k] || 0, say = (x) => c.say[x] || (x ? `${x}${c.unit || ''}` : c.say[0]); return [h('h2.sec', null, c.name), h('div.chips', null, c.list.filter((x) => v.host || x === now).map((x) => h('button.chip', { cls: x === now ? 'on' : '', disabled: !v.host, onclick: () => opt({ pick: k, v: x }) }, say(x))))]; }),
+        g.choices && Object.entries(g.choices).flatMap(([k, c]) => { const now = v.opts[k] || 0, say = (x) => c.say[x] || (x ? `${x}${c.unit || ''}` : c.say[0]); return [h('h2.sec', null, c.name), h('div.chips', null, c.list.filter((x) => v.host || x === now).map((x) => h('button.chip', { cls: x === now ? 'on' : '', disabled: !v.host, onclick: () => opt({ pick: k, v: x }) }, say(x))))]; }),
         h('h2.sec', null, 'House rules'),
         h('div.list', null, Object.entries(g.rules).filter(([k]) => !(team && k === 'places') && (k !== 'quiet' || v.group)).map(([k, [a, b]]) => h('button.opt', { cls: v.opts[k] ? 'on' : '', disabled: !v.host, onclick: () => opt({ rule: k }) }, h('div.grow', null, h('b', null, a), h('div.small.dim', null, b)), h('i.sw'))))],
       ]))),

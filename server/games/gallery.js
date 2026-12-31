@@ -88,12 +88,14 @@ const PART = {
   crew: (g, s) => all(g).map((i) => (s >= 0 && guard(g, s) && thief(g, i) ? [i, -1, g.st[i] === 'cell' ? 'cell' : ''] : [i, g.slot[i], g.st[i], ...(thief(g, i) ? [g.bag[i].map((id) => get(g, id)?.k || 0), g.key[i], g.card[i], g.carry[i]?.roll ? 1 : 0] : [])])),
   bag: (g, s) => (s < 0 ? null : { bag: g.bag[s].map((id) => { const t = get(g, id); return t ? [t.id, t.k, t.c || 0] : 0; }), hand: g.hand[s], key: g.key[s], card: g.card[s], roll: g.carry[s]?.roll ? get(g, g.carry[s].roll)?.f ?? -1 : -1, man: g.carry[s]?.k ?? -1, st: g.st[s], sit: g.sit[s], cell: g.cell[s], times: g.times[s], look: g.look[s] }),
 };
-export function snap(g, s) {
+const asked = (m) => Array.isArray(m.ask) && m.ask.length === 2 && m.ask.every((x) => Number.isInteger(x) && x >= 0);
+export function peek(g, uid, m) { if (asked(m)) (g.peek ||= {})[uid] = m.ask; } // somebody who only watches wants to see a fake
+export function snap(g, s, uid) {
   const on = g.phase === 'play' || g.phase === 'end', b = s >= 0 ? g.b[s] : null, out = { t: 'w', q: round(g.q * 1000), e: [...g.fx, ...(s >= 0 && guard(g, s) ? g.cx : g.hx)] }; if (on) out.p = people(g, s); const late = g.q - 0.22;
   for (const k in PART) if ((g.ch[k] ?? AGO) > late) (out.s ||= {})[k] = PART[k](g, s);
   if (b && on) { const J = g.job[s]; out.me = [c50(b.x), c50(b.y), c50(b.z), g.warp[s], a8(g.yaw[s]), round(g.meter[s] * 100), tenth(g, g.stun[s]), J ? round(clamp((J.t || 0) / (J.T || 1)) * 100) : -1, J ? J.done || 0 : 0, tenth(g, g.cool[s]), round(g.tug[s] * 100), tenth(g, g.ram[s])]; if (g.eyes[s].length) out.y = g.eyes[s]; }
   if (s >= 0 && g.say[s].length) { out.m = g.say[s]; g.say[s] = []; } const pg = g.pings.filter((p) => p.team === (s >= 0 ? g.role[s] : 1)); if (pg.length) out.b = pg.map((p) => [p.id, p.kind, c50(p.x), c50(p.y), c50(p.z), round((p.until - g.q) * 10), p.by ?? -1]);
-  if (s >= 0 && g.ask[s]) { const [id, from] = g.ask[s], c = g.canv.find((x) => x.id === id); g.ask[s] = null; if (c) out.cv = [id, from, c.st.slice(from, from + 90), c.st.length]; } if (g.vo?.length && b) { const l = g.vo.filter((v) => v.s !== s).map((v) => heard(g, v, s)).filter(Boolean); if (l.length) out.v = l; }
+  const want = s >= 0 ? g.ask[s] : g.peek?.[uid]; if (want) { const [id, from] = want, c = g.canv.find((x) => x.id === id); if (s >= 0) g.ask[s] = null; else delete g.peek[uid]; if (c) { let n = from, l = 0; while (n < c.st.length && n < from + 400 && l < 14000) l += c.st[n++][2].length + 12; out.cv = [id, from, c.st.slice(from, n), c.st.length]; } } if (g.vo?.length && b) { const l = g.vo.filter((v) => v.s !== s).map((v) => heard(g, v, s)).filter(Boolean); if (l.length) out.v = l; }
   if (g.phase === 'play' && s >= 0 && s < g.n && thief(g, s) && !g.opts.alone && !g.auto[s] && (g.beat + s * 5) % 16 === 0) out.h = bots.advice(g, s) || 0; return out; // now and then: what to do next
 }
 export function view(g, you) {
@@ -119,7 +121,7 @@ const seated = (g, i) => { const s = g.sit[i]; return s ? (s[0] === 'seat' ? SEA
 
 // ---------------------------------------------------------------- what the phones say: where they are, and what they do
 export function walk(g, s, x, y, d, go, m = {}) {
-  if (Array.isArray(m.ask) && m.ask.every(Number.isInteger)) g.ask[s] = m.ask; if (typeof m.v === 'string' && m.v.length < 1400 && g.phase !== 'board') (g.voq ||= []).push({ s, d: m.v }); if (g.phase !== 'play') return true; const { z } = m; if (![x, y, z, d, m.p].every(Number.isFinite)) return false;
+  if (asked(m)) g.ask[s] = m.ask; if (typeof m.v === 'string' && m.v.length < 1400 && g.phase !== 'board') (g.voq ||= []).push({ s, d: m.v }); if (g.phase !== 'play' || x == null) return true; const { z } = m; if (![x, y, z, d, m.p].every(Number.isFinite)) return false;
   if (m.w === g.warp[s]) { g.yaw[s] = bend(d); g.pitch[s] = clamp(m.p, -1.5, 1.5); }
   if (Array.isArray(m.u)) for (const a of m.u.slice(0, 8)) if (Array.isArray(a)) act_(g, s, a, m);
   if (m.w === g.warp[s] && g.st[s] !== 'held') {

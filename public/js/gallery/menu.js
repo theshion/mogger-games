@@ -4,7 +4,7 @@ import { glyph } from './glyphs.js';
 import { desk } from '../keys.js';
 import { canFill, filled, swap } from '../wide.js';
 import { LOOKS_, TINTS } from './play.js';
-import { hung } from './canvas.js';
+import { hung, linen, lies } from './canvas.js';
 import { print, pic } from './hud.js';
 import { chart, ratio } from './plan.js';
 import { WORKS } from './names.js';
@@ -17,7 +17,7 @@ const kept = { id: '', l: [] }; // the fakes of the last match, for the result p
 export function extra(v) { // for the result page: the gallery of fakes
   const g = v.g, l = g.cards || []; if (!l.length) return null; return [h('h2.sec', null, 'The fakes'), h('div.pj-wall', null, l.map((c) => { const p = kept.l.find((o) => o.c === c.c && o.f === c.f); return h('figure', null, h('div', null, print(c.f), p?.cv ? h('i.cv', null, copy(p.cv)) : h('i.none')), h('figcaption', null, h('b', null, WORKS[c.f][0]), h('span', null, `${c.pct}% by ${c.by === g.you ? 'you' : g.names[c.by]}${c.found ? ', found out' : ''}`))); }))];
 }
-const copy = (s) => { const c = h('canvas', { width: s.width, height: s.height }); c.getContext('2d').drawImage(s, 0, 0); return c; };
+const blank = (f) => { const c = h('canvas', { width: 300, height: lies(f) ? 240 : 375 }); linen(c.getContext('2d'), c.width, c.height); return c; }, copy = (s) => { const c = h('canvas', { width: s.width, height: s.height }); c.getContext('2d').drawImage(s, 0, 0); return c; };
 
 export class Menu {
   constructor(S) { this.S = S; this.el = h('div.pj-over'); this.id = ''; this.card = null; this.ending = false; this.fc = 0; }
@@ -66,7 +66,7 @@ export class Menu {
   merit(i) { const s = this.S.g.stat?.[i]; if (!s) return [0, '']; return this.S.g.role[i] ? [s.arrests * 4 + s.found * 3 + s.back * 2, s.arrests ? times(s.arrests, 'arrest') : s.found ? times(s.found, 'fake found', 'fakes found') : `${s.back} brought back`] : [s.out * 5 + s.paint / 25 + s.freed * 3 + s.photos, s.out ? `${s.out} in the van` : s.paint ? `Best fake ${s.paint}%` : s.freed ? `${s.freed} freed` : times(s.photos, 'photo')]; }
   parade(t) { // one fake after the other, each next to the real one
     const S = this.S, l = this.shots || []; if (!this.stage?.isConnected) return; for (const c of l) { const w = S.works.get(c.c); if (w && w.st.length >= w.n && w.n && !c.cv) { S.works.look(c.c); c.cv = hung(w.cv, c.f, 300); kept.id = S.g.id; kept.l = l; c.fresh = 1; } } const n = l.length ? Math.floor((t - this.ft - 500) / (l.length > 3 ? 2300 : 3400)) % l.length : -1; if (n < 0 || (n === this.fc && !l[n]?.fresh)) return; const c = l[n]; if (c.fresh && n === this.fc) { c.fresh = 0; } else S.sfx('hung', { vol: 0.4 }); this.fc = n; c.fresh = 0;
-    fill(this.stage, h('div.pair', null, h('figure', null, print(c.f), h('figcaption', null, 'Real')), h('figure', { cls: c.found ? 'found' : '' }, c.cv ? copy(c.cv) : h('i.none'), h('figcaption', null, 'Fake'))), h('div.cap', null, h('b', null, WORKS[c.f][0]), h('span', null, `${c.pct}% alike. Painted by ${c.by === S.seat ? 'you' : S.name(c.by)}${c.found ? '. Security found out' : '. Nobody noticed'}`)));
+    fill(this.stage, h('div.pair', null, h('figure', null, print(c.f), h('figcaption', null, 'Real')), h('figure', { cls: c.found ? 'found' : '' }, c.cv ? copy(c.cv) : blank(c.f), h('figcaption', null, 'Fake'))), h('div.cap', null, h('b', null, WORKS[c.f][0]), h('span', null, `${c.pct}% alike. Painted by ${c.by === S.seat ? 'you' : S.name(c.by)}${c.found ? '. Security found out' : '. Nobody noticed'}`)));
   }
 
   // ---------------------------------------------------------------- the plan, over the match

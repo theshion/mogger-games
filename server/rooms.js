@@ -221,13 +221,13 @@ export class Room {
         const ev = this.G.tick(g, dt, rnd, this.seats.map((p, s) => (!p.uid || p.auto || p.left || !this.online(p.uid) ? s : -1)).filter((s) => s >= 0));
         if (now - lost > 5000) { lost = now; this.active = now; }
         if (ev.length) { if (g.over) this.finish(); this.changed(ev); }
-        if (this.phase === 'play') for (const c of this.watch) hooks.send(c, this.G.snap(g, this.seatOf(c.user.uid)));
+        if (this.phase === 'play') for (const c of this.watch) hooks.send(c, this.G.snap(g, this.seatOf(c.user.uid), c.user.uid));
       } catch (e) { log('step failed', this.game, this.code, e.stack); this.close(); }
     }, this.G.pace || 66);
   }
   walk(uid, m) {
     const s = this.seatOf(uid);
-    if (this.phase !== 'play' || !this.G.live || s < 0) return;
+    if (this.phase !== 'play' || !this.G.live) return; if (s < 0) return this.G.peek?.(this.g, uid, m);
     this.seats[s].miss = 0;
     if (!this.G.walk(this.g, s, m.x, m.y, m.d, m.go, m)) this.g.warp[s]++; // the phone goes back to where the server has its player
   }

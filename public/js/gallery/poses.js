@@ -84,7 +84,7 @@ export function wish(q, s) {
     q[PY] += w * (0.016 + 0.030 * run) * cos(a * 2) - 0.018 * w; q[ROLL] += w * (0.065 - 0.02 * run) * c; q[PX] += w * -0.022 * c; q[TURN] += w * 0.10 * d; q[SY] -= w * 0.17 * d; q[SR] -= w * 0.045 * c; q[HR] -= w * 0.03 * c; q[LEAN] += 0.035 * w + 0.13 * run; q[HP] -= 0.05 * w * run;
     if (!busy) { const sw = (0.12 + 0.13 * run) * w, y = 0.630 + 0.17 * run; hands(q, 0.395 - 0.05 * run, y + 0.03 * abs(d), 0.055 - sw * d + 0.09 * run, -0.395 + 0.05 * run, y + 0.03 * abs(d), 0.055 + sw * d + 0.09 * run); }
   }
-  if (s.held && !LIES.has(act)) { if (s.held >= 10) { both(q, s.held === 11 ? 0.27 : 0.25, 1.405, 0.03); q[LH] = q[RH] = 0.9; q[LB] = q[RB] = 0; q[HP] -= 0.04; q[SP] *= 0.4; } else if (!busy && (!act || act === ACT.look)) { q[RX] = -0.335; q[RY] = 0.815 + 0.012 * cos(ph * TAU * 2) * w; q[RZ] = 0.235; q[RT] = 0.1; q[RH] = 0.1; } }
+  if (s.held && !LIES.has(act)) { if (s.held >= 10) { both(q, 0.29, s.held === 11 ? 1.425 : 1.47, 0.02); q[LH] = q[RH] = 0.8; q[LB] = q[RB] = 0; q[HP] -= 0.04; q[SP] *= 0.4; } else if (!busy && (!act || act === ACT.look)) { q[RX] = -0.335; q[RY] = 0.815 + 0.012 * cos(ph * TAU * 2) * w; q[RZ] = 0.235; q[RT] = 0.1; q[RH] = 0.1; } }
   if (s.air) { q[AY] = 0.19; q[BY] = 0.13; q[AZ] = 0.10; q[BZ] = -0.16; q[BP] = 0.6; if (!busy && !s.held) both(q, 0.47, 1.02, 0.06); q[LH] = q[RH] = 0.8; }
   if (s.talk) q[OPEN] = max(q[OPEN], 0.15 + 0.6 * s.talk); return q;
 }

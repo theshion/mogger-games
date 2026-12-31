@@ -27,14 +27,14 @@ export class Crowd {
 
   // now: the clock of the match in milliseconds
   frame(dt, now, cam) {
-    const S = this.S, e = cam.position; this.n++; for (const o of this.all) {
+    const S = this.S, e = cam.position, seen = S.watching() ? S.slotOf(S.watch) : -1; this.n++; for (const o of this.all) {
       const f = o.f; if (!o.on || o.slot >= this.count || (o.slot === S.slot && !S.watching())) { f.on = false; continue; }
       const want = o.gap > 160 ? FAR : NEAR; o.late += clamp(want - o.late, -dt * 160, dt * 420); const t = now - o.late, l = o.l; let p = l[0], n = l[0]; for (let j = l.length - 1; j >= 0; j--) if (l[j].q <= t) { p = l[j]; n = l[j + 1] || l[j]; break; }
       const span = n.q - p.q, k = span ? clamp((t - p.q) / span) : 0; let x = mix(p.x, n.x, k), y = mix(p.y, n.y, k), z = mix(p.z, n.z, k); const a = p.a + turnTo(p.a, n.a) * k, q = k < 0.5 ? p : n, sp = span ? hypot(n.x - p.x, n.z - p.z) / (span / 1000) : 0;
       if (!span && t - p.q < 130 && o.v > 0.5 && l.length > 1) { const w = l.at(-2), d = max(1, p.q - w.q); x += ((p.x - w.x) / d) * (t - p.q); z += ((p.z - w.z) / d) * (t - p.q); } // a word is missing: on the same way for a moment
       o.v += ((sp || (t - p.q < 130 ? o.v : 0)) - o.v) * soft(dt, 12); o.x = x; o.y = y; o.z = z; o.yaw = a; o.fl = q.fl; o.held = q.h; o.pose = q.act;
       if (CARRIED.has(q.act)) this.lift(o, dt); else o.by = null; const lt = o.lit; if (lt) for (let i = 0; i < 3; i++) { const w = soft(dt, 5); f.light[i] += (lt[i] - f.light[i]) * w; f.from[i] += (lt[3 + i] - f.from[i]) * w; }
-      const crewed = S.mates.has(o.slot); Object.assign(f, { on: true, x: o.x, y: o.y, z: o.z, yaw: f.fresh ? a : f.yaw + turnTo(f.yaw, o.yaw) * soft(dt, 16), v: o.v, act: q.act, held: q.h, air: q.fl & 1, low: q.fl & 2 ? 1 : 0, floor: o.by != null ? o.y - 1.62 : mix(p.floor, n.floor, k), mark: crewed ? 1 : 0, glow: S.aim === o.slot ? 1 : 0, talk: S.talks(o.slot), quick: 11 });
+      const crewed = S.mates.has(o.slot); Object.assign(f, { on: true, x: o.x, y: o.y, z: o.z, yaw: f.fresh ? a : f.yaw + turnTo(f.yaw, o.yaw) * soft(dt, 16), v: o.v, act: q.act, held: q.h, air: q.fl & 1, low: q.fl & 2 ? 1 : 0, floor: o.by != null ? o.y - 1.62 : mix(p.floor, n.floor, k), mark: o.slot === seen ? 2 : crewed ? 1 : 0, glow: S.aim === o.slot ? 1 : 0, talk: S.talks(o.slot), quick: 11 });
       const d = hypot(o.x - e.x, o.z - e.z); f.fade = abs(o.y + 0.9 - e.y) < 1.3 ? clamp((d - 0.42) / 0.55) : 1; f.keep = q.h && (d < 45 || q.h === 10) ? (o.keep ||= new Float32Array(36)) : null; if (f.fresh) for (let i = 0; i < 3 && lt; i++) { f.light[i] = lt[i]; f.from[i] = lt[3 + i]; }
     }
   }
@@ -45,7 +45,7 @@ export class Crowd {
   self(dt, p) {
     const o = this.own, S = this.S, f = o.f; o.on = !p.off; o.slot = S.slot; if (p.off) { f.on = false; return; } const c = S.g.slot >= 0 && this.cards ? this.cards[S.slot] : S.guard ? (LOOKS_ + (S.g.look || 0)) * 4 : (S.g.look || 0) * 4; f.look = c >> 2; f.tint = c & 3; let { x, z } = p; if (p.act === ACT.sit && p.stall) { x -= sin(p.yaw) * 0.42; z -= cos(p.yaw) * 0.42; }
     Object.assign(o, { x, y: p.y, z, yaw: p.yaw, v: p.v, act: p.act, held: p.held, by: null }); const l = S.stage.breath(x, p.y + 1, z, this.out), w = f.fresh ? 1 : soft(dt, 6); for (let i = 0; i < 3; i++) { f.light[i] += (l[i] - f.light[i]) * w; f.from[i] += (l[3 + i] - f.from[i]) * w; }
-    o.sec = S.stage.part(x, p.y + 0.5, z); Object.assign(f, { on: true, x, y: p.y, z, yaw: p.yaw, v: p.v, act: p.act, held: p.held, air: p.air ? 1 : 0, low: p.low ? 1 : 0, floor: p.floor, fade: p.fade, mark: 0, glow: 0, talk: S.talks(S.slot), quick: 15, keep: p.held ? (o.keep ||= new Float32Array(36)) : null });
+    o.sec = S.stage.part(x, p.y + 0.5, z); Object.assign(f, { on: true, x, y: p.y, z, yaw: p.yaw, v: p.v, act: p.act, held: p.held, air: p.air ? 1 : 0, low: p.low ? 1 : 0, floor: p.floor, fade: p.fade, mark: 2, glow: 0, talk: S.talks(S.slot), quick: 15, keep: p.held ? (o.keep ||= new Float32Array(36)) : null });
   }
   // The picture at the end has its own people: whoever stands there from the match is not drawn
   hush(on) { if (!on) return; const S = this.S, [x, z] = S.room.at || [0, 0], who = new Set(S.g.who || []); for (const o of [this.own, ...this.all]) if (o === this.own || who.has(o.slot) || hypot(o.x - x, o.z - z) < 7) o.f.on = false; }
