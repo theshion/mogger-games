@@ -14,7 +14,7 @@ export const called = [['Thieves', 'I want to steal', 'All of us steal'], ['Secu
 export const random = ['The game draws who steals and who guards. You find out when the round starts', 'Everybody picks a side here'];
 export const modes = {
   classic: { name: 'The big job', about: 'One round, 8 minutes. Thieves hide in a crowd of a hundred, security looks for them', opts: {} },
-  quick: { name: 'Quick job', about: 'Five minutes and fewer paintings', opts: { quick: true } },
+  quick: { name: 'Quick job', about: 'Five minutes, fewer paintings, and every thief brings two tools along', opts: { quick: true } },
   quiet: { name: 'Quiet day', about: 'Only 45 visitors. It is much harder to hide', opts: { quiet: true } },
 };
 export const levels = [
@@ -35,7 +35,10 @@ export const all = (g) => g.role.map((_, i) => i), nameOf = (g, i) => (i < g.n ?
 export const thief = (g, i) => g.role[i] === 0, guard = (g, i) => g.role[i] === 1, me = (g, i) => g.pp[g.slot[i]];
 const { hypot, sin, cos, abs, floor, round, PI, min: least, max: most } = Math;
 export const guardsOf = (n, opts = {}) => clamp(opts.guards || (n <= 4 ? 1 : n <= 8 ? 2 : 3), 1, most(1, n - 1));
-const needOf = (T, o) => o.paint || most(1, (T <= 1 ? 1 : T <= 3 ? 2 : T <= 5 ? 3 : T <= 7 ? 4 : T <= 9 ? 5 : 6) - (o.quick ? 1 : 0));
+// How many paintings the thieves need: a row for 1, 2, 3 and 4 guards, from one thief to eleven. Found by letting the computer play hundreds of matches, so that both sides win about equally often
+const NEED = [[2, 3, 4, 5, 5, 6, 6, 6, 6, 6, 6], [1, 2, 3, 3, 4, 5, 5, 6, 6, 6], [1, 1, 2, 3, 3, 4, 5, 5, 5], [1, 1, 2, 2, 3, 3, 4, 4]];
+const QUICK = [[1, 2, 2, 3, 3, 3, 4, 4, 4, 4, 4], [1, 1, 2, 2, 2, 3, 3, 4, 4, 4], [1, 1, 1, 2, 2, 2, 2, 2, 3], [1, 1, 1, 1, 1, 2, 2, 3]]; // the same for five minutes
+const needOf = (T, S, o) => o.paint || ((o.quick ? QUICK : NEED)[least(S, 4) - 1][T - 1] ?? 6);
 export const size = (n, opts, want) => most(2, n, want || 12);
 export const teams = (opts = {}) => ({ k: 2, part: (n) => { const s = guardsOf(n, opts); return [n - s, s]; } });
 setTimeout(() => nav.build(), 2500).unref();
@@ -48,14 +51,16 @@ export function create(n, { sides, cpu, ...opts }, rnd) {
   const g = { made, n, N, opts, names: [], bots: mix(NAMES), draw, role, T, lvl: ids.map((i) => (i < n ? 1 : cpu?.flat()[i - n] ?? 1)), now: 0, q: 0, phase: 'board', until: BOARD, in: [], rdy: [], serial: 1, fx: [], fxq: [], hx: [], hxq: [], cx: [], cxq: [], evs: [], ch: {},
     pp: [], slot: zero(-1), tint: zero(0), look: ids.map(() => rnd(LOOKS_)), b: ids.map(() => body(0, 0, 0)), yaw: zero(), pitch: zero(), warp: zero(1), room: zero(3), rise: zero(3), loose: zero(AGO), flag: zero(), auto: ids.map((i) => i >= n), hist: ids.map(() => []), mind: ids.map(() => ({})), say: ids.map(() => []), ask: ids.map(() => null), beat: 0,
     bag: ids.map(() => Array(R_.bag).fill(0)), hand: zero(-1), key: zero(), card: zero(), carry: zero(null), job: zero(null), sit: zero(null), emote: zero(null), idle: zero(), stun: zero(AGO), st: zero(''), by: zero(-1), tug: zero(), tap: zero(AGO), cell: zero(null), times: zero(), cool: zero(AGO), dash: zero(AGO), ram: zero(AGO), radio: zero(AGO), meter: zero(), quiet: zero(AGO), noise: zero(), eyes: ids.map(() => []),
-    items: [], fr: FRAMES.map(() => ({ s: 0, e: 0 })), box: BOXES.map(() => 0), door: DOORS.map(() => ({ o: 0, u: 0, t: AGO })), canv: [], photo: [], van: rnd(VANS.length), code: '', got: [], strikes: 0, need: needOf(T, opts), lives: opts.strict ? 2 : 2 * S + 1, mins, end: mins * 60, like: opts.like || 60, pings: [], alarm: AGO,
+    items: [], fr: FRAMES.map(() => ({ s: 0, e: 0 })), box: BOXES.map(() => 0), door: DOORS.map(() => ({ o: 0, u: 0, t: AGO })), canv: [], photo: [], van: rnd(VANS.length), code: '', got: [], strikes: 0, need: needOf(T, S, opts), lives: opts.strict ? 2 : 2 * S + 1, mins, end: mins * 60, like: opts.like || 60, pings: [], alarm: AGO,
     stat: ids.map(() => ({ photos: 0, paint: 0, hung: 0, out: 0, freed: 0, fled: 0, arrests: 0, wrong: 0, found: 0, back: 0 })), over: false, winner: null, why: '', cards: [] };
   while (new Set(g.code).size < 3) g.code = String(100 + rnd(900)); stock(g, r); return g;
 }
 // What lies in which drawer. Every kind of thing has rooms where one would look for it
 const HOME = { camera: ['lobby', 'shop', 'office'], paint: ['storage', 'closet', 'workshop'], canvas: ['storage', 'closet', 'workshop', 'archive'], knife: ['kitchen', 'office', 'workshop'], tape: ['shop', 'office', 'storage', 'archive'], key: ['lobby', 'kitchen', 'office', 'shop'], note: ['office', 'lobby', 'director'] };
 export const home = HOME, OPEN = ['lobby', 'shop', 'office', 'storage', 'closet', 'kitchen']; // rooms that nobody locks
+const KIT = ['camera', 'canvas', 'paint', 'knife', 'tape', 'canvas']; // on a quick job everybody has two of these in the pocket from the start
 function stock(g, r) {
+  if (g.opts.quick) all(g).filter((i) => thief(g, i)).forEach((i, n) => { for (const k of [0, 1]) g.bag[i][k] = item(g, KIT[(2 * n + k) % 6], { at: 'p' }).id; });
   const { T, need } = g, half = most(5, Math.ceil(T * 0.6)), l = [['camera', most(4, Math.ceil(T / 3))], ['paint', half], ['knife', half], ['tape', half], ['canvas', need + 4], ['key', most(3, Math.ceil(T / 2))], ['note', 2]], full = new Set();
   for (const open of [true, false]) for (const [k, n] of l) for (let i = 0; i < n; i++) { // first those that lie where nothing is locked: one of each, and a canvas for every painting
     if ((i < (k === 'canvas' ? need : 1)) !== open) continue; const free = (f) => BOXES.filter((b) => !full.has(b.i) && b.r !== 'security' && (!open || OPEN.includes(b.r)) && f(b)); let bs = free((b) => HOME[k].includes(b.r)); if (!bs.length) bs = free(() => true); if (!bs.length) bs = BOXES.filter((b) => b.r !== 'security');
@@ -171,7 +176,7 @@ export function begin(g, s, k, id) {
     if (k === 'cut') { if (!F || fr.s || !near(g, s, F.x, ROOM[F.r].y, F.z, JOBS.cut.far)) return false; if (!has(g, s, 'knife')) return note(g, s, 'You need a craft knife to cut it out'); if (all(g).some((j) => j !== s && g.job[j]?.k === 'cut' && g.job[j].id === id)) return note(g, s, 'Somebody of your crew is at it'); o.done = fr.e; return on(); }
     if (k === 'hang') { if (!F || fr.s !== 2 || !near(g, s, F.x, ROOM[F.r].y, F.z, JOBS.hang.far)) return false; const t = fake(g, s, id); if (!t) return note(g, s, 'You need a fake of this painting'); if (!has(g, s, 'tape')) return note(g, s, 'You need tape to hang it'); const c = g.canv.find((q) => q.id === t.c); if (c.pct < g.like) return note(g, s, `Your fake matches ${c.pct}%. It has to be ${g.like}%`); o.item = t.id; return on(); }
     if (k === 'paint') { const t = get(g, id); if (!t || !g.bag[s].includes(id) || (t.k !== IT.canvas && t.k !== IT.fake)) return false; if (!has(g, s, 'paint')) return note(g, s, 'You need paints'); if (t.k === IT.canvas && !g.photo.length) return note(g, s, 'Take a photo of a painting first'); if (!b.on) return false; o.c = t.c || 0; return on(); }
-    if (k === 'door' || k === 'code' || k === 'bar') { const d = DOORS[id]; if (!d || g.door[id].u && k !== 'bar' || !near(g, s, d.x, d.y, d.z, 1.9 + (d.b - d.a) / 2)) return false; if (k === 'door' && d.lock === 'brass' && !g.key[s]) return note(g, s, 'Locked. You need a brass key'); if (k === 'door' && d.lock === 'card' && !g.card[s]) return note(g, s, 'Locked. You need a keycard'); if ((k === 'code') !== (d.lock === 'code') || (k === 'bar') !== (d.lock === 'bar')) return false; return on(); }
+    if (k === 'door' || k === 'code' || k === 'bar') { const d = DOORS[id]; if (!d || g.door[id].u && k !== 'bar' || !near(g, s, d.x, d.y, d.z, 1.9 + (d.b - d.a) / 2)) return false; const back = d.exit && d.lock !== 'bar' && outside(b.x, b.z); /* from outside there is a handle */ if (k === 'door' && back) return on(); if (k === 'door' && d.lock === 'brass' && !g.key[s]) return note(g, s, 'Locked. You need a brass key'); if (k === 'door' && d.lock === 'card' && !g.card[s]) return note(g, s, 'Locked. You need a keycard'); if ((k === 'code') !== (d.lock === 'code') || (k === 'bar') !== (d.lock === 'bar')) return false; return on(); }
     if (k === 'van') { const v = VANS[g.van]; if (!g.carry[s]?.roll || !near(g, s, v.bx, 0, v.bz, JOBS.van.far)) return false; return on(); }
     if (k === 'pick') { const j = id; if (!guard(g, j) || g.card[s] || !near(g, s, g.b[j].x, g.b[j].y, g.b[j].z, JOBS.pick.far) || !reach(g, s, g.b[j].x, g.b[j].y + 1, g.b[j].z)) return false; o.far = 99; return on(); }
     if (k === 'cell') { if (!near(g, s, DOOR.cell.x - 0.7, 0, DOOR.cell.z, JOBS.cell.far)) return false; if (!g.card[s]) return note(g, s, 'You need a keycard'); return on(); }

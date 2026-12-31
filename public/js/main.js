@@ -262,7 +262,7 @@ HOW.gallery = ['An art robbery for up to 12. Thieves walk among a hundred visito
   ['Talking', 'Your microphone is off until you turn it on. Then everybody close to you hears you, the other side as well.'],
   ['On a phone', 'Your left thumb walks, your right thumb looks around, and the big button does what is written on it. You can hold the phone upright or on its side.'],
   ['On a computer', 'W, A, S and D walk, the mouse looks around, E or a click does what the sign says. Shift runs, space jumps, Q paints, F grabs, drops or throws, C hands something over, V talks, M opens the plan. Only a mouse? Hold the right button to walk. The keys minus and plus change how fast the mouse turns you.'],
-  ['The modes', 'The big job: one round of 8 minutes. Quick job: 5 minutes and fewer paintings. Quiet day: only 45 visitors, so it is much harder to hide.'],
+  ['The modes', 'The big job: one round of 8 minutes. Quick job: 5 minutes, fewer paintings, and every thief brings two tools along. Quiet day: only 45 visitors, so it is much harder to hide.'],
   ['Your own rules', 'In the lobby the host can also set how many guards and paintings there are, how long it takes and how close a fake has to be.'],
   ['Computer players', 'They take the free places on both sides. The host chooses how good they are, all of them or one by one. You can also start alone.']];
 const howTo = (k) => k === 'air' && (S.room?.mode ?? S.mode.air) === 'easy'

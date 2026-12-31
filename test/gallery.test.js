@@ -10,7 +10,7 @@ import * as nav from '../server/games/gallerynav.js';
 import * as crowd from '../server/games/gallerycrowd.js';
 import { World, IT, JOBS, dab, canvas, scramble, solved, hint, RUN } from '../public/js/gallery/play.js';
 import { match, ref } from '../public/js/gallery/refs.js';
-import { FRAMES, BOXES, STALLS, SEATS, DOOR, DOORS, VANS, VENTS, RING, ROOM, CELL, STARTS, POSTS, roomAt } from '../public/js/gallery/map.js';
+import { FRAMES, BOXES, STALLS, SEATS, DOOR, DOORS, VANS, VENTS, RING, ROOM, CELL, STARTS, POSTS, roomAt, outside } from '../public/js/gallery/map.js';
 import { headline, why, score, now as line } from '../public/js/gallery/text.js';
 const { Room, enter, lobby, hooks } = await import('../server/rooms.js'); hooks.changed = () => {}; const { tableText } = await import('../server/telegram.js');
 
@@ -42,6 +42,12 @@ test('the tools lie where one would look for them, and one of each where nothing
   const locked = ['workshop', 'archive', 'director', 'security']; for (let seed = 1; seed <= 60; seed++) for (const [sides, cpu] of [[[0], [[], [1]]], [[0, 1], [Array(8).fill(1), [1, 1]]]]) {
     const g = G.create(sides.length, { sides, cpu }, rng(seed)); for (const k of ['camera', 'paint', 'knife', 'tape', 'canvas', 'key', 'note']) { const l = g.items.filter((t) => t.k === IT[k]); assert.ok(l.some((t) => !locked.includes(BOXES[t.box].r)), `${k} without a key, seed ${seed}`); assert.ok(l.every((t) => BOXES[t.box].r !== 'security')); }
     assert.ok(g.items.filter((t) => t.k === IT.canvas && !locked.includes(BOXES[t.box].r)).length >= g.need, 'enough canvases'); assert.equal(new Set(g.items.map((t) => t.box)).size, g.items.length, 'one thing in a drawer'); assert.match(g.code, /^\d{3}$/); assert.equal(new Set(g.code).size, 3);
+  }
+});
+test('a quick job takes five minutes, and every thief brings two different tools along', () => {
+  for (const [sides, cpu] of [[[0], [[], [1]]], [[0, 1], [Array(8).fill(1), [1, 1]]]]) {
+    const g = G.create(sides.length, { sides, cpu, quick: true }, rng(3)), big = G.create(sides.length, { sides, cpu }, rng(3)); assert.deepEqual([g.end, big.end], [300, 480]); assert.ok(g.need >= 1 && g.need < big.need); assert.ok(big.bag.flat().every((id) => !id));
+    for (const i of G.all(g)) { const l = g.bag[i].filter(Boolean).map((id) => G.get(g, id)); if (G.guard(g, i)) { assert.equal(l.length, 0); continue; } assert.equal(l.length, 2); assert.notEqual(l[0].k, l[1].k); assert.ok(l.every((t) => t.at === 'p')); }
   }
 });
 test('a whole robbery: camera, photo, fake, knife, tape, roll, van', () => {
@@ -83,6 +89,7 @@ test('nothing goes through a wall: grabbing, taking, handing over, walking', () 
 test('locks: brass key, sticky note, keycard and the fire exit', () => {
   const x = lonely(table()), { g } = x, near = (s, d, k = -0.9) => at(g, s, d.x + (d.way === 'x' ? 0 : k), d.y, d.z + (d.way === 'x' ? k : 0)); const arch = DOOR.archive, gate = DOOR.gate, fire = DOOR.fire, sec = DOOR.security; near(0, arch, 0.9); assert.equal(G.may(g, 0, arch.i), false); assert.equal(x.do(0, '+', 'door', arch.i), false); assert.match(says(g, 0), /brass key/); assert.equal(G.may(g, 1, arch.i), true, 'security has keys for everything'); g.key[0] = 1; assert.equal(x.do(0, '+', 'door', arch.i), true); x.wait(0.9); assert.equal(g.door[arch.i].u, 1); assert.equal(G.may(g, 2, arch.i), true, 'open for everybody now');
   near(0, gate, 0.9); assert.equal(x.do(0, '+', 'code', gate.i), true); x.wait(0.3); assert.equal(x.do(0, 'code', g.code === '123' ? '124' : '123'), false); assert.match(says(g, 0), /Wrong code/); assert.equal(x.do(0, 'code', g.code), false, 'one try at a time'); x.wait(0.3); assert.equal(x.do(0, 'code', g.code), true); assert.equal(g.door[gate.i].u, 1); assert.equal(G.may(g, 0, sec.i), false); g.card[0] = 1; assert.equal(G.may(g, 0, sec.i), true); near(2, fire, -0.9); assert.equal(x.do(2, '+', 'bar', fire.i), true); x.wait(0.7); assert.equal(g.door[fire.i].o, 1); assert.ok(g.pings.some((p) => p.team === 1 && p.kind === 'bell'), 'everybody hears that');
+  const y = lonely(table()), h = y.g, there = nav.path(nav.node(VANS[h.van].bx, 0, VANS[h.van].bz), nav.node(0, 0, 0), () => 0); assert.ok(there?.length, 'there is a way back in'); assert.equal(y.do(0, '+', 'code', gate.i), false); near(0, gate, 0.9); G.warp(h, 0, gate.x - 0.9, 0, gate.z); assert.equal(y.do(0, '+', 'door', gate.i), false, 'not without the code from inside'); G.warp(h, 0, gate.x, 0, gate.z - 1); const [ox, oz] = [1, -1].map((k) => (gate.way === 'x' ? [gate.x, gate.z + k] : [gate.x + k, gate.z])).find(([a, b]) => outside(a, b)); G.warp(h, 0, ox, 0, oz); assert.equal(y.do(0, '+', 'door', gate.i), true, 'from outside there is a handle'); y.wait(0.9); assert.equal(h.door[gate.i].u, 1); assert.equal(G.may(h, 2, gate.i), true); assert.equal(G.may(h, 1, gate.i), false, 'security stays inside');
 });
 test('a stall hides, a drawer full of tools and two in one stall do not work', () => {
   const x = lonely(table()), { g } = x, s = STALLS[2]; x.wait(7.1); at(g, 0, s.x, s.y, s.z); assert.equal(x.do(0, 'sit', 'stall', 2), true); x.tick(3); assert.equal(g.door[s.dr].o, 0); at(g, 2, s.x, s.y, s.z); assert.equal(x.do(2, 'sit', 'stall', 2), false); assert.match(says(g, 2), /Somebody is in there/); at(g, 2, 0, 0, 0); at(g, 1, s.x + Math.sin(s.a) * 1.3, s.y, s.z + Math.cos(s.a) * 1.3, s.a + Math.PI); assert.equal(x.do(1, 'grab', g.slot[0]), false, 'behind a door'); assert.equal(x.do(1, '+', 'stall', 2), true); x.wait(0.6); assert.equal(g.sit[0], null); assert.match(says(g, 0), /Security opened the door/); g.cool[1] = -9; assert.equal(x.do(1, 'grab', g.slot[0]), true);
