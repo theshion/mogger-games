@@ -249,6 +249,21 @@ HOW.act = ['Hide and seek on a film lot at night, for up to 16. Hiders turn into
   ['On a computer', 'W, A, S and D walk, the mouse looks and clicks. Space jumps, shift crouches, E uses the trick or the tool, F whistles, Q and R or the wheel turn you, X puts the green suit back on, M opens the map. Only a mouse? Hold the right button to walk. The keys minus and plus change how fast the mouse turns you.'],
   ['The modes', 'Full shoot: three rounds, and nobody has to seek twice before everybody had a turn. Short take: two short rounds. Last one hidden: one long round, whoever is found helps to seek. Lights out: two rounds in the dark.'],
   ['Computer players', 'They take the free places on both sides. The host chooses how good they are, all of them or one by one. You can also start alone.']];
+HOW.gallery = ['An art robbery for up to 12. Thieves walk among a hundred visitors and swap real paintings for fakes they paint by hand. Security has to find them in the crowd.',
+  ['Who is who', 'The game draws it and tells you in big letters before the doors open. If you would rather pick your sides yourselves, the host taps We choose in the lobby.'],
+  ['The job', 'Find a camera, paints, a craft knife, tape and a blank canvas in drawers, desks and lockers. Photograph a painting, paint a fake, cut out the real one, hang the fake in its place and carry the roll to the van. A line on the screen always says what comes next.'],
+  ['Your fake', 'It has to match the photo by at least 60 percent, and a number shows how close you are. A stall in the restroom is the quietest place to paint.'],
+  ['Staying calm', 'Walk, look at the art, sit down, read the flyer. Running can be heard, and a visitor who sees you at work calls security.'],
+  ['The van', 'It waits outside, in another place each time. Security cannot see it.'],
+  ['Security', 'Look for whoever does not behave like a visitor, grab them and carry them to the yellow ring in the security room. An innocent visitor costs a strike, and the whole gallery panics.'],
+  ['Caught', 'Tap fast to break free. In the cell, solve the sliding picture and leave through the vent. A friend with a keycard can open the door, too, and a keycard comes out of the pocket of a guard, from behind.'],
+  ['Who wins', 'The thieves, as soon as enough paintings are in the van or security has no strikes left. Security, when the museum closes or the whole crew sits in the cell.'],
+  ['Talking', 'Your microphone is off until you turn it on. Then everybody close to you hears you, the other side as well.'],
+  ['On a phone', 'Your left thumb walks, your right thumb looks around, and the big button does what is written on it. You can hold the phone upright or on its side.'],
+  ['On a computer', 'W, A, S and D walk, the mouse looks around, E or a click does what the sign says. Shift runs, space jumps, Q paints, F grabs, drops or throws, C hands something over, V talks, M opens the plan. Only a mouse? Hold the right button to walk. The keys minus and plus change how fast the mouse turns you.'],
+  ['The modes', 'The big job: one round of 8 minutes. Quick job: 5 minutes and fewer paintings. Quiet day: only 45 visitors, so it is much harder to hide.'],
+  ['Your own rules', 'In the lobby the host can also set how many guards and paintings there are, how long it takes and how close a fake has to be.'],
+  ['Computer players', 'They take the free places on both sides. The host chooses how good they are, all of them or one by one. You can also start alone.']];
 const howTo = (k) => k === 'air' && (S.room?.mode ?? S.mode.air) === 'easy'
   ? airGuide.help(S.room, S.room ? null : () => pick(k))
   : sheet([h('h2', null, `How to play ${S.games[k].title}`), HOW[k].map((p) => h('p', null, Array.isArray(p) ? [h('b', null, `${p[0]}: `), p[1]] : p)), k === 'mafia' && mafia.allRoles(), h('button.btn', { onclick: closeSheet }, 'Got it')], { w: k });

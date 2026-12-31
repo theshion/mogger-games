@@ -38,6 +38,11 @@ Object.assign(GAMES, { gallery });
 Object.assign(TITLES, { gallery: 'Paint Job' });
 Object.assign(TIME, { gallery: 12 });
 
+// Other names people type, and the command that opens a table where it is not the name itself.
+const WORDS = { hide: 'act', hideandseek: 'act', deadair: 'air', norespawn: 'respawn', lastalive: 'last', alive: 'last', heist: 'gallery', paintjob: 'gallery', museum: 'gallery' };
+export const COMMAND = { air: 'deadair', act: 'hide', gallery: 'heist' };
+export const gameOf = (word) => { const w = String(word).toLowerCase(); return Object.hasOwn(GAMES, w) ? w : Object.hasOwn(WORDS, w) ? WORDS[w] : ''; };
+
 // What the app needs to draw menus.
 export const catalog = Object.fromEntries(Object.entries(GAMES).map(([key, g]) => [key, {
   title: TITLES[key], min: g.min, max: g.max, time: TIME[key], modes: g.modes, rules: g.rules, powers: g.POWERS, times: g.times, timeName: g.timeName, phased: g.phased, live: g.live, crowd: g.crowd, levels: g.levels, called: g.called, random: g.random, choices: g.choices,

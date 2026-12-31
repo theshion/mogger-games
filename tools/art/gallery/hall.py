@@ -335,25 +335,30 @@ def signs():
     over(G['x', -16, -1.2], '+z', -15.8, 'security', .42, .50); over(G['x', 14, -30.8], '-z', 13.8, 'rest', .40, .52); over(G['z', -28, 24], '+x', -27.8, 'rest', .34, .42); over(G['z', -14, 19.5], '+x', -13.8, 'shop', .52, .62); over(G['z', 14, 19.5], '-x', 13.8, 'cafe', .52, .62); over(G['x', 14, 28.4], '-z', 13.8, 'cafe', .40, .55)
     sign('woman', '-x', -31 - .2, 16.4, 1.7, high=.5); sign('man', '-x', -31 - .2, 24.6, 1.7, high=.5); sign('woman', '+x', -31 + .2, -16.4, 1.7, high=.5); sign('man', '+x', -31 + .2, -24.6, 1.7, high=.5)
     over(G['x', -16, 2.4], '+z', -15.8, 'rest', .34, .44); over(G['x', -30, -36], '+z', -29.8, 'gate', .42, .44); over(G['z', 42, 21.6], '-x', 41.8, 'exit', .30, .34, 200); over(G['z', 42, -25], '-x', 41.8, 'fire', .40, .40, 200)
-    sign('museum', '+z', -15.8 + .0, 0, 4.42, wide=6.4, out=.07); sign('banner1', '+z', -15.8, -10.2, UP + 2.9, high=3.0, out=.05); sign('banner2', '+z', -15.8, 4.0, UP + 4.6, high=1.5, out=.05) if False else None
-    sign('banner1', '+x', -13.7, 1.6, 3.2, high=2.6, out=.05); sign('banner2', '-x', 13.7, 2.2 - 4.4, 3.2, high=2.6, out=.05); sign('banner2', '+x', -13.8, -28.2, 3.0, high=2.4, out=.05); sign('banner1', '-x', 13.8, 27.6, 3.0, high=2.4, out=.05)
-    sign('info', '-z', 19.88, -11.0, 1.0, wide=.9, out=.0, edge=None) if False else None
-    sign('exit', '+z', 29.8 - 59.6, 0, 9, high=.1) if False else None
+    sign('museum', '+z', -15.8 + .0, 0, 4.42, wide=6.4, out=.07); sign('banner1', '+z', -15.8, -2.2, UP + 2.9, high=3.0, out=.05)
+    sign('banner1', '+x', -13.7, -4.0, 3.2, high=2.4, out=.05); sign('banner2', '-x', 13.7, 4.0, 3.2, high=2.4, out=.05); sign('banner2', '+x', -13.8, -28.2, 3.0, high=2.4, out=.05); sign('banner1', '-x', 13.8, 27.6, 3.0, high=2.4, out=.05)
     sign('exit', '-z', 29.8, 0, 3.75, high=.34, g=200)
+    # the names of the halls: over the arches downstairs, beside them upstairs, and large inside
+    for z in (-10, 5.4): over(G['z', -14, z], '+x', -13.7, 'popr', .46, .40); over(G['z', 14, z], '-x', 13.7, 'whiter', .46, .40)
+    sign('grandr', '+x', -13.7, -4.7, UP + 2.7, wide=2.2, out=.05); sign('nightr', '-x', 13.7, 4.7, UP + 2.7, wide=2.2, out=.05); sign('redr', '-z', 13.8, 4.5, UP + 2.7, wide=2.2, out=.05); sign('printr', '+z', -15.8, 30.3, UP + 2.5, wide=2.2, out=.05)
+    sign('popr', '-z', 13.8, 21.3, 3.2, wide=3.8, out=.06); sign('whiter', '-z', 13.8, -21.2, 3.2, wide=3.8, out=.06); sign('redr', '+x', -13.8, -25.0, UP + 3.1, wide=3.6, out=.06); sign('nightr', '+x', 14.3, -8.2, UP + 3.0, wide=3.6, out=.06); sign('printr', '-z', -16.2, -18.3, UP + 3.0, wide=3.6, out=.06)
+    sign('banner3', '-z', -16.2, -32.6, UP + 2.8, high=2.9, out=.05); sign('banner2', '-x', -14.3, -.3, 2.9, high=2.6, out=.05); sign('banner2', '+x', 14.3, .3, 2.9, high=2.6, out=.05); sign('banner1', '-x', 33.8, 19.2, UP + 3.0, high=2.8, out=.05)
+    for w, at, u in (('-z', 13.8, -22.0), ('+z', -15.8, 36.6)): sign('moons', w, at, u, UP + 3.3, wide=7.6, out=.05, g=150)
+    for w, at, u in (('+z', -6.45, -37.2), ('-z', -7.55, 18.8), ('-z', 6.45, 18.8), ('+z', 7.55, -37.2)): # rugs on the walls of the grand hall
+        sign('rug', w, at, u, UP + 3.35, wide=3.5, out=.04); x = u if w == '+z' else -u; z = at + (.09 if w == '+z' else -.09); pipe([(x - 1.95, UP + 4.56, z), (x + 1.95, UP + 4.56, z)], .035, 'plain', GOLD_, 7)
     # posters, clocks, papers
     for i, (w, at, u, y) in enumerate((('-z', 29.8, 15.0, 2.1), ('-z', 29.8, 26.8, 2.1), ('+x', -27.8, -28.4, 2.1), ('-x', -14.2, 16.2, 2.1), ('-x', -14.2, 17.7, 2.1), ('+z', 14.2, 16.2, 2.6))): sign(f'post{i}', w, at, u, y, high=1.1)
     sign('post3', '+x', 14.2, -28.2, 2.6, high=1.0); sign('post5', '+z', 14.2, 18.0, 2.6, high=1.0); sign('menu', '-x', 31.8, 20.0, 2.4, high=1.2); sign('cakes', '-x', 31.8, 28.9, 2.0, wide=1.0)
-    for w, at, u, y in (('+z', -15.8, 5.6, 4.25), ('-x', 9.8, -17.4, 3.3), ('+z', -29.8, 19, 3.2), ('-x', -10.2, -21.6, 3.2), ('+x', 32.2, -20.0, 3.3), ('+x', -13.8, -15.6, 3.4)): sign('clock', w, at, u, y, high=.62)
-    sign('notes', '+z', -29.8, 15.4, 1.75, wide=1.0); sign('notes', '-z', -20.2, -22.4, 1.8, wide=1.0); sign('calendar', '+z', -29.8, 24.0, 1.9, high=.7); sign('plan', '+z', -29.8, -17.6, 2.2, wide=1.9); sign('sketch', '+z', -29.8, -11.8, 2.1, high=.9); sign('plan', '+x', -9.8, 19.0, 2.3, wide=1.7); sign('notes', '+x', -13.8, 25.4, UP + 2.4, wide=.9) if False else None
+    for w, at, u, y in (('+z', -15.8, 5.6, 4.25), ('-x', 9.8, -17.4, 3.3), ('-x', 25.8, -23.0, 3.2), ('-x', -10.2, -21.6, 3.2), ('+x', 32.2, -20.0, 3.3), ('+x', -13.8, -15.6, 3.4)): sign('clock', w, at, u, y, high=.62)
+    sign('notes', '+z', -29.8, 11.6, 1.9, wide=1.0); sign('notes', '-z', -20.2, -22.4, 1.8, wide=1.0); sign('calendar', '+z', -29.8, 24.0, 1.9, high=.7); sign('plan', '+z', -29.8, -22.55, 2.2, wide=1.7); sign('sketch', '+z', -29.8, -11.8, 2.1, high=.9); sign('plan', '+x', -9.8, 19.0, 2.3, wide=1.7)
     sign('fragile', '-x', -24.2, -28.2, 1.9, high=.6); sign('wet', '+z', -19.8, -30.0, 1.7, high=.6); sign('sheet', '+x', 26.2, 22.2, 1.8, high=.6)
-    sign('vend', '-z', -16.2, 38.6 - 77.2, 1.1, high=1.9) if False else None
-    sign('tickets', '-z', 20.4, -9.0, .62, wide=1.5, out=.06); sign('info', '-z', 21.6 - .0, 0, 9, high=.2) if False else None
+    sign('tickets', '-z', 20.4, -9.0, .62, wide=1.5, out=.06)
     sign('map', '+z', 22.1, 0, .98, high=.95, out=.03); sign('map', '-z', 21.7, 0, .98, high=.95, out=.03)
     for w, at, u, y in (('+z', -15.8, -10.8, 1.4), ('+z', -15.8, -32.2, 1.4), ('+z', -15.8, 32.2, 1.4), ('-z', -20.2, -29.6, 1.5), ('-x', 9.8, -23.6, 1.6), ('+x', -9.8, 28.9, 1.5)): sign('sheet', w, at, u, y, high=.34, out=.008, edge=None)
     sign('keypad', '+z', -29.8, -31.5, 1.35, high=.30, out=.05, g=60); sign('reader', '+z', -15.8, 1.62, 1.35, high=.26, out=.05, g=80); sign('keypad', '-z', -30.2, 31.5, 1.35, high=.30, out=.05, g=60)
     sign('celldisp', '-x', 1. - .06, -24.6, 1.9, wide=.9, out=.05, g=230)
     # the screens of the security room
-    for i in range(6): sign(f'cam{i}', '+x', -9.8, 22.4 + (i % 3)*1.62, 1.72 + (i//3)*.98, wide=1.5, out=.09, g=235)
+    for i in range(6): sign(f'cam{i}', '+x', -9.8, 22.4 + (i % 3)*1.62, 1.70 + (i//3)*1.07, wide=1.5, out=.09, g=235)
     lamp('area', -9.4, 2.0, -24.1, 16, 'cool', to=(0, 1.4, -24), w=4.6, d=1.7)
 
 # ---------------------------------------------------------------- outside
@@ -374,7 +379,8 @@ def yard():
         slab_(s['x0'] - .08, s['x1'] + .08, s['y1'], s['y1'] + .14, s['z0'] - .08, s['z1'] + .08, 'plain', (.86, .84, .80), 3.)
     # the edge of the roof
     x0, x1, z0, z1 = -42.2, 42.2, -30.2, 30.2
-    for w, at, u0, u1 in (('-z', z0, -x1, -x0), ('+x', x1, -z1, -z0)): rect(w, at, u0, u1, CEIL, UP, 'pale', (.90, .87, .80), DO); mould(w, at, u0, u1, [(0, CEIL - .1), (.10, CEIL - .04), (.10, UP), (0, UP + .08)], 'plain', (.93, .90, .84), DO); mould(w, at, u0, u1, [(0, TOP - .1), (.16, TOP + .0), (.24, TOP + .5), (.24, TOP + .9), (0, TOP + .9)], 'plain', (.93, .90, .84), DO)
+    for w, at, u0, u1 in (('-z', z0, -x1, -x0), ('+x', x1, -z1, -z0)): rect(w, at, u0, u1, CEIL, UP, 'pale', (.90, .87, .80), DO); mould(w, at, u0, u1, [(0, CEIL - .1), (.10, CEIL - .04), (.10, UP), (0, UP + .08)], 'plain', (.93, .90, .84), DO)
+    for w, at, u0, u1 in (('-z', z0, -x1 - .24, 14.44), ('-x', -14.2, z0 - .24, -20.2), ('-z', -20.2, 14.2, 42.44), ('+x', x1, -14.44, 30.44), ('+z', 14.2, 34.2, 42.44), ('+x', 34.2, -z1, -14.2)): mould(w, at, u0, u1, [(0, TOP - .1), (.16, TOP + .0), (.24, TOP + .5), (.24, TOP + .9), (0, TOP + .9)], 'plain', (.93, .90, .84), DO)
     slab_(42.2, 45, UP - .3, UP, -27.4, -20.8, 'concrete', (.80, .82, .84), 6.)
     # houses across the street, only to look at
     r = np.random.default_rng(5)

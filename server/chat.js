@@ -5,7 +5,7 @@ import path from 'node:path';
 import { cfg, log, ROOT } from './config.js';
 import * as db from './db.js';
 import { rooms, lobby } from './rooms.js';
-import { GAMES, TITLES } from './games/index.js';
+import { GAMES, TITLES, COMMAND, gameOf } from './games/index.js';
 import { canPlay, forced } from './games/uno.js';
 import { CARDS, COLOR_NAMES } from '../public/js/cards.js';
 import { api, me, link, esc, sendTable, tableText, patient } from './telegram.js';
@@ -308,7 +308,7 @@ const commands = {
   skipturn(m, user) { const room = openHere(m.chat.id).find((r) => r.phase === 'play' && r.seatOf(user.uid) >= 0); if (!room) fail('You are not playing here'); room.skip(user.uid); },
   async close(m, user, arg) {
     let list = openHere(m.chat.id);
-    const want = { deadair: 'air', hide: 'act' }[arg.toLowerCase()] || arg.toLowerCase();
+    const want = gameOf(arg) || arg.toLowerCase();
     if (want) list = list.filter((r) => r.game === want || r.code.toLowerCase() === want);
     let room = list.find((r) => r.host === user.uid) || list.find((r) => r.away && r.seatOf(user.uid) >= 0);
     if (!room && list.length && await isAdmin(m.chat.id, user.uid)) {
@@ -321,7 +321,13 @@ const commands = {
   },
 };
 Object.assign(commands, { begin: commands.start });
-export const modesText = () => Object.entries(GAMES).map(([g, G]) => `<b>${esc(TITLES[g])}</b>\n<blockquote>${Object.entries(G.modes).map(([k, x]) => `<b>${esc(x.name)}</b> ${esc(x.about)}\n<code>/${{ air: 'deadair', act: 'hide' }[g] || g} ${k}</code>`).join('\n')}</blockquote>`).join('\n');
+// Every game with its modes. Telegram takes 4096 characters a message, so it is more than one, about as long as each other.
+export function modesText() {
+  const list = Object.entries(GAMES).map(([g, G]) => `<b>${esc(TITLES[g])}</b>\n<blockquote>${Object.entries(G.modes).map(([k, x]) => `<b>${esc(x.name)}</b> ${esc(x.about)}\n<code>/${COMMAND[g] || g} ${k}</code>`).join('\n')}</blockquote>`), out = [''];
+  const long = (t) => t.replace(/<[^>]+>/g, '').length, all = long(list.join('\n')), most = Math.min(3900, all / Math.ceil(all / 3600) + 200);
+  for (const t of list) if (out.at(-1) && long(out.at(-1) + t) > most) out.push(t); else out[out.length - 1] += (out.at(-1) ? '\n' : '') + t;
+  return out;
+}
 
 export async function command(name, arg, m) {
   if (!Object.hasOwn(commands, name)) return false;

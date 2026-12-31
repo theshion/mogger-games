@@ -3,7 +3,7 @@
 import * as db from './db.js';
 import * as rank from './rank.js';
 import { log } from './config.js';
-import { GAMES, TITLES } from './games/index.js';
+import { GAMES, TITLES, gameOf } from './games/index.js';
 import { GROUP, PRIZES, NEED, nth, count, left, title } from '../public/js/ranks.js';
 import { me, api, patient, esc, link, open, avatar, hint, pick } from './telegram.js';
 import { draw } from './poster.js';
@@ -51,11 +51,10 @@ function boardKeys({ chat, span, game, by, dm }) {
 }
 const asked = new Map(); // when a chat last asked, one picture every few seconds is enough
 const tooSoon = (id) => { const t = Date.now(), old = asked.get(id) || 0; if (t - old < 6000) return true; if (asked.size > 3000) asked.clear(); asked.set(id, t); return false; };
-const WORDS = { hide: 'act', hideandseek: 'act', deadair: 'air', norespawn: 'respawn', lastalive: 'last', alive: 'last' };
 
 // /top, also with the name of a game: /top uno
 export async function top(m, arg) {
-  const dm = m.chat.type === 'private', by = db.login(m.from), word = arg.toLowerCase(), game = Object.hasOwn(GAMES, word) ? word : WORDS[word] || '';
+  const dm = m.chat.type === 'private', by = db.login(m.from), game = gameOf(arg);
   if (tooSoon(m.chat.id)) return;
   const o = { chat: dm ? rank.chatsOf(by.uid)[0]?.id || 0 : m.chat.id, span: 'week', game, by, dm };
   if (!rank.board(o).length && rank.board({ ...o, span: 'all' }).length) o.span = 'all'; // a new week has just begun
