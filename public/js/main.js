@@ -258,7 +258,14 @@ function meTab() {
     hall.myShelf(m),
     h('h2.sec', null, 'Games'),
     h('div.list', null, Object.entries(S.games).map(([k, g]) => { const x = m.games.find((y) => y.game === k) || { played: 0, wins: 0 }; return h('div.li', null, h('img', { src: `/img/${k}-t.jpg`, alt: '', width: 40, height: 40, style: { 'border-radius': '8px' } }), h('div.grow', null, h('b', null, g.title), h('div.small.dim', null, `${count(x.played, 'game')}`)), h('b', null, x.played ? `${Math.round((x.wins / x.played) * 100)}% won` : 'Not played')); })),
-    m.last.length > 0 && [h('h2.sec', null, 'Last games'), h('div.list', null, m.last.map((r) => h('div.li', null, h('div.num', null, r.place), h('div.grow', null, h('b', null, S.games[r.game].title), h('div.small.dim', null, `${S.games[r.game].modes[r.mode]?.name || ''} · ${nth(r.place)} of ${r.players}`)), h('b', null, `+${r.xp} XP`))))],
+    m.last.length > 0 && [h('h2.sec', null, 'Last games'), h('div.list', null, m.last.map((r) => {
+      // A saved result can outlive the game or mode that awarded it.
+      const game = S.games[r.game], mode = game?.modes?.[r.mode]?.name;
+      return h('div.li', null, h('div.num', null, r.place),
+        h('div.grow', null, h('b', null, game?.title || 'Archived game'),
+          h('div.small.dim', null, [mode, `${nth(r.place)} of ${r.players}`].filter(Boolean).join(' · '))),
+        h('b', null, `+${r.xp} XP`));
+    }))],
     h('h2.sec', null, 'Settings'),
     h('div.list', null, h('button.opt', { cls: m.hidden ? 'on' : '', onclick: () => send({ t: 'hide', on: !m.hidden }) }, h('div.grow', null, h('b', null, 'Hide me from ranks'), h('div.small.dim', null, 'Your name and picture stay out of the boards, and you win no trophies')), h('i.sw')),
       h('button.opt', { cls: m.quiet ? 'on' : '', onclick: () => send({ t: 'quiet', on: !m.quiet }) }, h('div.grow', null, h('b', null, 'No messages about ranks'), h('div.small.dim', null, 'No challenges, and the bot does not write when somebody passes you')), h('i.sw'))),

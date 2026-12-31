@@ -23,7 +23,7 @@ const pages = {
   },
   me(u) {
     const l = db.level(u.xp), s = db.stats(u.uid), b = db.bag(u);
-    const games = s.games.map((g) => `<b>${esc(TITLES[g.game])}</b> · ${plural(g.played, 'game')}, ${g.wins} won`);
+    const games = s.games.map((g) => `<b>${esc(TITLES[g.game] || 'Archived game')}</b> · ${plural(g.played, 'game')}, ${g.wins} won`);
     return { text: `<b>${esc(u.name)}</b>\nLevel ${l.n} · ${l.have} of ${l.need} XP\n\n<blockquote>${games.join('\n') || 'No games yet'}</blockquote>\n\nCoins <b>${u.coins}</b> · Best streak <b>${u.best}</b>\n${Object.entries(ITEMS).map(([k, x]) => `${x.name} <b>${b[k] || 0}</b>`).join(' · ')}`, keys: [[btn('Store', 'home', 'primary')]] };
   },
 };
