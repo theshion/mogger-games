@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 APP=mogger-games WEB=mogger-games-web NET=mogger-games-net
+NEW=feature/all-games # the branch that gets everything as soon as it is finished
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 die() { printf '\n\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
 have() { [ -f .env ] && grep -qE "^$1=.+" .env; }
@@ -19,6 +20,13 @@ boosted() { # said after every start, so that nobody has to guess
   if [ -z "$ids" ]; then say "Boost in No Respawn is off. To turn it on: ./games.sh boost YOUR_ID"; return; fi
   local one list=(); for one in ${ids//,/ }; do list+=("...${one: -4}"); done
   say "Boost in No Respawn is on for ${list[*]}. In a new match the switch Manual / Auto is under the small map"
+}
+version() { # which version runs, and whether there is a newer one somewhere else: on another branch "Already up to date" is only half the truth
+  local here more; here=$(git branch --show-current 2>/dev/null || true); [ -n "$here" ] || return 0
+  say "Version $(git log -1 --format='%h of %cd' --date=format:'%d %b %Y') on the branch $here"
+  if [ "$here" != "$NEW" ] && git fetch -q origin "$NEW" 2>/dev/null; then
+    more=$(git rev-list --count HEAD..FETCH_HEAD); [ "$more" = 0 ] || say "The branch $NEW is newer ($more changes). To get it: git switch $NEW && ./games.sh update"
+  fi
 }
 running() { [ -n "$(docker ps -q -f "name=^$1\$")" ]; }
 start() {
@@ -43,6 +51,7 @@ start() {
     if curl -fsS -m 5 "$url/health" >/dev/null 2>&1; then
       say "Ready: $url"
       docker logs --tail 5 "$APP"
+      version
       boosted
       return
     fi
