@@ -46,6 +46,6 @@ export function score(g, i) { const s = g.stat?.[i], c = crew(g)[i]; if (!s || !
 export function now(g) { const c = crew(g), up = c.filter((x) => !x[0]).length, d = front(g); if (g.phase !== 'play') return 'Before the doors open'; return `Door ${d}${g.last ? ` of ${g.last}` : ''}. ${up} of ${g.N} on their feet`; }
 // For the page with the result: who did what best
 export function awards(g) {
-  const S = g.stat || [], best = (k, min, name, say) => { let b = -1; S.forEach((s, i) => { if (s[k] >= min && (b < 0 || s[k] > S[b][k])) b = i; }); return b < 0 ? null : { i: b, name, text: say(S[b][k]) }; };
+  const S = g.stat || [], best = (k, min, name, say) => { let b = -1; S.forEach((s, i) => { if (s[k] >= min && (b < 0 || s[k] > S[b][k])) b = i; }); return b < 0 ? null : { i: b, name, text: say(Math.round(S[b][k])) }; };
   return [best('helped', 1, 'Best neighbour', (n) => `Helped ${times(n, 'friend')} up`), best('first', 3, 'First through the door', (n) => `Opened ${times(n, 'door')}`), best('found', 3, 'Light fingers', (n) => `Went through ${times(n, 'drawer')}`), best('hidden', 3, 'Never seen', (n) => `Hid ${times(n, 'time')}`), best('noise', 8, 'Loudest feet', (n) => `Made noise ${times(n, 'time')}`), best('downs', 2, 'Hard to keep down', (n) => `Went down ${times(n, 'time')}`), best('caught', 1, g.mode === 'hunt' ? 'The best zombie' : 'Popular with the neighbours', (n) => (g.mode === 'hunt' ? `Caught ${times(n, 'friend')}` : `Was caught ${times(n, 'time')}`))].filter(Boolean);
 }

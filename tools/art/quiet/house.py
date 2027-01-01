@@ -374,7 +374,7 @@ def dwood():
 def dsteel():
     t = (.40, .47, .45); bx(.6, .01, 0, 1.18, 2.13, .050, 'worn', t, .005, under=True); [[bx(.6, y, s*.027, 1.06, .05, .010, 'metal', shade(t, .85), .003, under=True) for y in (.12, 1.16, 1.98)] for s in (-1, 1)]
     for s in (-1, 1):
-        with at(.6, 0, 0, 0 if s > 0 else PI): bx(0, 1.36, .026, .34, .44, .006, 'plain', (.10, .12, .12), .002, under=True); [bx(-.12 + i*.08, 1.36, .032, .008, .44, .004, 'metal', GREY) for i in range(4)]; [bx(-.40 + i*.20, .30 + .06*(i % 2), .0262, .002, .001, .001, 'plain', INK) for i in range(0)]
+        with at(.6, 0, 0, 0 if s > 0 else PI): bx(0, .42, .026, .56, .46, .006, 'plain', (.08, .10, .10), .002, under=True); [bx(0, .44 + i*.075, .033, .56, .034, .010, 'metal', shade(t, .92), .003, under=True) for i in range(6)] # air for the basement, below the number
     for s in (-1, 1): pipe([(1.08, .90, s*.028), (1.08, .90, s*.07), (1.08, 1.14, s*.07), (1.08, 1.14, s*.028)], .012, 'metal', STEEL, 6)
 @kind
 def dglass(): # layer 62 is drawn as glass: see things.js

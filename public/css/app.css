@@ -292,7 +292,7 @@ h2.sec{font-size:calc(18px*var(--fs));margin:22px 0 10px}
 /* a computer with room: the games in columns, a table with its rules beside it, questions in the middle of the screen */
 @media (min-width:900px) and (min-height:480px){
 body[data-w=home] #app,#app:has(>.scroll>.lob){max-width:none}
-body:is([data-w=last],[data-w=hollow]) #app:has(>.game){max-width:none}#app:has(>.game) .end :is(.scroll,.foot)>*{max-width:560px;width:100%;margin-left:auto;margin-right:auto}#app:has(>.game) .end .scroll>p{text-align:center}
+body:is([data-w=last],[data-w=hollow]) #app:has(>.game){max-width:none}#app:has(>.game) .end :is(.scroll,.foot)>*{max-width:560px;width:100%;margin-left:auto;margin-right:auto}#app:has(>.game) .end .scroll>:is(p,.pls){text-align:center}
 body[data-w=home] #app{--in:max(28px,calc(50% - 590px))}body[data-w=home] #app>.head{padding:16px var(--in) 14px}body[data-w=home] #app>.scroll{padding-left:var(--in);padding-right:var(--in)}
 body[data-w=home] #app:not([data-at=play])>.scroll>*{max-width:640px;margin-left:auto;margin-right:auto}
 .tiles{grid-template-columns:repeat(3,1fr);gap:14px;padding-bottom:16px}.tiles.tiles .tile[data-w]{height:clamp(190px,27vh,290px);margin:0}.tiles .tile[data-w=act]{grid-column:span 2}.tile{transition:transform .16s,box-shadow .16s}.tiles .tile:hover{box-shadow:0 0 0 2px #ffffff80;transform:translateY(-2px)}

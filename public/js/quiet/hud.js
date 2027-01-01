@@ -44,9 +44,10 @@ export class Hud {
   }
   // ---------------------------------------------------------------- what one can do here
   near() {
-    const S = this.S, K = !S.touch, rows = [], o = S.near[0]; if (K && S.control() && !S.code) { if (S.sit) rows.push(['E', 'Come out']); else if (S.holding) rows.push(['E', 'Let go']); else if (S.job) rows.push(['E', `Stop`, 'less']); else if (S.st === 'turned') { rows.push(['E', S.near.length ? `Grab ${S.near[0].text}` : 'Grab', S.near.length ? '' : 'less']); if (S.own.vent <= S.q) rows.push(['Q', 'Take the vent to the others', 'less']); } else if (o) rows.push([o.dim ? '' : 'E', o.text, o.dim ? 'dull' : '']); }
+    const S = this.S, K = !S.touch, rows = [], o = S.near[0]; if (K && S.control() && !S.code) { if (S.sit) rows.push(['E', 'Come out']); else if (S.holding) rows.push(['E', 'Let go']); else if (S.job) { /* the bar says it */ } else if (S.st === 'turned') { rows.push(['E', S.near.length ? `Grab ${S.near[0].text}` : 'Grab', S.near.length ? '' : 'less']); if (S.own.vent <= S.q) rows.push(['Q', 'Take the vent to the others', 'less']); } else if (o) rows.push([o.dim ? '' : 'E', o.text, o.dim ? 'dull' : '']); }
     this.once('ask', rows.map((r) => r.join()).join('|'), () => fill(this.ask, rows.map(([k, t, c]) => h('div', { cls: c || '' }, k && h('kbd', null, k), h('span', null, t))))); const aim = !!o && !o.dim && !S.sit; if (this.dotOn !== aim) { this.dotOn = aim; this.dot.classList.toggle('on', aim); }
   }
+  claw() { const e = h('div.qh-claw', { cls: (this.left = !this.left) ? 'left' : '' }, h('i'), h('i'), h('i')); this.el.append(e); setTimeout(() => e.remove(), 340); } // somebody who has turned grabs
   doing(J) { this.J = J; const on = !!J?.T; this.job.hidden = !on; if (on) this.text(this.job.firstChild, DOING[J.k] || ''); }
   sign(o) { const S = this.S; return S.sit ? ['out', 'Come out'] : S.holding ? ['hold', 'Let go'] : S.job ? ['close', 'Stop'] : S.st === 'turned' ? ['claw', o ? 'Grab' : ''] : o ? [KEY[o.k], o.text] : ['hand', '']; }
 

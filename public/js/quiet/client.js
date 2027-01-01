@@ -6,7 +6,7 @@ import { Mouse, STEP } from '../mouse.js';
 import { Voice } from '../gallery/voice.js';
 import { body, step, way, bend, clamp, WALK, RUN, SNEAK, EYE, DX, DZ, ACT, FOE, JOBS } from './play.js';
 import { KIND } from './kinds.js';
-import { line, along } from './nav.js';
+import { inside, line } from './nav.js';
 import { around } from './near.js';
 import { Hud } from './hud.js';
 import { Menu } from './menu.js';
@@ -121,7 +121,7 @@ export function play(ctx, root, first, progress) {
   }
   const endJob = () => { if (!S.job) return; S.job = null; hud.doing(null); nearT = 0; }, stopJob = () => { if (!S.job) return; send('-'); endJob(); }, letGo = () => { if (!S.holding) return; send('hold', S.holding, 0); S.holding = 0; hud.near(); };
   function mainDown() { if (!control()) return; if (S.sit) { if (now() - sitAsk > 350) { sitAsk = now(); send('out'); sfx('hide', { vol: 0.3, rate: 1.15 }); } return; } if (S.turned) return grab(); if (S.job?.T) return S.job.T > 0.8 ? stopJob() : undefined; if (S.holding) return letGo(); doIt(S.near[0]); }
-  function grab() { if (own.cool > S.q) return; own.cool = S.q + 0.7; send('hit'); sfx('grunt1', { vol: 0.6 }); buzz('medium'); shake = max(shake, 0.25); }
+  function grab() { if (own.cool > S.q) return; own.cool = S.q + 0.7; send('hit'); hud.claw(); sfx('grunt1', { vol: 0.6 }); buzz('medium'); shake = max(shake, 0.25); }
   function vent() { if (!S.turned || own.vent > S.q) return; send('vent'); buzz('medium'); }
   function use(i) { const b = S.parts.bag; if (!control() || S.turned || !b) return; if (!b[i]) { hud.tell(['No battery in your pockets', 'No tea in your pockets', 'No crackers left', 'No first aid in your pockets'][i], 1200); return sfx('no', { vol: 0.3, gap: 0.2 }); } if (i === 0 && own.batt > 92) return hud.tell('The torch is full', 1200); if (i === 3 && own.hp >= 99) return hud.tell('You are fine', 1000); if (i === 2 && (own.cool > S.q || S.sit)) return; if (S.sit && i !== 0 && i !== 3) return; if (i === 2) own.cool = S.q + 0.8; send('use', i, r3(S.yaw), r3(S.pitch)); hand?.hold(i, i === 1 ? 1.25 : i === 2 ? 0.5 : 0.95); buzz('light'); }
   function talk(i) { hud.say2(false); if (!control() && S.st !== 'down') return; if (now() - (talk.t || 0) < 900) return; talk.t = now(); send('say', i); buzz('tick'); if (i === 3 || i === 6) ping(true); }
@@ -173,7 +173,7 @@ export function play(ctx, root, first, progress) {
   }
   function snap(m) {
     if (!alive || !ready || (g.phase !== 'play' && g.phase !== 'end')) return; const t = now(); if (m.q < lastQ - 400) { crowd.clear(); off = null; } lastQ = m.q; const o = m.q - t; if (off == null || abs(o - off) > 450) { off = o; S.q = m.q / 1000; } else off += (o - off) * (o > off ? 0.12 : 0.025); const q = m.q / 1000;
-    if (m.s) for (const k of ALL) if (k in m.s && m.s[k] != null) part(k, m.s[k]); if (m.p != null) crowd.people(m.p, m.q); crowd.ghosts(m.z, m.q); crowd.meeting(m.c); crowd.crackers(m.t2); S.music = m.n || null;
+    if (m.s) for (const k of ALL) if (k in m.s && m.s[k] != null) part(k, m.s[k]); if (m.p != null) crowd.people(m.p, m.q); crowd.ghosts(m.z, m.q); if (g.phase === 'play') crowd.meeting(m.c); crowd.crackers(m.t2); S.music = m.n || null;
     const k = (S.knock = m.k || null); if (k) { S.knockEnd = q + k[2] / 10; stage.setDoor(k[0], 3, k[1] / 100); } else if (S.holding) { S.holding = 0; hud.near(); } if (m.r) { S.landed = !!m.r[1]; S.roofT = S.landed ? null : m.r[0] / 10; crowd.heli.in = m.r[0] / 10; crowd.heli.land = S.landed; } else { S.roofT = null; S.landed = false; }
     for (const e of m.e) effect(e); if (m.me) mine(m.me, q); else snapAt = t; for (const [by, x, y, z, l] of m.b || []) hud.spot(by, x / 50, y / 50, z / 50, q + l / 10); if (m.m) for (const x of m.m) word(x); if (m.v) for (const x of m.v) voice.hear(x); if ('h' in m) { const a = S.hint?.[0]; S.hint = m.h || null; if (S.hint?.[0] !== a) { nearT = 0; hud.step(); } }
   }
@@ -249,8 +249,12 @@ export function play(ctx, root, first, progress) {
   // After a night: the helicopter over the roof, or what comes along the corridor
   function final(dt, t) {
     const good = g.won === 'out' || g.won === 'humans', T = stage.tower; S.posing = false; if (good) { const i = T.last, R = room(i); if (!R || !S.pad) { S.at = stage.at = min(i, max(S.at, T.rooms.length - 1)); return lens(base()); } S.at = stage.at = i; if (!crowd.heli.gone) { crowd.heli.land = false; crowd.heli.k = 1; crowd.heli.gone = 0.01; } const [x, y, z] = S.pad, p = crowd.heli.p || S.pad, cx = clamp(x - 7.5, R.x0 + 1, R.x1 - 1), cz = clamp(z - 6.5, R.z0 + 1, R.z1 - 1), dx = p[0] - cx, dz = p[2] - cz, dy = p[1] + 1.4 - (y + 1.7), yaw = atan2(dx, dz), pitch = Math.atan2(dy, hypot(dx, dz)); final.y = final.y == null ? yaw : final.y + turnTo(final.y, yaw) * soft(dt, 2.4); final.p = final.p == null ? pitch : mix(final.p, min(pitch, 0.5), soft(dt, 2.4)); setCam(cx, y + 1.7, cz, final.y, final.p); return lens(base()); }
-    if (!endS) { const r0 = min(S.at, T.rooms.length - 1), f = floor(max(0, r0) / 5), a = f * 5; for (let i = a; i < a + 4; i++) if (!T.rooms[i]?.nav) return lens(base()); const P = line(T, a, a + 3), L = P.at(-1)[3]; let s = L * 0.6; for (const p of P) if (p[2] === min(r0, a + 3)) { s = p[3] + 3; break; } s = clamp(s, 9, L - 1); endS = { f, P, s, at: 0 }; crowd.meeting(null); crowd.march(0.01); crowd.meeting([f, (s - 10) * 100, 1]); }
-    const e = endS; e.at = min(8.4, e.at + dt * 0.85); crowd.meeting([e.f, (e.s - 10 + e.at) * 100, 1]); const [x, z, r] = along(e.P, e.s), R = T.rooms[r], far = along(e.P, max(0.1, e.s - 4)), yaw = atan2(far[0] - x, far[1] - z); S.at = stage.at = r; setCam(x, R.y + 1.4 + sin(t * 1.3) * 0.01, z, yaw, -0.02); S.eye = R.y + 1.4; lens(base() - 8);
+    if (!endS) { // in front of an open door: they come through it, one after the other, and towards us
+      const r0 = min(S.at, T.rooms.length - 1), f = floor(max(0, r0) / 5), a = f * 5, r = clamp(r0, a + 1, a + 3); for (let i = a; i < a + 4; i++) if (!T.rooms[i]?.nav) return lens(base());
+      const P = line(T, a, a + 3), D = T.doors[r], R = T.rooms[r], s0 = (P.find((p) => p[2] === r) || P[0])[3]; let best = null; for (const d of [3.5, 3.1, 2.7, 2.3]) for (const o of [0, 0.5, -0.5, 1, -1]) { const q = inside(D, R, d), x = q[0] + DZ[D.q] * o, z = q[1] - DX[D.q] * o, l = hypot(x - D.x, z - D.z), n = d - abs(o) * 0.5 - (S.world.ray(x, R.y + 1.5, z, (D.x - x) / l, 0, (D.z - z) / l, l - 0.25) ? 9 : 0) - (x < R.x0 + 0.3 || x > R.x1 - 0.3 || z < R.z0 + 0.3 || z > R.z1 - 0.3 ? 9 : 0); if (!best || n > best.n) best = { n, x, z, l }; }
+      endS = { f, r, s0, best, D, at: -1.3 }; stage.setDoor(r, 1); crowd.meeting(null); crowd.march(0.01); crowd.meeting([f, max(0.2, s0 - 1.3) * 100, 1]);
+    }
+    const e = endS, R = T.rooms[e.r], { x, z, l } = e.best; S.alone = true; e.at = min(l - 1.5, e.at + dt * 0.42); crowd.meeting([e.f, max(0.2, e.s0 + e.at) * 100, 1]); S.at = stage.at = e.r; setCam(x, R.y + 1.42 + sin(t * 1.3) * 0.01, z, atan2(e.D.x - x, e.D.z - z) + sin(t * 0.3) * 0.02, -0.02); S.eye = R.y + 1.42; lens(base() - 8);
   }
 
   // ---------------------------------------------------------------- light, sound, one picture after the other
@@ -297,7 +301,7 @@ export function play(ctx, root, first, progress) {
 
   // ---------------------------------------------------------------- from one part of a night to the next
   let inT = 0; const hereNow = () => { if (ready && seat >= 0 && (g.late || []).includes(seat) && now() - inT > 2000) { inT = now(); S.act({ a: 'in' }); } };
-  function begins() { crowd.clear(); S.posing = false; stand = null; S.at = stage.at = 0; lastRoom = -1; warp = -1; off = null; lastQ = -1e9; S.torch = true; S.wind = 1; spent = false; S.hint = null; S.sit = null; S.job = null; S.pad = null; S.last = stage.tower.last; endS = null; final.y = final.p = null; crowd.heli.gone = 0; early.clear(); all1(); S.keep(); if (watching()) pick(0); const at = S.parts.crew?.[watching() ? max(0, S.watch) : seat]?.[2]; if (at) S.at = stage.at = at; hud.reset(); }
+  function begins() { crowd.clear(); S.posing = S.alone = false; stand = null; S.at = stage.at = 0; lastRoom = -1; warp = -1; off = null; lastQ = -1e9; S.torch = true; S.wind = 1; spent = false; S.hint = null; S.sit = null; S.job = null; S.pad = null; S.last = stage.tower.last; endS = null; final.y = final.p = null; crowd.heli.gone = 0; early.clear(); all1(); S.keep(); if (watching()) pick(0); const at = S.parts.crew?.[watching() ? max(0, S.watch) : seat]?.[2]; if (at) S.at = stage.at = at; hud.reset(); }
   function turn(was) { // board, pick, play, end
     const P = g.phase; root.dataset.p = P; if (!ready) return; if (P === 'play' && was !== 'play') { begins(); if (was) { sfx('start', { vol: 0.6 }); buzz('medium'); } } else if (P === 'end') { endT = now(); halt(); endS = null; final.y = final.p = null; giveBack(); S.hint = null; typing(false); all1(); ears.quiet(['night', 'wind', 'heli', 'calm', 'mob', 'hum']); sfx(g.won === 'out' || g.won === 'humans' ? 'won' : 'lost', { vol: 0.7 }); crowd.zeds.clear?.(); for (const k of [...folk.list.keys()]) if (k[0] === 'z') folk.drop(k); } else if (P === 'board' || P === 'pick') { if (was === 'end' || was === 'play') { crowd.clear(); reopen(); } stand = null; } hud.set(); menu.paint(); buttons();
   }

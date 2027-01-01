@@ -3,7 +3,7 @@ import importlib, os, sys; H = os.path.dirname(os.path.abspath(__file__)); sys.p
 import look # first: the layers of this building, not those of the film lot
 from shape import *
 import props1, props2, home, house, hand
-CAT = json.load(open(OUT + 'props.json')); TINT, CAT = CAT['TINTS'], CAT['KINDS']; BYK = {c['k']: c for c in CAT}; OLD = {**props1.KIT, **props2.KIT}; OLD['watercan'] = OLD['cooler']; KIT = {**OLD, **house.KIT, **home.KIT, **hand.KIT}; EXTRA = house.EXTRA + list(hand.KIT); GREEN, HIGH = {'plant', 'palm'}, {'basin'} # leaves do not count for the middle; these do not reach the floor
+CAT = json.load(open(OUT + 'props.json')); TINT, CAT = CAT['TINTS'], CAT['KINDS']; BYK = {c['k']: c for c in CAT}; OLD = {**props1.KIT, **props2.KIT}; OLD['watercan'] = OLD['cooler']; KIT = {**OLD, **house.KIT, **home.KIT, **hand.KIT}; EXTRA = house.EXTRA + list(hand.KIT); GREEN, HIGH = {'plant', 'palm', 'fusebox'}, {'basin'} # leaves and an open flap do not count for the middle; these do not reach the floor
 SAME = [k for k in BYK if k in OLD and k not in house.KIT and k not in home.KIT]; VAR = sorted(k for k in {**house.KIT, **home.KIT} if '__' in k); NAMES = [c['k'] for c in CAT if c['k'] in KIT] + VAR + EXTRA
 def clear():
     for a in (P, UV, ST, CH, TI, LA, GL, IX, CHART, PROXY, SZ, FAR, CS, LEAF): a.clear()
