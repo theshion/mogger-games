@@ -160,7 +160,13 @@ Run `npm test` for the full suite or `node --test test/cutline.test.js` for the 
 
 ## Hollow
 
-A night in an old hotel with 18 rooms, tunnels and long halls, in real time and only in the app: `/hollow` opens a table. Everybody walks around at once and does small jobs, but one guest (two from nine players on) is Hollow, with a ghost inside. It takes the others when nobody is looking, walks through mirrors, puts out the lights, locks doors and freezes the hotel. Whoever finds somebody on the floor reports it, then all talk and vote one person out. Whoever is taken goes on as a ghost: it flies through walls, finishes its work and knocks to warn the living. In Infected there are no votes, whoever is caught hunts too. After a taking the Hollow leaves black footprints for a few seconds. Computer players fill empty seats. The server knows where everybody stands and sends each phone only what its player can see, so a changed app does not help anybody.
+A night in an old hotel with 18 rooms, tunnels and long halls, in real time and only in the app: `/hollow` opens a table. Everybody walks around at once and does small jobs, but one guest (two from nine players on) is Hollow, with a ghost inside. It takes the others when nobody is looking, walks through mirrors, puts out the lights, locks doors and freezes the hotel. Whoever finds somebody on the floor reports it, then all talk and vote one person out. In Infected there are no votes, whoever is caught hunts too. After a taking the Hollow leaves black footprints for a few seconds, and whoever is near hears a thud.
+
+Whoever is taken comes back as an **evil ghost** and now wins with the Hollow. It knows who they are, flies through walls and can talk on in the voice chat as if it were alive, because nobody is told that it is gone until the body is found. It can not take anybody, vote or repair, and it does not count as one of the Hollow. What it can do costs will, which comes back by itself: black footprints behind a guest, a monster that only one guest sees, pointing a guest out to the Hollow, blinking lights, slamming a door or making a piece of work jump about, and a false thud in any room. In a meeting it writes to everybody or only to the Hollow. The work it left undone falls away, but the bar shows that only when everybody knows that it is gone.
+
+The guests can defend themselves: the Medium sees which footprints are false, the lamp bearer's light does not blink, and a salt circle, one of the jobs, keeps ghosts out of that room for 75 seconds. Whoever is voted out stays with the guests, is not told any roles, sees nobody and can only repair lights and valves now and then, so nobody gains from being voted out on purpose.
+
+Computer players fill empty seats. The server knows where everybody stands and sends each phone only what its player can see, so a changed app does not help anybody.
 
 ## Last Alive
 

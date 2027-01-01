@@ -1,6 +1,6 @@
 // The hotel at night: walking, light and shadow, the buttons, the meeting. Rules and secrets stay on the server.
 import { h, fill, icon, ava, svg, sfx, hum, buzz, wait } from './ui.js';
-import { W, H, ROOMS, DOORS, HALLS, THINGS, JOBS, MIRRORS, BELL, FUSES, VALVES, cellAt, step, roomName, route } from './hollowmap.js';
+import { W, H, ROOMS, DOORS, HALLS, THINGS, JOBS, MIRRORS, BELL, FUSES, VALVES, POWERS, CLOSE, cellAt, step, nearest, roomAt, roomName, route } from './hollowmap.js';
 import { hold, desk } from './keys.js';
 import { work } from './hollowjobs.js';
 
@@ -11,8 +11,8 @@ const FOE = { w: 176, h: 224, feet: 190 }, BODY = { w: 208, h: 144 }, KIND = (s)
 const ROLE = {
   guest: ['Guest', 'Do your work around the hotel. One of you is Hollow. Find out who, and vote.', 'guest'],
   lamp: ['Lamplighter', 'You are a guest with a brighter lantern. A power cut does not bother you.', 'lamp'],
-  medium: ['Medium', 'You are a guest who can see the dead when they are close. They may show you something.', 'medium'],
-  hollow: ['Hollow', 'You look like a guest, but nobody is left inside. Take the others one by one, and never in front of a witness.', 'hollow'],
+  medium: ['Medium', 'You are a guest who sees ghosts when they are close, and who knows which footprints are false.', 'medium'],
+  hollow: ['Hollow', 'You look like a guest, but nobody is left inside. Take the others one by one, and never in front of a witness. They come back as evil ghosts and help you.', 'hollow'],
 };
 const HAND = desk ? 'Walk with W A S D, or click where you want to go' : 'Put your thumb down and drag to walk';
 const pics = {}, img = (n) => (pics[n] ||= Object.assign(new Image(), { src: `/img/hollow-${n}.webp` }));
@@ -26,10 +26,10 @@ const paint = (kind, c) => { // a figure in the colour of its player
   x.drawImage(a, 0, 0); x.globalCompositeOperation = 'multiply'; x.drawImage(t, 0, 0); x.globalCompositeOperation = 'destination-in'; x.drawImage(a, 0, 0);
   return (pics[k] = out);
 };
-const spirit = (kind, c) => { // the same person after death: pale, and gone below the knees
-  const k = `dead${kind}${c}`, a = paint(kind, c); if (pics[k] || !a) return pics[k] || null;
+const spirit = (kind, c, evil) => { // the same person after death: pale, or dark red for an evil ghost, and gone below the knees
+  const k = `dead${kind}${c}${evil ? 1 : 0}`, a = paint(kind, c); if (pics[k] || !a) return pics[k] || null;
   const out = Object.assign(document.createElement('canvas'), { width: a.width, height: a.height }), x = out.getContext('2d');
-  x.drawImage(a, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(158,205,228,.66)'; x.fillRect(0, 0, out.width, out.height); x.globalCompositeOperation = 'destination-out';
+  x.drawImage(a, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = evil ? 'rgba(104,8,16,.8)' : 'rgba(158,205,228,.66)'; x.fillRect(0, 0, out.width, out.height); x.globalCompositeOperation = 'destination-out';
   for (let r = 0; r * CH < out.height; r++) { const q = x.createLinearGradient(0, r * CH + 84, 0, r * CH + 146); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(0,0,0,1)'); x.fillStyle = q; x.fillRect(0, r * CH + 84, out.width, CH - 84); }
   return (pics[k] = out);
 };
@@ -84,6 +84,7 @@ export function mount(ctx, first) {
   const act = (m) => ctx.send({ t: 'move', m });
   const me = { x: 29, y: 30, d: 64, go: false, warp: -1, step: 0, r: 5.6, sent: 0, was: '' }, them = new Map();
   let prints = [], beam = Math.PI / 2, storm = 9000 + Math.random() * 20000, bolt = 0, bodies = [], shut = null, cam = null, S = 40, dpr = 1, VW = 0, VH = 0, vx = 0, vy = 0, near = {}, flash = 0, shake = 0, heart = 0;
+  let boo = 0, blink = 0, blinkAt = -1, heard = [], quarry = null, jams = [], own = false, atJob = -1; // haunted until, lights blinking until and where, thuds, whom a ghost points out, work that jumps about, writing to the Hollow alone
   const seat = v.you, mine = () => PC[seat] || '#fff', name = (s) => (s === v.you ? 'You' : v.seats[s]?.name || '');
   const walks = () => seat >= 0 && !card && !g.over && g.inside < 0 && (g.phase === 'roam' || (g.phase === 'hide' && g.role !== 'hollow'));
 
@@ -109,7 +110,7 @@ export function mount(ctx, first) {
     if (code === 'Escape' && (map || card)) { if (map) shutMap(); else card.shut(); return true; }
     if (code === 'KeyM' && ['roam', 'hide'].includes(g.phase) && seat >= 0 && !card) { if (map) shutMap(); else atlas(false); return true; }
     const main = ['Space', 'Enter', 'NumpadEnter'].includes(code); if (map || card || !['roam', 'hide'].includes(g.phase) || seat < 0) return false;
-    const b = acts.querySelector(`[data-key="${main ? 'E' : code.replace(/^(Key|Digit)/, '')}"]`); if (b && !b.disabled) b.click(); return main || !!b;
+    const id = main ? 'E' : code.replace(/^(Key|Digit|Numpad)/, ''), b = acts.querySelector(`[data-key="${id}"]`) || (coven.hidden ? null : coven.querySelector(`[data-key="${id}"]`)); if (b && !b.disabled) b.click(); return main || !!b;
   });
   let path = null, idleAt = 0; // where a click sends the player
   function walkTo(px, py) {
@@ -148,7 +149,7 @@ export function mount(ctx, first) {
   function figure(o, t) {
     const { x, y, d, go, s } = o, a = (d / 255) * 360, side = a > 90.5 && a < 269.5, q = side ? 180 - a : a > 180 ? a - 360 : a; // -90 up … 90 down, right half
     const row = Math.max(0, Math.min(4, Math.round((90 - q) / 45))), foe = o.foe, dead = o.dead, k = S / ST, kind = `g${KIND(s)}`;
-    const pic = foe ? img('foe') : dead ? spirit(kind, PC[s]) : paint(kind, PC[s]); if (!pic || (foe && !pic.naturalWidth)) return;
+    const pic = foe ? img('foe') : dead ? spirit(kind, PC[s], o.evil) : paint(kind, PC[s]); if (!pic || (foe && !pic.naturalWidth)) return;
     const w = foe ? FOE.w : CW, hh = foe ? FOE.h : CH, feet = foe ? FOE.feet : FEET, col = dead ? STEPS : go ? Math.floor(o.step * 1.3 * STEPS) % STEPS : STEPS, al = o.a ?? 1;
     if (!dead) { // the shadow falls away from my lantern
       const mine2 = Math.hypot(x - me.x, y - me.y) < 0.05, ang = mine2 ? Math.PI * 0.4 : Math.atan2(y - me.y, x - me.x), long = mine2 ? 0.34 : 0.8;
@@ -156,6 +157,7 @@ export function mount(ctx, first) {
     }
     c.save(); c.globalAlpha = al * (dead ? 0.68 + 0.14 * Math.sin(t / 340 + s * 2) : 1); c.translate(x * S, y * S + (dead ? Math.sin(t / 620 + s) * 0.06 * S - 0.12 * S : 0)); if (side) c.scale(-1, 1);
     c.drawImage(pic, col * w, row * hh, w, hh, (-w / 2) * k, -feet * k, w * k, hh * k); c.restore();
+    if (dead && o.evil) { const r = 0.7 * S; c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = (0.34 + 0.16 * Math.sin(t / 210 + s)) * al; c.drawImage(glare, x * S - r, (y - 1.15) * S - r, r * 2, r * 2); c.restore(); }
     if (!dead) { // the light one carries
       const h2 = (a * Math.PI) / 180, lx = x + (foe ? 0 : Math.cos(h2) * 0.36 + Math.sin(h2) * 0.24 * (side ? 1 : -1) * -1), ly = y - (foe ? 1.2 : 0.55) + (foe ? 0 : Math.sin(h2) * 0.2), r = (foe ? 1.15 : 0.95) * S;
       c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = (foe ? 0.55 + 0.25 * Math.sin(t / 190 + s) : 0.62 + 0.06 * Math.sin(t / 83 + s * 3) + 0.05 * Math.sin(t / 37 + s)) * al; c.drawImage(foe ? glare : glow, lx * S - r, ly * S - r, r * 2, r * 2); c.restore();
@@ -164,7 +166,7 @@ export function mount(ctx, first) {
   }
   function tag(o) {
     if ((o.a ?? 1) < 0.2 || (!g.dead && o !== me && Math.hypot(o.x - me.x, o.y - me.y) > me.r + 0.3)) return; const text = name(o.s); c.font = `600 ${Math.round(Math.max(11.5, S * 0.27))}px Onest,sans-serif`; c.textAlign = 'center'; c.globalAlpha = o.a ?? 1;
-    const foe = o.foe || (g.roles[o.s] === 'hollow' && !o.dead), y = (o.y - (o.foe ? 1.96 : 1.6)) * S; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = 'rgba(0,0,0,.8)'; c.strokeText(text, o.x * S, y); c.fillStyle = foe ? '#ff5a60' : o.dead ? '#a9cede' : '#ebe5d9'; c.fillText(text, o.x * S, y); c.globalAlpha = 1;
+    const foe = o.foe || (g.roles[o.s] === 'hollow' && !o.dead), y = (o.y - (o.foe ? 1.96 : 1.6)) * S; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = 'rgba(0,0,0,.8)'; c.strokeText(text, o.x * S, y); c.fillStyle = foe || o.evil ? '#ff5a60' : o.dead ? '#a9cede' : '#ebe5d9'; c.fillText(text, o.x * S, y); c.globalAlpha = 1;
   }
   const marker = (x, y, t, color, size2 = 1) => { // a thin sign over a place, and a ring on the floor
     const q = 0.15 * S * size2, b = Math.sin(t / 380) * 0.05, p = (t / 1700) % 1;
@@ -188,11 +190,11 @@ export function mount(ctx, first) {
     const x0 = Math.max(0, -ox / S), y0 = Math.max(0, -oy / S), x1 = Math.min(W, (VW - ox) / S), y1 = Math.min(H, (VH - oy) / S);
     floor(x0, y0, x1 - x0, y1 - y0, ox, oy); ahead(x0, y0, x1, y1);
     for (const i of g.shut) { const d = DOORS[i], on = 0.75 + 0.25 * Math.sin(t / 90); c.fillStyle = '#140606'; c.fillRect(d.x * S, (d.y - 0.1) * S, d.w * S, d.h * S); c.strokeStyle = `rgba(214,40,46,${on})`; c.lineWidth = 3; for (let q = 0.25; q < d.w + d.h; q += 0.5) { c.beginPath(); c.moveTo((d.x + Math.min(q, d.w)) * S, (d.y - 0.1 + Math.max(0, q - d.w)) * S); c.lineTo((d.x + Math.max(0, q - d.h)) * S, (d.y - 0.1 + Math.min(q, d.h)) * S); c.stroke(); } c.strokeRect(d.x * S + 1.5, (d.y - 0.1) * S, d.w * S - 3, d.h * S); }
-    for (const [px, py, d, left2] of prints) if (px > x0 - 1 && px < x1 + 1 && py > y0 - 1 && py < y1 + 1) { // black, wet footprints
-      const a2 = (d / 255) * TAU, f2 = Math.min(1, left2 / 40); c.save(); c.translate(px * S, py * S); c.scale(1, 0.7); c.rotate(a2); c.fillStyle = `rgba(6,1,2,${0.86 * f2})`;
+    for (const [px, py, d, left2, fake] of prints) if (px > x0 - 1 && px < x1 + 1 && py > y0 - 1 && py < y1 + 1) { // black, wet footprints
+      const a2 = (d / 255) * TAU, f2 = Math.min(1, left2 / 40); c.save(); c.translate(px * S, py * S); c.scale(1, 0.7); c.rotate(a2); c.fillStyle = fake ? `rgba(176,196,206,${0.5 * f2})` : `rgba(6,1,2,${0.86 * f2})`; // a false one is pale for those who know
       for (const w of [-1, 1]) { c.beginPath(); c.ellipse(w * 0.13 * S, w * 0.12 * S, 0.13 * S, 0.062 * S, 0, 0, TAU); c.fill(); for (let i = -2; i <= 2; i++) { c.beginPath(); c.ellipse((w * 0.13 + 0.19 - Math.abs(i) * 0.014) * S, (w * 0.12 + i * 0.034) * S, 0.05 * S, 0.012 * S, i * 0.12, 0, TAU); c.fill(); } } c.restore();
     }
-    const live = [...them.values()], all = []; if (seat >= 0 && g.inside < 0) all.push({ ...me, s: seat, dead: g.dead, foe: g.opts.hunt && g.role === 'hollow', busy: !!card });
+    const live = [...them.values()], all = []; if (seat >= 0 && g.inside < 0) all.push({ ...me, s: seat, dead: g.dead, evil: g.ghost === 'evil', foe: g.opts.hunt && g.role === 'hollow', busy: !!card });
     all.push(...live);
     const see = (x, y) => x > x0 - 2 && x < x1 + 2 && y > y0 - 2 && y < y1 + 3;
     const sort = [...FRONT.filter((q) => q.x + q.w > x0 && q.x < x1 && q.y + q.h > y0 && q.y < y1).map((q) => [q.z, 0, q]), ...bodies.map((b) => [b.y - 0.3, 1, b]), ...all.map((o) => [o.dead ? 99 : o.y, 2, o])].sort((a, b) => a[0] - b[0]);
@@ -204,14 +206,18 @@ export function mount(ctx, first) {
     const busyTime = g.phase === 'roam' || g.phase === 'hide';
     if (busyTime && seat >= 0) {
       g.jobs.forEach((j) => { const q = JOBS[j.j]; if (!j.ok && see(q.x, q.y) && !(g.role === 'hollow' && g.opts.hunt)) marker(q.x, q.y, t, '#d8b06c'); });
-      if (g.dark && !g.dead) marker(FUSES.x, FUSES.y, t, '#a8d4ea', 1.3); if (g.cold && !g.dead) VALVES.forEach((q, i) => { if (!g.cold.ok[i]) marker(q.x, q.y, t, '#ff5a60', 1.3); });
+      const hands = !g.dead || g.ghost === 'kind'; if (g.dark && hands) marker(FUSES.x, FUSES.y, t, '#a8d4ea', 1.3); if (g.cold && hands) VALVES.forEach((q, i) => { if (!g.cold.ok[i]) marker(q.x, q.y, t, '#ff5a60', 1.3); });
       if (g.role === 'hollow' && !g.opts.hunt && !g.dead) for (const q of MIRRORS) if (see(q.x, q.y)) marker(q.x, q.y, t + 400, '#e0323a', 0.8);
       if (near.prey != null) { const p = them.get(near.prey); if (p) { c.strokeStyle = '#ff3a42'; c.lineWidth = 2; c.beginPath(); c.ellipse(p.x * S, p.y * S, 0.55 * S, 0.3 * S, 0, 0, TAU); c.stroke(); } }
+      if (near.thing) marker(near.thing.x, near.thing.y, t, '#ff5a60', 0.7);
+      for (const q of heard) if (t < q.until && see(q.x, q.y)) marker(q.x, q.y, t, '#ebe5d9');
+      for (const q of jams) if (t < q.until) { const p = JOBS[q.i], a = (q.until - t) / 9000; if (see(p.x, p.y)) { c.strokeStyle = `rgba(235,229,217,${0.7 * a})`; c.lineWidth = 2; for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse((p.x + Math.sin(t / 23 + i * 2) * 0.09) * S, (p.y + Math.cos(t / 19 + i) * 0.07) * S, (0.3 + i * 0.17) * S, (0.2 + i * 0.11) * S, 0, 0, TAU); c.stroke(); } } }
+      if (quarry && !g.dead) marker(quarry[1] / 100, quarry[2] / 100, t, '#ff3a42', 1.1);
       if (g.inside >= 0) { const q = MIRRORS[g.inside]; c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.7 + 0.3 * Math.sin(t / 150); c.fillStyle = 'rgba(190,20,26,.34)'; c.beginPath(); c.ellipse(q.x * S, (q.y - 0.8) * S, 0.7 * S, 0.8 * S, 0, 0, TAU); c.fill(); c.restore(); }
     }
     // what the lantern does not reach
     if (!g.dead && seat >= 0 && !watch) {
-      const want = g.inside >= 0 ? 3 : g.phase === 'hide' && g.role === 'hollow' ? 0.8 : g.light || 5.6; me.r += (want - me.r) * (1 - Math.exp(-dt / 260)); const r = me.r + Math.sin(t / 170) * 0.03, ex = me.x, ey = me.y - 0.2, P = sight(ex, ey, r + 0.6, shut), z = S / coarse;
+      const want = g.inside >= 0 ? 3 : g.phase === 'hide' && g.role === 'hollow' ? 0.8 : boo > t ? 2.3 : Math.max(g.light || 5.6, 3), winks = blink > t && g.role !== 'hollow' && g.role !== 'lamp' && roomAt(me.x, me.y) === ROOMS[blinkAt], goal2 = winks ? (Math.sin(t / 47) + Math.sin(t / 113) > 0.2 ? Math.min(want, 4.6) : 1.5) : g.dark || g.opts.dim ? Math.min(want, g.light || want) : want; me.r += (goal2 - me.r) * (1 - Math.exp(-dt / (winks ? 40 : 260))); const r = me.r + Math.sin(t / 170) * 0.03, ex = me.x, ey = me.y - 0.2, P = sight(ex, ey, r + 0.6, shut), z = S / coarse;
       const deep = 0.965 - bolt * 0.42, want2 = (me.d / 255) * TAU; let turn = ((want2 - beam + Math.PI * 3) % TAU) - Math.PI; beam += turn * (1 - Math.exp(-dt / 150)); // the lantern follows the hand
       dc.setTransform(1, 0, 0, 1, 0, 0); dc.globalCompositeOperation = 'source-over'; dc.clearRect(0, 0, dark.width, dark.height); dc.fillStyle = `rgba(4,5,7,${deep})`; dc.fillRect(0, 0, dark.width, dark.height); dc.setTransform(1, 0, 0, 1, ox / coarse, oy / coarse); dc.globalCompositeOperation = 'destination-out';
       dc.beginPath(); P.forEach(([a, b], i) => (i ? dc.lineTo(a * z, b * z) : dc.moveTo(a * z, b * z))); dc.closePath();
@@ -220,7 +226,7 @@ export function mount(ctx, first) {
       const fx = ex + Math.cos(beam) * r * 0.36, fy = ey + Math.sin(beam) * r * 0.33, ahead = dc.createRadialGradient(fx * z, fy * z, 0, fx * z, fy * z, r * 0.86 * sway * z); ahead.addColorStop(0, 'rgba(0,0,0,.96)'); ahead.addColorStop(0.5, 'rgba(0,0,0,.8)'); ahead.addColorStop(1, 'rgba(0,0,0,0)'); dc.fillStyle = ahead; dc.fill();
       c.setTransform(dpr, 0, 0, dpr, 0, 0); c.imageSmoothingEnabled = true; c.drawImage(dark, 0, 0, dark.width * coarse, dark.height * coarse);
       if (!slow) { c.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr); c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.2 * sway; const w2 = r * 0.8 * S; c.drawImage(glow, fx * S - w2, fy * S - w2, w2 * 2, w2 * 2); c.fillStyle = '#ffd9a8'; for (let i = 0; i < 16; i++) { const u = t / 5200 + i * 0.618, rr2 = ((i * 0.37 + u * 0.13) % 1) * r * 0.75, aa = i * 2.4 + u; c.globalAlpha = 0.3 * Math.max(0, Math.sin(u * 5 + i)) * (1 - rr2 / r); c.fillRect((ex + Math.cos(aa) * rr2) * S, (ey + Math.sin(aa * 1.1) * rr2 - 0.4) * S, 1.6, 1.6); } c.restore(); }
-    } else { c.setTransform(dpr, 0, 0, dpr, 0, 0); if (g.dead && !watch) { c.fillStyle = 'rgba(14,34,48,.5)'; c.fillRect(0, 0, VW, VH); } }
+    } else { c.setTransform(dpr, 0, 0, dpr, 0, 0); if (g.dead && !watch) { c.fillStyle = g.ghost === 'evil' ? 'rgba(38,5,10,.5)' : 'rgba(14,34,48,.5)'; c.fillRect(0, 0, VW, VH); } }
     if (!slow) { c.save(); c.globalCompositeOperation = 'screen'; c.globalAlpha = g.cold ? 0.65 : 0.16; const F = 520, sx = ((((t / 60 - cx * S) % F) + F) % F) - F, sy = ((((t / 95 - cy * S) % F) + F) % F) - F; for (let a = sx; a < VW; a += F) for (let b = sy; b < VH; b += F) c.drawImage(fog, a, b, F, F); c.restore(); }
     c.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr); if (!watch) for (const o of all) if (see(o.x, o.y)) tag(o);
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -231,11 +237,12 @@ export function mount(ctx, first) {
       storm -= dt; if (storm < 0) { storm = 24000 + Math.random() * 42000; bolt = 1; setTimeout(() => { bolt = 0.8; }, 190); setTimeout(() => sfx('thunder'), 500 + Math.random() * 900); }
       if (bolt > 0) { c.fillStyle = `rgba(170,198,235,${bolt * 0.2})`; c.fillRect(0, 0, VW, VH); bolt = Math.max(0, bolt - dt / 420); }
     }
+    if (boo > t && !watch) { const a = 0.5 + 0.2 * Math.sin(t / 120), e = c.createRadialGradient(VW / 2, VH / 2, VH * 0.12, VW / 2, VH / 2, VH * 0.55); e.addColorStop(0, 'rgba(120,4,10,0)'); e.addColorStop(1, `rgba(120,4,10,${a})`); c.fillStyle = e; c.fillRect(0, 0, VW, VH); }
     if (flash > 0) { c.fillStyle = `rgba(150,8,14,${Math.min(0.7, flash / 500)})`; c.fillRect(0, 0, VW, VH); flash -= dt; }
   }
   function arrows(ox, oy, t) { // shows the way to work that is off the screen
-    const goals = [];
-    if (!g.dead && g.cold) VALVES.forEach((q, i) => { if (!g.cold.ok[i]) goals.push([q, '#ff5a60']); }); else if (!g.dead && g.dark && g.role !== 'hollow') goals.push([FUSES, '#a8d4ea']);
+    const goals = [], hands = !g.dead || g.ghost === 'kind'; for (const q of heard) if (t < q.until) goals.push([q, '#ebe5d9']); if (quarry && !g.dead) goals.push([{ x: quarry[1] / 100, y: quarry[2] / 100 }, '#ff3a42']);
+    if (hands && g.cold) VALVES.forEach((q, i) => { if (!g.cold.ok[i]) goals.push([q, '#ff5a60']); }); else if (hands && g.dark && g.role !== 'hollow') goals.push([FUSES, '#a8d4ea']);
     else if (g.role !== 'hollow') { const todo = g.jobs.filter((j) => !j.ok).map((j) => JOBS[j.j]).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)); if (todo[0]) goals.push([todo[0], '#d8b06c']); }
     for (const [q, color] of goals) {
       const x = q.x * S + ox, y = q.y * S + oy; if (x > 24 && x < VW - 24 && y > 210 && y < VH - 40) continue;
@@ -251,7 +258,7 @@ export function mount(ctx, first) {
     while (path) { const [a, b] = path[0], d = Math.hypot(a - me.x, b - me.y); if (d < 0.06) { path.shift(); if (!path.length) path = null; continue; } x = (a - me.x) / d; y = (b - me.y) / d; most = d; break; }
     const can = walks() && (x || y); me.go = false;
     if (can) {
-      const s = Math.min(most, ((g.speed || 4.1) * dt) / 1000), was = [me.x, me.y]; me.d = Math.round(((Math.atan2(y, x) / TAU + 1) % 1) * 255);
+      const s = Math.min(most, ((g.speed || 4.1) * (boo > t ? 0.6 : 1) * dt) / 1000), was = [me.x, me.y]; me.d = Math.round(((Math.atan2(y, x) / TAU + 1) % 1) * 255);
       if (g.dead) { me.x = Math.max(1.5, Math.min(W - 1.5, me.x + x * s)); me.y = Math.max(1.5, Math.min(H - 1.5, me.y + y * s)); } else [me.x, me.y] = step([me.x, me.y], x * s, y * s, g.shut);
       const w = Math.hypot(me.x - was[0], me.y - was[1]); me.go = w > 0.001; const q = Math.floor(me.step * 2.6); me.step = (me.step + w * 0.55) % 1000; if (!g.dead && Math.floor(me.step * 2.6) !== q) sfx('foot');
       if (me.go) idleAt = t; else if (path && t - idleAt > 350) path = null; // a door was locked in front of us
@@ -265,7 +272,7 @@ export function mount(ctx, first) {
       const q = o.q; while (q.length > 2 && q[1].t <= at) q.shift();
       const a = q[0], b = q[1] || a, k = b.t > a.t ? Math.max(0, Math.min(1, (at - a.t) / (b.t - a.t))) : 1, px = o.x, py = o.y;
       if (Math.hypot(b.x - a.x, b.y - a.y) > 3) { o.x = b.x; o.y = b.y; } else { o.x = a.x + (b.x - a.x) * k; o.y = a.y + (b.y - a.y) * k; }
-      o.step = (o.step + Math.hypot(o.x - px, o.y - py) * 0.55) % 1000; const last2 = q.at(-1); o.d = b.d; o.go = !!(b.f & 1); o.dead = !!(last2.f & 2); o.busy = !!(last2.f & 4); o.foe = !!(last2.f & 8);
+      o.step = (o.step + Math.hypot(o.x - px, o.y - py) * 0.55) % 1000; const last2 = q.at(-1); o.d = b.d; o.go = !!(b.f & 1); o.dead = !!(last2.f & 2); o.busy = !!(last2.f & 4); o.foe = !!(last2.f & 8); o.evil = !!(last2.f & 16);
       o.a = Math.max(0, Math.min(1, (o.a ?? 0) + (o.gone ? -dt : dt) / 170)); if (o.gone && o.a <= 0) them.delete(s);
     }
   }
@@ -273,7 +280,7 @@ export function mount(ctx, first) {
     const t = now(), here = new Set();
     for (const [s, x, y, d, f] of m.p) { here.add(s); let o = them.get(s); if (!o) them.set(s, (o = { s, x: x / 100, y: y / 100, q: [], step: Math.random() * 9, a: 0 })); if (o.gone) { o.q = []; o.x = x / 100; o.y = y / 100; } o.gone = false; o.q.push({ t, x: x / 100, y: y / 100, d, f }); if (o.q.length > 12) o.q.shift(); }
     for (const [s, o] of them) if (!here.has(s)) o.gone = true;
-    prints = (m.f || []).map((q) => [q[0] / 100, q[1] / 100, q[2], q[3]]); bodies = m.b.map(([s, x, y]) => ({ s, x: x / 100, y: y / 100 }));
+    quarry = m.k || null; prints = (m.f || []).map((q) => [q[0] / 100, q[1] / 100, q[2], q[3], q[4]]); bodies = m.b.map(([s, x, y]) => ({ s, x: x / 100, y: y / 100 }));
     if (m.me && m.me[2] !== me.warp) { me.x = m.me[0] / 100; me.y = m.me[1] / 100; me.warp = m.me[2]; me.was = ''; path = null; }
   }
 
@@ -288,15 +295,26 @@ export function mount(ctx, first) {
       if (g.role === 'hollow') { let low = g.opts.hunt ? 1.25 : 1.7; for (const [s, o] of them) if (!o.gone && !o.dead && g.roles[s] !== 'hollow' && dist(o) < low) { low = dist(o); n.prey = s; } if (!g.opts.hunt) { const i = MIRRORS.findIndex((q) => dist(q) < 1.5); if (i >= 0) n.glass = i; } }
       if (!g.opts.hunt && dist(BELL) < 2.4) n.bell = true;
     }
+    if (g.ghost === 'kind' && !left(g.care)) { if (g.dark && dist(FUSES) < R) n.use = { k: 'dark' }; if (g.cold) VALVES.forEach((q, i) => { if (dist(q) < R && !g.cold.ok[i]) n.use = { k: 'cold', i }; }); }
+    if (g.ghost === 'evil') { let low = CLOSE; for (const [s, o] of them) if (!o.gone && !o.dead && g.roles[s] !== 'hollow' && dist(o) < low) { low = dist(o); n.prey = s; } n.room = ROOMS.indexOf(roomAt(me.x, me.y)); n.salt = g.salt?.includes(n.room); n.thing = nearest(me.x, me.y); }
     if (!n.use && !(g.opts.hunt && g.role === 'hollow')) { let low = R; g.jobs.forEach((j, i) => { if (!j.ok && dist(JOBS[j.j]) < low) { low = dist(JOBS[j.j]); n.use = { k: 'job', i }; } }); }
     return n;
   }
   const btn = (cls, pic, text, f, off, key) => h('button.hw-b', { cls, disabled: off, 'data-key': key || null, onclick: () => { buzz('medium'); f(); } }, icon(pic), h('span', null, text));
+  // An evil ghost: six powers and the will they take. One tap, and it happens to whoever or whatever is close.
+  const SIGN = { steps: 'steps', scare: 'ghost', mark: 'eye2', flick: 'lamp2', move: 'door2', knock: 'knock' }, will = () => Math.min(100, (g.will || 0) + (g.phase === 'roam' ? (since() / 1000) * (g.rate || 0) : 0));
+  const willBar = h('i'), whom = h('span'), spells = POWERS.map((p, i) => h('button.hw-p', { 'data-key': String(i + 1), title: p.about, 'aria-label': `${p.name}. ${p.about}`, onclick: () => { buzz('medium'); if (p.k === 'knock') atlas('thud'); else act({ a: 'haunt', k: p.k, to: near.prey }); } }, icon(SIGN[p.k]), h('b', null, p.name), h('em', null, p.cost)));
+  const coven = h('div.hw-coven', { hidden: true }, h('div.hw-will', null, whom, h('div', null, willBar)), h('div.hw-ps', null, spells)); root.append(coven);
+  function powers() {
+    const on = g.ghost === 'evil' && g.phase === 'roam' && !g.over; coven.hidden = !on; if (!on) return; const n = will(), ok = (p) => n >= p.cost && !(near.salt && p.k !== 'knock') && (!p.near || near.prey != null) && (p.k !== 'flick' || near.room >= 0) && (p.k !== 'move' || near.thing);
+    willBar.style.transform = `scaleX(${n / 100})`; whom.textContent = near.salt ? 'Salt. You can do nothing in this room' : near.prey != null ? `${name(near.prey)} is close` : 'Fly close to a guest'; spells.forEach((b, i) => { b.disabled = !ok(POWERS[i]); b.classList.toggle('poor', n < POWERS[i].cost); });
+  }
   let shown = '', beat = 0;
   function buttons() {
-    near = look(); const cool = Math.ceil(left(g.cool) / 1000), curse = Math.ceil(left(g.curse) / 1000), kn = Math.ceil(left(g.knock) / 1000), sl = Math.ceil(left(g.slam) / 1000), hot = g.phase === 'roam', free = !card && hot;
-    const key = JSON.stringify([near, cool, curse, kn, sl, g.phase, g.dead, g.role, g.inside, !!card, g.bells, g.dark, !!g.cold]); if (key === shown) return; shown = key;
-    if (seat < 0 || !['roam', 'hide'].includes(g.phase) || card) return fill(acts);
+    near = look(); powers(); const cool = Math.ceil(left(g.cool) / 1000), curse = Math.ceil(left(g.curse) / 1000), rest = Math.ceil(left(g.care) / 1000), sl = Math.ceil(left(g.slam) / 1000), hot = g.phase === 'roam', free = !card && hot;
+    const key = JSON.stringify([near.use, near.prey, near.body, near.bell, near.glass, cool, curse, rest, sl, g.phase, g.dead, g.role, g.inside, !!card, g.bells, g.dark, !!g.cold]); if (key === shown) return; shown = key;
+    if (seat < 0 || !['roam', 'hide'].includes(g.phase) || card || g.ghost === 'evil') return fill(acts);
+    if (g.ghost === 'kind') return fill(acts, (g.dark || g.cold) && btn(`main${near.use ? ' go' : ''}`, 'hand', rest ? `${rest}` : near.use?.k === 'cold' ? 'Open valve' : g.cold && !near.use ? 'Open valve' : 'Turn on', () => begin(near.use), !near.use || rest > 0, 'E'));
     if (g.inside >= 0) return fill(acts, btn('main hot', 'mirror', 'Step out', () => act({ a: 'mirror', to: -1 }), false, 'E'), ...MIRRORS.map((q, i) => [q, i]).filter(([q, i]) => i !== g.inside && q.set === MIRRORS[g.inside].set).map(([q, i], k) => btn('wide', 'mirror', ROOMS.find((r) => r.id === q.room).name, () => act({ a: 'mirror', to: i }), false, String(k + 1))));
     const list = [], use = near.use, foe = g.role === 'hollow' && !g.dead, label = !use ? 'Use' : use.k === 'dark' ? 'Turn on' : use.k === 'cold' ? 'Open valve' : foe ? 'Pretend' : 'Work';
     if (foe) list.push(btn(`main hot${near.prey != null && !cool && hot ? ' go' : ''}`, 'claw', cool ? `${cool}` : 'Take', () => { if (near.prey != null) act({ a: 'take', to: near.prey }); }, !free || cool > 0 || near.prey == null, 'E'));
@@ -305,15 +323,14 @@ export function mount(ctx, first) {
     if (near.bell && g.bells && !g.dark && !g.cold && !near.body) list.push(btn('', 'bell', 'Ring bell', () => act({ a: 'bell' }), false, 'B'));
     if (near.glass != null) list.push(btn('', 'mirror', 'Mirror', () => act({ a: 'mirror' }), false, 'X'));
     if (foe && !g.opts.hunt) list.push(btn('', 'bolt', curse ? `${curse}` : 'Curse', () => atlas(true), curse > 0 || g.dark || !!g.cold, 'Q'));
-    if (g.dead) list.push(btn('', 'knock', kn ? `${kn}` : 'Knock', () => act({ a: 'knock' }), kn > 0, 'Q'));
     if (g.opts.hunt && !foe && !g.dead) list.push(btn('', 'lock', sl ? `${sl}` : 'Slam door', () => act({ a: 'slam' }), sl > 0, 'Q'));
     fill(acts, list);
   }
   function begin(u) {
     act({ a: 'open' }); vx = vy = 0; touch = null; knob.hidden = true;
-    const job = u.k === 'job' ? JOBS[g.jobs[u.i].j] : null, foe = g.role === 'hollow' && u.k === 'job';
+    atJob = u.k === 'job' ? g.jobs[u.i].j : -1; const job = atJob >= 0 ? JOBS[atJob] : null, foe = g.role === 'hollow' && u.k === 'job';
     card = work(root, u.k === 'dark' ? 'switches' : u.k === 'cold' ? 'valve' : job.kind, u.k === 'dark' ? 'Bring the light back' : u.k === 'cold' ? 'Open the valve' : job.name, (ok) => {
-      card = null; shown = ''; if (!ok || foe) { act({ a: 'shut' }); if (ok) say('Everybody thinks you are working'); return; }
+      card = null; shown = ''; if (ok && !foe && job?.kind === 'salt' && !g.opts.hunt) setTimeout(() => say('The salt lies. No ghost can do anything in here for a while', 3600), 900); if (!ok || foe) { act({ a: 'shut' }); if (ok) say('Everybody thinks you are working'); return; }
       act(u.k === 'job' ? { a: 'job', i: u.i } : { a: 'fix', k: u.k, i: u.i });
     });
     shown = ''; buttons();
@@ -327,6 +344,8 @@ export function mount(ctx, first) {
     if (!pickRoom) g.jobs.forEach((j) => { if (!j.ok) dot(JOBS[j.j].x, JOBS[j.j].y, 'job'); });
     if (g.dark) dot(FUSES.x, FUSES.y, 'fix', 1.2); if (g.cold) VALVES.forEach((q, i) => { if (!g.cold.ok[i]) dot(q.x, q.y, 'fix', 1.2); });
     ROOMS.forEach((r) => text(r.x + r.w / 2, r.y + r.h - (r.name.includes(' ') ? 3 : 2.6), r.name));
+    if (g.ghost === 'evil') for (const o of them.values()) if (!o.dead && !o.gone) dot(o.x, o.y, g.roles[o.s] === 'hollow' ? 'bad' : 'who', 0.9);
+    for (const q of heard) if (now() < q.until) dot(q.x, q.y, 'who', 1);
     dot(me.x, me.y, 'me', 1.1);
     if (pickRoom) s.querySelectorAll('.r').forEach((r) => r.addEventListener('click', () => pickRoom(+r.dataset.i)));
     return s;
@@ -334,9 +353,9 @@ export function mount(ctx, first) {
   function atlas(curse) {
     shutMap(); let kind = 'doors';
     const close = h('button.icon', { 'aria-label': 'Close', onclick: () => shutMap() }, icon('close')), body = h('div.hw-mapb');
-    const draw = () => fill(body, plan(curse && ((i) => { act({ a: 'curse', k: kind, to: i }); shutMap(); })), curse ? [h('p', null, kind === 'doors' ? 'Tap a room to lock its doors' : 'Tap a room, everybody in it hears a ghost'), h('div.hw-curses', null, h('button.btn', { cls: kind === 'doors' ? 'on' : '', onclick: () => { kind = 'doors'; draw(); } }, icon('lock'), 'Lock doors'), h('button.btn', { cls: kind === 'knock' ? 'on' : '', onclick: () => { kind = 'knock'; draw(); } }, icon('knock'), 'False knock'), h('button.btn.red', { onclick: () => { act({ a: 'curse', k: 'dark' }); shutMap(); } }, icon('off'), 'Lights out'), h('button.btn.red', { onclick: () => { act({ a: 'curse', k: 'cold' }); shutMap(); } }, icon('cold'), 'Freeze'))]
-      : h('p', null, g.jobs.some((j) => !j.ok) ? 'The gold signs are your work' : 'Your work is done, help to find the Hollow'));
-    draw(); map = h('div.hw-map', { onclick: (e) => { if (e.target === map) shutMap(); } }, h('div.hw-mapc', { cls: curse ? 'foe' : '' }, h('div.hj-top', null, h('b', null, curse ? 'Pick a curse' : 'The hotel'), close), body)); root.append(map); buzz('tick');
+    const draw = () => fill(body, plan(curse && ((i) => { act(curse === 'thud' ? { a: 'haunt', k: 'knock', i } : { a: 'curse', k: kind, to: i }); shutMap(); })), curse === 'thud' ? h('p', null, 'Tap a room. Whoever is near it thinks that somebody falls there') : curse ? [h('p', null, kind === 'doors' ? 'Tap a room to lock its doors' : 'Tap a room. Whoever is near it thinks that somebody falls there'), h('div.hw-curses', null, h('button.btn', { cls: kind === 'doors' ? 'on' : '', onclick: () => { kind = 'doors'; draw(); } }, icon('lock'), 'Lock doors'), h('button.btn', { cls: kind === 'knock' ? 'on' : '', onclick: () => { kind = 'knock'; draw(); } }, icon('knock'), 'False thud'), h('button.btn.red', { onclick: () => { act({ a: 'curse', k: 'dark' }); shutMap(); } }, icon('off'), 'Lights out'), h('button.btn.red', { onclick: () => { act({ a: 'curse', k: 'cold' }); shutMap(); } }, icon('cold'), 'Freeze'))]
+      : h('p', null, g.ghost ? (g.ghost === 'evil' ? 'Red is Hollow, the others are guests' : 'You see nobody, but you can repair what breaks') : g.jobs.some((j) => !j.ok) ? 'The gold signs are your work' : 'Your work is done, help to find the Hollow'));
+    draw(); map = h('div.hw-map', { onclick: (e) => { if (e.target === map) shutMap(); } }, h('div.hw-mapc', { cls: curse ? 'foe' : '' }, h('div.hj-top', null, h('b', null, curse === 'thud' ? 'A false thud' : curse ? 'Pick a curse' : 'The hotel'), close), body)); root.append(map); buzz('tick');
   }
   const shutMap = () => { map?.remove(); map = null; };
 
@@ -348,15 +367,18 @@ export function mount(ctx, first) {
   function jobs() {
     const hunt = g.opts.hunt, foe = g.role === 'hollow'; bar.style.width = `${g.done * 100}%`; pct.textContent = hunt ? `${g.roles.filter((r) => r !== 'hollow').length} still human` : `Work ${Math.round(g.done * 100)}%`;
     jobsBox.hidden = seat < 0 || !['roam', 'hide'].includes(g.phase); jobsBox.classList.toggle('foe', foe && !g.dead);
+    jobsBox.classList.toggle('foe', (foe && !g.dead) || g.ghost === 'evil');
+    if (g.ghost) { const pack = g.roles.map((r, s) => (r === 'hollow' && s !== seat && g.alive[s] ? name(s) : '')).filter(Boolean); return fill(jobsBox, ...(g.ghost === 'evil' ? [h('b', null, 'You are an evil ghost'), h('span', null, pack.length ? `Make ${pack.join(' and ')} win` : 'Make the Hollow win'), h('small', null, g.secret ? 'Nobody knows that you are gone. Talk as if you were alive' : 'They know that you are gone. Blame the wrong people')] : [h('b', null, 'You are out'), h('span', null, 'You are still with the guests'), h('small', null, 'Repair lights and valves for them')])); }
     const ok = g.jobs.filter((j) => j.ok).length;
-    fill(jobsBox, h('b', null, g.dead ? 'You are a ghost' : foe ? (hunt ? 'Catch everybody' : 'Pretend to work') : hunt ? 'Run. Work brings dawn closer' : `Your work ${ok} of ${g.jobs.length}`), !(hunt && foe) && (wide ? g.jobs : g.jobs.filter((j) => !j.ok).sort((a, b) => dist(JOBS[a.j]) - dist(JOBS[b.j])).slice(0, 2)).map((j) => { const q = JOBS[j.j]; return h('span', { cls: j.ok ? 'ok' : '' }, `${ROOMS.find((r) => r.id === q.room).name}: ${q.name}`); }), !(hunt && foe) && g.jobs.length > 2 && h('small', null, wide ? 'Show less' : 'Show all'));
+    fill(jobsBox, h('b', null, foe ? (hunt ? 'Catch everybody' : 'Pretend to work') : hunt ? 'Run. Work brings dawn closer' : `Your work ${ok} of ${g.jobs.length}`), !(hunt && foe) && (wide ? g.jobs : g.jobs.filter((j) => !j.ok).sort((a, b) => dist(JOBS[a.j]) - dist(JOBS[b.j])).slice(0, 2)).map((j) => { const q = JOBS[j.j]; return h('span', { cls: j.ok ? 'ok' : '' }, `${ROOMS.find((r) => r.id === q.room).name}: ${q.name}`); }), !(hunt && foe) && g.jobs.length > 2 && h('small', null, wide ? 'Show less' : 'Show all'));
   }
   function second() { // ten times a second: clocks and buttons
     if (!alive || !root.isConnected) { hum(0); return; } setTimeout(second, 100); hum(g.over ? 0 : g.dark || g.cold ? 0.8 : 0.35);
     const n = left(g.night); time.textContent = ['roam', 'hide'].includes(g.phase) ? clock(n) : ''; time.classList.toggle('low', n < 60000);
     const t = left(g.left), cd = veil.querySelector('[data-t]'); if (cd) { cd.textContent = Math.ceil(t / 1000); const b = veil.querySelector('.hm-line i'); if (b) b.style.width = `${Math.min(100, (t / (+b.dataset.of || 1)) * 100)}%`; }
     if (g.cold && !g.over) alarm.replaceChildren(icon('cold'), h('span', null, `The hotel is freezing: ${Math.ceil(left(g.cold.left) / 1000)}`), h('small', null, `Open both valves: ${VALVES.map((q, i) => `${ROOMS.find((r) => r.id === q.room).name}${g.cold.ok[i] ? ' is open' : ''}`).join(', ')}`)); else if (g.dark && !g.over) alarm.replaceChildren(icon('off'), h('span', null, 'The lights are out'), h('small', null, 'Turn them on in the Power room')); else if (g.phase === 'hide') alarm.replaceChildren(icon('claw'), h('span', null, `${g.role === 'hollow' ? 'You wake up in' : 'Run and hide'} ${Math.ceil(left(g.left) / 1000)}`)); else alarm.replaceChildren();
-    alarm.classList.toggle('foe', g.role === 'hollow' && !g.dead);
+    alarm.classList.toggle('foe', (g.role === 'hollow' && !g.dead) || g.ghost === 'evil');
+    if (boo > now() && now() - heart > 430) { heart = now(); sfx('heart'); buzz('light'); }
     if (!wide && ++beat % 15 === 0) jobs();
     buttons();
     if (g.opts.hunt && g.phase === 'roam' && g.role !== 'hollow' && !g.over) { let low = 99; for (const o of them.values()) if (o.foe && !o.gone) low = Math.min(low, dist(o)); if (low < 7 && now() - heart > 380 + low * 90) { heart = now(); sfx('heart'); buzz('light'); } }
@@ -365,7 +387,7 @@ export function mount(ctx, first) {
   function role() {
     const r = seat < 0 ? null : g.role, [title, text, pic] = ROLE[r] || ['Watching', 'You watch this night. Sit down in the next one.', 'guest'], hunt = g.opts.hunt, pack = r === 'hollow' ? g.roles.map((x, s) => (x === 'hollow' && s !== seat ? s : -1)).filter((s) => s >= 0) : [];
     veil.className = `hw-over role ${r === 'hollow' ? 'foe' : ''}`; const count = g.opts.hunt ? 0 : (g.n >= 9 ? 2 : 1) + (g.opts.more && g.n >= 7 ? 1 : 0);
-    fill(veil, scene(pic), h('div.hw-small', null, 'You are'), h('h1', null, title), h('p', null, hunt ? (r === 'hollow' ? 'Catch the guests. Everybody you catch hunts with you.' : 'Run, hide, slam doors. Whoever is caught hunts too. Last until dawn.') : text), pack.length ? h('div.hw-pack', null, h('span', null, 'With you'), pack.map((s) => h('div', null, ava(v.seats[s], 34), h('b', null, v.seats[s].name)))) : count ? h('div.hw-small', null, `${count === 1 ? 'One of you is' : `${count} of you are`} Hollow`) : '');
+    fill(veil, scene(pic), h('div.hw-small', null, 'You are'), h('h1', null, title), h('p', null, hunt ? (r === 'hollow' ? 'Catch the guests. Everybody you catch hunts with you.' : 'Run, hide, slam doors. Whoever is caught hunts too. Last until dawn.') : text), pack.length ? h('div.hw-pack', null, h('span', null, 'With you'), pack.map((s) => h('div', null, ava(v.seats[s], 34), h('b', null, v.seats[s].name)))) : count ? h('div.hw-small', null, `${count === 1 ? 'One of you is' : `${count} of you are`} Hollow`) : '', !hunt && seat >= 0 && r !== 'hollow' && h('div.hw-small', null, 'Whoever is taken comes back as an evil ghost and lies for the Hollow'));
   }
 
   // ---------------------------------------------------------------- the meeting
@@ -374,32 +396,32 @@ export function mount(ctx, first) {
   function meeting() {
     const m = g.meet || {}, vote = g.phase === 'vote', can = vote && seat >= 0 && !g.dead && g.mine == null, n = v.seats.length;
     if (!field) {
-      field = h('input', { placeholder: g.dead ? 'Talk to the other ghosts' : 'Say something', maxlength: 200, enterkeyhint: 'send', autocomplete: 'off', onkeydown: (e) => { if (e.key === 'Enter') speak(); } }); talkBox = h('div.hm-talk'); talked = -1;
+      field = h('input', { placeholder: 'Say something', maxlength: 200, enterkeyhint: 'send', autocomplete: 'off', onkeydown: (e) => { if (e.key === 'Enter') speak(); } }); talkBox = h('div.hm-talk'); talked = -1;
     }
-    const speak = (t) => { const s = (t || field.value).trim(); if (s) { ctx.send({ t: 'chat', text: s }); if (!t) field.value = ''; } };
-    const key = JSON.stringify([g.phase, g.voted, g.mine, pickOf, g.dead, v.seats.map((s) => s.left)]);
+    const speak = (t) => { const s = (t || field.value).trim(); if (s) { ctx.send({ t: 'chat', text: s, ...(own && g.evil ? { own: true } : {}) }); if (!t) field.value = ''; } };
+    const key = JSON.stringify([g.phase, g.voted, g.mine, pickOf, g.dead, own, v.seats.map((s) => s.left)]);
     if (key !== drawn) {
       drawn = key; const total = vote ? (v.time || 45) * 1000 : 11000, kept = talkBox.scrollTop, focus = document.activeElement === field;
       const title = m.body != null ? [h('b', null, `${name(m.by)} found ${name(m.body) === 'You' ? 'your body' : name(m.body)}`), h('span', null, `${m.room}, taken about ${m.ago} ${m.ago === 1 ? 'second' : 'seconds'} ago`)] : [h('b', null, `${name(m.by)} rang the bell`), h('span', null, m.gone?.length ? 'Look who is missing' : 'Everybody is here')];
-      veil.className = `hw-over meet${n > 8 ? ' many' : ''}`; const word = (p, s, out) => (out ? (m.gone?.includes(s) ? 'Taken' : 'Gone') : g.roles[s] === 'hollow' ? 'Hollow' : g.voted[s] ? 'Voted' : vote ? 'Thinking' : 'Here');
+      veil.className = `hw-over meet${n > 8 ? ' many' : ''}`; const word = (p, s, out) => (out ? (g.outs?.includes(s) ? 'Voted out' : 'Evil ghost') : g.roles[s] === 'hollow' ? 'Hollow' : g.voted[s] ? 'Voted' : vote ? 'Thinking' : 'Here');
       fill(veil, h('div.hm-head', null, h('div.grow', null, title), h('div.hm-clock', { cls: vote ? 'vote' : '' }, h('b', { 'data-t': '' }, Math.ceil(left(g.left) / 1000)), h('span', null, vote ? 'Vote' : 'Talk'))), h('div.hm-line', null, h('i', { 'data-of': total })),
         h('div.hm-grid', { cls: n < 7 ? 'few' : '' }, v.seats.map((p, s) => { const out = !g.alive[s]; return h('button.hm-p', { cls: `${out ? 'out' : ''} ${pickOf === s ? 'on' : ''} ${g.mine === s ? 'my' : ''}`, style: { '--pc': PC[s] }, disabled: out || !can, 'data-s': s, onclick: () => { pickOf = pickOf === s ? null : s; buzz('tick'); meeting(); } }, (faces[s] ||= bust(s)), h('div', null, h('b.cut', null, s === seat ? 'You' : p.name), h('span', null, word(p, s, out))), g.voted[s] && !out && icon('check')); })),
         talkBox, seat >= 0 && !g.dead && h('div.hm-chips', null, ['Where was it?', `I was in the ${ROOMS[Math.floor(Math.random() * ROOMS.length)].name}`, pickOf != null && pickOf !== seat ? `It is ${v.seats[pickOf].name}` : 'I did not see anything', 'Skip this one'].map((t, i) => h('button', { onclick: () => speak(i === 1 ? `I was in the ${me.last || 'Lobby'}` : t) }, i === 1 ? `I was in the ${me.last || 'Lobby'}` : t))),
-        seat >= 0 && h('div.hm-say', null, field, h('button.icon', { 'aria-label': 'Send', onclick: () => speak() }, icon('send'))),
-        h('div.hm-foot', null, seat < 0 || g.dead ? h('p', null, g.dead ? 'Ghosts can not vote, but they can talk to each other' : 'You are watching') : !vote ? h('p', null, 'Talk first, the vote comes in a moment') : g.mine != null ? h('p', null, g.mine < 0 ? 'You skipped' : `You voted for ${name(g.mine)}`) : [h('button.btn', { onclick: () => act({ a: 'vote', to: -1 }) }, 'Skip'), h('button.btn.red', { disabled: pickOf == null, onclick: () => act({ a: 'vote', to: pickOf }) }, pickOf == null ? 'Tap a name' : `Vote ${name(pickOf) === 'You' ? 'yourself' : name(pickOf)}`)]));
+        seat >= 0 && h('div.hm-say', null, g.evil && h('button.hm-own', { cls: own ? 'on' : '', 'aria-pressed': String(own), onclick: () => { own = !own; buzz('tick'); meeting(); } }, icon(own ? 'lock' : 'say'), own ? 'Hollow only' : 'Everybody'), field, h('button.icon', { 'aria-label': 'Send', onclick: () => speak() }, icon('send'))),
+        h('div.hm-foot', null, seat < 0 || g.dead ? h('p', null, g.ghost === 'evil' ? 'Ghosts can not vote. Talk them into the wrong one' : g.dead ? 'You can not vote any more, but you can talk' : 'You are watching') : !vote ? h('p', null, 'Talk first, the vote comes in a moment') : g.mine != null ? h('p', null, g.mine < 0 ? 'You skipped' : `You voted for ${name(g.mine)}`) : [h('button.btn', { onclick: () => act({ a: 'vote', to: -1 }) }, 'Skip'), h('button.btn.red', { disabled: pickOf == null, onclick: () => act({ a: 'vote', to: pickOf }) }, pickOf == null ? 'Tap a name' : `Vote ${name(pickOf) === 'You' ? 'yourself' : name(pickOf)}`)]));
       talkBox.scrollTop = kept; if (focus) field.focus();
     }
-    if (g.talk.length !== talked) { talked = g.talk.length; fill(talkBox, g.talk.length ? g.talk.map((t) => h('div.hm-t', { cls: `${t.ghost ? 'gh' : ''} ${t.s === seat ? 'my' : ''}`, style: { '--pc': PC[t.s] } }, h('b', null, t.s === seat ? 'You' : v.seats[t.s]?.name), h('span', null, t.text))) : h('p', null, 'Who was where? Write it here, or talk in your voice chat')); talkBox.scrollTop = 1e6; }
+    if (g.talk.length !== talked) { talked = g.talk.length; fill(talkBox, g.talk.length ? g.talk.map((t) => h('div.hm-t', { cls: `${t.ghost ? 'gh' : ''} ${t.side ? 'own' : ''} ${t.s === seat ? 'my' : ''}`, style: { '--pc': PC[t.s] } }, h('b', null, t.s === seat ? 'You' : v.seats[t.s]?.name, t.side && h('i', null, ' to the Hollow')), h('span', null, t.text))) : h('p', null, 'Who was where? Write it here, or talk in your voice chat')); talkBox.scrollTop = 1e6; }
   }
   function verdict() {
     const o = g.out, s = o.s, votes = g.votes || [], who = (x) => votes.map((q, i) => (q === x ? i : -1)).filter((i) => i >= 0);
     veil.className = `hw-over out${o.hollow ? ' foe' : ''}`; const rows = [...new Set(votes.filter((x) => x != null))].sort((a, b) => who(b).length - who(a).length);
-    fill(veil, s >= 0 ? (o.hollow ? scene('hollow') : bust(s, '.hw-bust')) : h('div.hw-none', null, icon('skip')), h('h1', null, s < 0 ? (o.tie ? 'It is a tie' : 'Nobody goes') : `${name(s)} ${s === seat ? 'are' : 'is'} out`), h('p', null, s < 0 ? 'The night goes on' : o.hollow == null ? 'Nobody knows if it was right' : o.hollow ? 'Nobody was left behind that face' : 'That was a real guest'), o.left != null && h('div.hw-small', null, o.left === 0 ? 'No Hollow is left' : `${o.left} Hollow ${o.left === 1 ? 'is' : 'are'} still here`),
+    fill(veil, s >= 0 ? (o.hollow ? scene('hollow') : bust(s, '.hw-bust')) : h('div.hw-none', null, icon('skip')), h('h1', null, s < 0 ? (o.tie ? 'It is a tie' : 'Nobody goes') : `${name(s)} ${s === seat ? 'are' : 'is'} out`), h('p', null, s < 0 ? 'The night goes on' : o.hollow == null ? 'Nobody knows if it was right' : o.hollow ? 'Nobody was left behind that face' : s === seat ? 'You stay with the guests. You can still repair what breaks' : 'That was a real guest'), s === seat && o.hollow && o.left > 0 && h('div.hw-small', null, 'You haunt on as an evil ghost'), o.left != null && h('div.hw-small', null, o.left === 0 ? 'No Hollow is left' : `${o.left} Hollow ${o.left === 1 ? 'is' : 'are'} still here`),
       h('div.hw-votes', null, rows.map((x) => h('div', null, h('b.cut', null, x < 0 ? 'Skip' : name(x)), h('span', null, who(x).map((i) => ava(v.seats[i], 24)))))));
   }
   async function taken(e) { // the last thing one sees
     shake = 700; flash = 500; sfx('scream'); buzz('error'); veil.className = 'hw-over taken'; fill(veil, scene('taken'), h('h1', null, 'Taken'), h('p', null, `${v.seats[e.s].name} is Hollow`)); await wait(1900); if (!veil.classList.contains('taken')) return;
-    veil.className = 'hw-over taken after'; fill(veil, scene('ghost'), h('h1', null, 'You are a ghost now'), h('p', null, 'Walk through walls, finish your work, and knock to warn the others.')); await wait(4600); if (veil.classList.contains('after')) { veil.className = 'hw-over'; fill(veil); }
+    veil.className = 'hw-over taken after'; fill(veil, scene('ghost'), h('h1', null, 'You are an evil ghost now'), h('p', null, `Make ${v.seats[e.s].name} win, you win together.`), h('p', null, 'Nobody knows yet that you are gone. Keep talking in the voice chat as if you were alive, and lie.')); veil.firstChild.classList.add('wraith'); await wait(6500); if (veil.classList.contains('after')) { veil.className = 'hw-over'; fill(veil); }
   }
 
   // ---------------------------------------------------------------- news from the server
@@ -415,7 +437,7 @@ export function mount(ctx, first) {
   function news(e) {
     const it = e.e, foe = g.role === 'hollow';
     if (it === 'start') sfx('night');
-    else if (it === 'roam') { sfx('roam'); if (seat >= 0) say(g.opts.hunt ? (foe ? 'Catch them' : 'They are coming') : g.dead ? 'Finish your work, ghosts count too' : foe ? 'Get somebody alone, then take them' : `${HAND}. Follow the gold arrow`, 5200, 'walk'); }
+    else if (it === 'roam') { sfx('roam'); if (seat >= 0) say(g.opts.hunt ? (foe ? 'Catch them' : 'They are coming') : g.ghost === 'evil' ? 'Haunt the guests. Fly close to one and pick a power' : g.dead ? 'You are out, but still with the guests. Repair what breaks' : foe ? 'Get somebody alone, then take them' : `${HAND}. Follow the gold arrow`, 5200, 'walk'); }
     else if (it === 'hide') { sfx('roam'); if (seat >= 0 && !foe) say(`${HAND}. Hide`, 5000, 'walk'); }
     else if (it === 'take') { if (e.to === seat) { sfx('take'); buzz('error'); card?.shut(); shutMap(); taken(e); } else if (e.s === seat) { sfx('take'); buzz('heavy'); flash = 260; say(`${v.seats[e.to].name} is taken. Walk away`); } else { sfx('take'); buzz('error'); flash = 300; shake = 400; say(`${v.seats[e.s].name} took ${v.seats[e.to].name}. Report it`, 5000, 'bad'); } }
     else if (it === 'turn') { sfx(e.to === seat || e.s === seat ? 'take' : 'curse'); if (e.to === seat) { flash = 500; shake = 500; buzz('error'); card?.shut(); say('You are Hollow now. Hunt with them', 4000, 'bad'); } else say(`${v.seats[e.to].name} is caught`, 2200, 'bad'); }
@@ -424,8 +446,15 @@ export function mount(ctx, first) {
     else if (it === 'out') { sfx(e.hollow ? 'win' : 'door'); buzz('medium'); }
     else if (it === 'job') { sfx('item'); if (g.jobs.every((j) => j.ok)) say('All your work is done', 3000); else say('Done', 1200); }
     else if (it === 'dark') { sfx('curse'); buzz('warning'); } else if (it === 'cold') { sfx('curse'); buzz('error'); } else if (it === 'lit' || it === 'warm') { sfx('ladder'); say(it === 'lit' ? 'The light is back' : 'It is warm again'); } else if (it === 'valve') sfx('valve');
-    else if (it === 'doors') { sfx('door'); if (foe || roomName(me.x, me.y) === ROOMS[e.room].name) say(`${ROOMS[e.room].name} is locked`); } else if (it === 'slam') { if (dist({ x: DOORS[e.i].x + 1, y: DOORS[e.i].y + 1 }) < 8) sfx('door'); }
-    else if (it === 'knock') { sfx('knock'); buzz('heavy'); shake = 260; say(`Somebody knocked in the ${ROOMS[e.room].name}. Is it a ghost?`, 4200); }
+    else if (it === 'doors') { sfx('door'); if (foe || roomName(me.x, me.y) === ROOMS[e.room].name) say(`${ROOMS[e.room].name} is locked`); } else if (it === 'slam') { const d = dist({ x: DOORS[e.i].x + 1, y: DOORS[e.i].y + 1 }); if (d < 8) sfx('door'); if (d < 5 && !g.opts.hunt && !g.dead) say('A door slams by itself', 2000); }
+    else if (it === 'thud') { sfx('knock'); buzz('heavy'); shake = 220; heard = [...heard.filter((q) => now() < q.until), { x: e.x, y: e.y, until: now() + 8000 }]; say(`A thud: ${e.name}. Somebody fell, or a ghost lies`, 4200); }
+    else if (it === 'boo') { boo = now() + 5000; flash = 220; shake = 500; sfx('scream'); buzz('error'); card?.shut(); say('Something is right behind you', 3000, 'bad'); }
+    else if (it === 'flick') { blink = now() + 5000; blinkAt = e.room; if (ROOMS[e.room] === roomAt(me.x, me.y)) { sfx('curse'); buzz('light'); } if (e.s === seat) say(`The lights in the ${ROOMS[e.room].name} blink`, 2000); }
+    else if (it === 'jam') { jams = [...jams.filter((q) => now() < q.until), { i: e.i, until: now() + 9000 }]; sfx('door'); if (card && atJob === e.i && !foe) { card.shut(); buzz('warning'); say('It jumps out of your hands. Wait a moment', 2600, 'bad'); } else if (g.ghost === 'evil' && dist(JOBS[e.i]) < 4) say('It will not hold still for a while', 1800); }
+    else if (it === 'steps' || it === 'scare' || it === 'mark' || it === 'fake' || it === 'gain') { // only the Hollow and their ghosts hear of these
+      const who = e.to != null ? v.seats[e.to].name : '', by = e.s === seat; if (by || it === 'mark' || it === 'gain') sfx(it === 'gain' ? 'curse' : 'relay');
+      if (it === 'gain') say(`${v.seats[e.s].name} took ${who}. ${who} haunts with you now`, 3600); else if (it === 'mark') say(by ? `Every Hollow sees ${who} now` : `A ghost points out ${who}`, 3200); else if (by) say(it === 'steps' ? `Black footprints follow ${who}` : it === 'scare' ? `${who} sees a monster` : `They hear it: ${ROOMS[e.room].name}`, 2400); else if (!g.dead && it !== 'scare') say(it === 'steps' ? `A ghost puts footprints behind ${who}` : `A ghost fakes a thud: ${ROOMS[e.room].name}`, 2800);
+    }
     else if (it === 'glass') sfx('glass'); else if (it === 'end') { card?.shut(); shutMap(); }
   }
   requestAnimationFrame(frame); setTimeout(second, 0);

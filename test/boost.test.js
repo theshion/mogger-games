@@ -103,3 +103,10 @@ test('switched off they play like everybody else and only see where the others a
   R.act(g, 0, { a: 'auto', v: 1 }); assert.deepEqual(R.view(g, 0).ace, ['eyes'], 'Auto plays without it'); R.act(g, 0, { a: 'auto', v: 0 }); assert.deepEqual(R.view(g, 0).ace, ['eyes']);
   const solo = field([0]); R.act(solo.g, 0, { a: 'plain', v: 1 }); const t = fight(null, 0), y = (() => { const t0 = solo.g.q; for (let i = 0; i < 400 && solo.g.st[1] === 0; i++) { solo.shoot(0); solo.tick(); } return solo.g.q - t0; })(); assert.ok(Math.abs(t - y) < 0.3, `${y} against ${t}`);
 });
+
+test('switched off, health, harm, healing, cards, speed and the storm are the same as for everybody', () => {
+  const live = (ace) => { const x = alone(field(ace)), { g } = x; if (ace) R.act(g, 0, { a: 'plain', v: 1 }); const out = [g.hp[0], health(g.cards[0]), R.held(g, 0), uses(g.tool[0], g.cards[0], R.boost(g, 0))]; R.harm(g, 0, 30, 1); out.push(g.hp[0]); for (let i = 0; i < 9; i++) { x.tick(20); out.push(g.hp[0]); } R.harm(g, 0, 900, 1); out.push(g.st[0]); return out; };
+  assert.deepEqual(live([0]), live(null)); assert.equal(live([0])[0], 100);
+  const storm = (ace) => { const x = field(ace), { g } = x; if (ace) R.act(g, 0, { a: 'plain', v: 1 }); g.storm = [[0, 500, 500, 1], [999, 500, 500, 0.4]]; x.tick(60); return g.hp[0]; }; assert.equal(storm([0]), storm(null)); assert.ok(storm([0]) < 100);
+  const rnd = rng(5), g = R.create(2, { ...R.modes.classic.opts, talk: 4 }, rnd); g.ace = [0]; g.plain = { 0: true }; let offers = 0; for (let i = 0; i < 60000 && g.r < 2 && !g.over; i++) { R.tick(g, 50, rnd, []); if (g.phase === 'pick' && g.offer[0]) offers++; } assert.ok(offers > 0, 'they pick cards like everybody'); assert.ok(g.cards[0].length < 3);
+});

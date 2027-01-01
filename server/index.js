@@ -107,7 +107,7 @@ const handlers = {
   chat(c, m) {
     if (!c.room || typeof m.text !== 'string' || Date.now() - (c.wrote || 0) < 700) return;
     c.wrote = Date.now();
-    c.room.speak(c.user.uid, m.text);
+    c.room.speak(c.user.uid, m.text, m.own === true);
   },
   back(c) { const s = c.room?.seats[c.room.seatOf(c.user.uid)]; if (s?.auto) { s.auto = false; s.miss = 0; c.room.plan(); c.room.changed(); } },
   again: (c, m) => c.room?.again(m.stay === true),
