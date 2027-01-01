@@ -29,7 +29,7 @@ test('every place in the hotel can be reached', () => {
 test('the picture of the hotel is as big as the hotel', () => {
   const size = (f) => { const b = fs.readFileSync(new URL(`../public/img/${f}.webp`, import.meta.url)); assert.equal(b.toString('latin1', 12, 16), 'VP8 ', f); return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff]; };
   assert.deepEqual(size('hollow-map'), [W * 10, TALL * 10]);
-  for (let i = 0; i * 26 < W; i++) for (let j = 0; j * 24 < TALL; j++) assert.deepEqual(size(`hollow-map${i}${j}`), [Math.min(26, W - i * 26) * 64 + 8, Math.min(24, TALL - j * 24) * 64 + 8]);
+  for (let i = 0; i * 13 < W; i++) for (let j = 0; j * 12 < TALL; j++) assert.deepEqual(size(`hollow-map${i}${j}`), [Math.min(13, W - i * 13) * 96 + 8, Math.min(12, TALL - j * 12) * 96 + 8]);
 });
 
 test('nobody walks through walls, whatever the phone says', () => {

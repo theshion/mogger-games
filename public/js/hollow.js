@@ -6,7 +6,7 @@ import { side } from './wide.js';
 import { work } from './hollowjobs.js';
 
 const PC = ['#a3262b', '#3c5fa8', '#c39237', '#70498c', '#2d8375', '#c27e8f', '#808b38', '#bb5d2a', '#7faac3', '#80593c', '#d5ccb8', '#636c79'];
-const PX = 64, CUT = [26, 24], RISE = 0.806, TAU = Math.PI * 2; // pixels of a tile in the picture, how many tiles one piece of it holds, and how high walls stand
+const PX = 96, CUT = [13, 12], RISE = 0.806, TAU = Math.PI * 2; // pixels of a tile in the picture, how many tiles one piece of it holds, and how high walls stand
 const CW = 128, CH = 176, FEET = 148, ST = 92, STEPS = 8; // one frame of a figure: eight steps, then standing
 const FOE = { w: 176, h: 224, feet: 190 }, BODY = { w: 208, h: 144 }, KIND = (s) => s % 4; // four outfits, twelve colours: no two guests look the same
 const ROLE = {
@@ -23,7 +23,8 @@ const load = (n) => { const i = img(n), end = () => { calm = performance.now() +
 // Everything is fetched while people still wait for the others, what is needed first comes first. Three at a time.
 let early = null; export function preload() {
   early ||= (() => {
-    const four = (f) => [0, 1, 2, 3].flatMap(f), q = ['map', ...four((k) => [`g${k}`, `g${k}-m`]), 'map11', 'foe', 'p-guest', 'p-hollow', 'map01', 'map21', 'map10', 'map12', ...four((k) => [`body${k}`, `body${k}-m`]), 'p-lamp', 'p-medium', 'map00', 'map20', 'map02', 'map22', 'p-taken', 'p-ghost', ...four((k) => [`bust${k}`, `bust${k}-m`])];
+    const near = []; for (let i = 0; i * CUT[0] < W; i++) for (let j = 0; j * CUT[1] < H; j++) near.push([Math.hypot((i + 0.5) * CUT[0] - 29, (j + 0.5) * CUT[1] - 29), `map${i}${j}`]); near.sort((a, b) => a[0] - b[0]).forEach((e, i) => { near[i] = e[1]; }); // from the lobby outwards
+    const four = (f) => [0, 1, 2, 3].flatMap(f), q = ['map', ...four((k) => [`g${k}`, `g${k}-m`]), ...near.slice(0, 6), 'foe', 'p-guest', 'p-hollow', ...near.slice(6, 16), ...four((k) => [`body${k}`, `body${k}-m`]), 'p-lamp', 'p-medium', ...near.slice(16), 'p-taken', 'p-ghost', ...four((k) => [`bust${k}`, `bust${k}-m`])];
     const next = () => { const n = q.shift(); if (!n) return; const i = img(n); if (i.complete) return next(); i.addEventListener('load', next); i.addEventListener('error', () => { if (!i.again) q.push(n); setTimeout(next, 2600); }); }; next(); next(); next(); return true;
   })();
 }
@@ -86,8 +87,8 @@ const GRAIN = () => { if (grain) return grain; const e = document.createElement(
 
 export const wide = true; // on a computer it takes the whole screen
 export function mount(ctx, first) {
-  preload();
-  first.seats.forEach((_, s) => setTimeout(() => load(`g${KIND(s)}`).then(() => load(`g${KIND(s)}-m`)).then(() => paint(`g${KIND(s)}`, PC[s])), 400 + s * 160)); // colour the coats before anybody walks
+  const self = `g${KIND(Math.max(0, first.you))}`; Promise.all([load(self), load(`${self}-m`)]).then(() => { preload(); // the own figure before everything else
+    first.seats.forEach((_, s) => setTimeout(() => load(`g${KIND(s)}`).then(() => load(`g${KIND(s)}-m`)).then(() => paint(`g${KIND(s)}`, PC[s])), 400 + s * 160)); }); // colour the coats before anybody walks
   const cv = h('canvas.hw-view'), c = cv.getContext('2d', { alpha: false }), dark = document.createElement('canvas'), dc = dark.getContext('2d');
   const root = h('div.hw', null, cv), pad = h('div.hw-pad'), knob = h('div.hw-stick', { hidden: true }, h('i')), top = h('div.hw-top'), jobsBox = h('button.hw-jobs', { 'aria-label': 'Your work', onclick: () => { wide = !wide; buzz('tick'); jobs(); } }), acts = h('div.hw-acts'), hint = h('div.hw-hint', { role: 'status' }), veil = h('div.hw-over'), alarm = h('div.hw-alarm', { role: 'status' });
   const film = h('div.hw-film', null, h('i', { style: { backgroundImage: `url(${GRAIN()})` } })); root.append(film, pad, knob, h('div.hw-hud', null, top, alarm, jobsBox), hint, acts, veil); ctx.root.append(root);
@@ -132,11 +133,11 @@ export function mount(ctx, first) {
   root.addEventListener('contextmenu', (e) => e.preventDefault());
 
   // ---------------------------------------------------------------- picture
-  // The hotel is cut into nine pieces, so that a phone never holds all of it. They come when somebody walks near; until then a small, soft picture stands in.
-  const pieces = new Map(), piece = (i, j) => { // unpacked before it is drawn, so that nothing stops for a moment
-    const n = `map${i}${j}`; if (!pieces.has(n)) { pieces.set(n, null); load(n).then((m) => { if (there(m)) pieces.set(n, m); else setTimeout(() => pieces.delete(n), 3000); }); }
+  // The hotel is cut into 36 pieces, so that a phone never holds all of it. They come when somebody walks near; until then a small, soft picture stands in.
+  let coming = 0; const pieces = new Map(), piece = (i, j) => { // unpacked before it is drawn, so that nothing stops for a moment
+    const n = `map${i}${j}`; if (!pieces.has(n) && coming < 2) { coming++; pieces.set(n, null); load(n).then((m) => { coming--; if (there(m)) pieces.set(n, m); else setTimeout(() => pieces.delete(n), 3000); }); }
     return pieces.get(n);
-  };
+  }; // two at a time, so that the figures are not kept waiting
   function ahead(x0, y0, x1, y1) { for (let i = Math.max(0, Math.floor((x0 - 7) / CUT[0])); i * CUT[0] < Math.min(W, x1 + 7); i++) for (let j = Math.max(0, Math.floor((y0 - 7) / CUT[1])); j * CUT[1] < Math.min(H, y1 + 7); j++) piece(i, j); }
   function floor(x, y, w, q, ox, oy) {
     const at = (n) => Math.round((ox + n * S) * dpr), down = (n) => Math.round((oy + n * S) * dpr), k = PX / (S * dpr), L = at(x), T = down(y), R = at(x + w), B = down(y + q);
@@ -205,6 +206,7 @@ export function mount(ctx, first) {
     const eye = seat >= 0 ? me : { x: 29, y: 28.6 }, watch = g.phase === 'meet' || g.phase === 'vote' || g.phase === 'out' || g.phase === 'role' || g.over;
     const k = cam === null ? 1 : 1 - Math.exp(-dt / 110); cam = true; cx += (eye.x - cx) * k; cy += (eye.y - 0.7 - cy) * k; if (Math.hypot(eye.x - cx, eye.y - cy) > 9) { cx = eye.x; cy = eye.y - 0.7; }
     const sh = shake > 0 ? (shake -= dt, Math.sin(t / 18) * shake * 0.012) : 0, ox = VW / 2 - cx * S + sh, oy = VH * 0.5 - cy * S; viewX = ox; viewY = oy;
+    piece(Math.floor(eye.x / CUT[0]), Math.floor(eye.y / CUT[1])); // the ground under one's feet first
     c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#050505'; c.fillRect(0, 0, cv.width, cv.height); c.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
     const x0 = Math.max(0, -ox / S), y0 = Math.max(0, -oy / S), x1 = Math.min(W, (VW - ox) / S), y1 = Math.min(H, (VH - oy) / S);
     floor(x0, y0, x1 - x0, y1 - y0, ox, oy); ahead(x0, y0, x1, y1);
