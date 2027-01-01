@@ -12,6 +12,7 @@ export const LAMP = { // what a lamp gives: colour, strength, how long it is, ho
 export class Build {
   constructor(o, rnd) { // o: the room as tower.js has laid it out
     this.o = o; this.r = rnd; this.w = o.w; this.d = o.d; this.h = o.h; this.things = []; this.boxes = []; this.lamps = []; this.signs = []; this.marks = []; this.windows = []; this.taken = []; this.keep = []; this.fixed = {}; this.look = {}; this.water = 0; this.need = {};
+    this.frames = [o.ein, o.eout].filter(Boolean).map((e) => { const a = e.w / 2 + 0.15, q = 0.4; return [...(e.side === 's' ? [e.at - a, e.at + a, 0, q] : e.side === 'n' ? [e.at - a, e.at + a, this.d - q, this.d] : e.side === 'l' ? [0, q, e.at - a, e.at + a] : [this.w - q, this.w, e.at - a, e.at + a]), e.h + 0.14]; }); // nothing hangs over a door
     for (const e of [o.ein, o.eout]) if (e) { const a = e.w / 2 + 0.3, q = 1.35; this.keep.push(e.side === 's' ? [e.at - a, e.at + a, 0, q] : e.side === 'n' ? [e.at - a, e.at + a, this.d - q, this.d] : e.side === 'l' ? [0, q, e.at - a, e.at + a] : [this.w - q, this.w, e.at - a, e.at + a]); }
   }
   // ---- chance
@@ -33,7 +34,7 @@ export class Build {
   pillar(x, z, s, m, o) { return this.box(x - s / 2, x + s / 2, z - s / 2, z + s / 2, 0, this.h, m, { pillar: 1, ...o }); }
   // ---- things
   size(k, t) { const K = KIND[k]; return t & 1 ? [K.d, K.w] : [K.w, K.d]; }
-  free(r, y0, y1, solid = true, m = 0.015) { if (r[0] < HALF - 0.001 || r[1] > this.w - HALF + 0.001 || r[2] < HALF - 0.001 || r[3] > this.d - HALF + 0.001) return false; for (const q of this.taken) if (q[4] < y1 - 0.01 && q[5] > y0 + 0.01 && over(r, q, m)) return false; if (solid) for (const q of this.keep) if (over(r, q)) return false; return true; }
+  free(r, y0, y1, solid = true, m = 0.015) { if (r[0] < HALF - 0.001 || r[1] > this.w - HALF + 0.001 || r[2] < HALF - 0.001 || r[3] > this.d - HALF + 0.001) return false; for (const q of this.taken) if (q[4] < y1 - 0.01 && q[5] > y0 + 0.01 && over(r, q, m)) return false; if (solid) for (const q of this.keep) if (over(r, q)) return false; for (const q of this.frames) if (y0 < q[4] && over(r, q)) return false; return true; }
   // x, z: its middle. Gives nothing back where there is no room for it
   put(k, x, z, t = 0, o = {}) {
     const K = KIND[k], [w, d] = this.size(k, t), y = o.y ?? (K.wall >= 0.01 ? K.wall : K.ceil ? this.h - K.h : 0), r = [x - w / 2, x + w / 2, z - d / 2, z + d / 2]; if (!o.force && !this.free(r, y, y + K.h, !K.air && y < 1.9, o.m)) return null;

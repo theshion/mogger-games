@@ -99,7 +99,7 @@ def frame(): # the family, as it was
 def frame__dark(): # grandfather sees everything
     bx(0, 0, 0, .44, .54, .036, 'grain', O_, .010, under=True); pict('elder', -.195, .195, .025, .515, .0205, 0); pipe(bend((-.20, .53, .03), (0, -.10, .06), (.20, .53, .03), 12), .017, 'plain', (.94, .60, .14), 6)
 @kind
-def wclock(): knob(0, .18, -.03, .18, .052, 'plain', (.10, .10, .11), 24); knob(0, .18, .02, .166, .003, 'plain', (.95, .94, .88), 24); pict('clock', -.168, .168, .012, .348, .0240, 30)
+def wclock(): bx(0, 0, -.03, .36, .36, .045, 'plain', (.13, .13, .14), .016, 2, under=True); pict('clock', -.160, .160, .020, .340, .0165, 30)
 @kind
 def books():
     t = O_; [bx(s*.465, 0, 0, .03, 1.90, .32, 'grain', t, .004) for s in (-1, 1)]; bx(0, 0, -.15, .90, 1.90, .012, 'grain', shade(t, .7), faces='+z-z'); [bx(0, y, 0, .90, .026, .30, 'grain', t, under=True) for y in (.05, .42, .79, 1.16, 1.53, 1.874)]
@@ -118,7 +118,7 @@ def shoes():
     with size(.14): [shoes_(-.29 + i*.29 + (r.random() - .5)*.05, .075 + j*.31, .02, [(.16, .12, .10), (.62, .18, .16), (.20, .30, .46), (.80, .78, .74), (.38, .24, .14), (.10, .10, .11)][r.integers(6)], (r.random() - .5)*.3, 1.05) for j in range(3) for i in range(3) if r.random() > .18]; shoes_(.20, 1.0, .02, (.70, .34, .20), .3); cy(-.24, 1.0, -.02, .06, .16, 'plain', (.50, .30, .22), 12, .01)
 # ---------------------------------------------------------------- the kitchen
 def base(top=True): # a run of cupboards under a stone top
-    bx(0, .09, -.02, 1.20, .78, .56, 'plain', shade(O_, .8), under=True); bx(0, 0, -.05, 1.16, .10, .48, 'plain', DK); [front(s*.30, .10, .262, .59, .755, 'plain', O_, side=-s) for s in (-1, 1)]
+    bx(0, .09, -.02, 1.20, .78 if top else .59, .56, 'plain', shade(O_, .8), under=True); bx(0, 0, -.05, 1.16, .10, .48, 'plain', DK); [front(s*.30, .10, .262, .59, .755, 'plain', O_, side=-s) for s in (-1, 1)]
     if top:
         with shiny(1): bx(0, .875, 0, 1.22, .035, .62, 'marble', GRAN, .006, under=True)
     bx(0, .91, -.30, 1.22, .01, .02, 'marble', GRAN)

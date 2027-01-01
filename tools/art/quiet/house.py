@@ -384,7 +384,7 @@ def dglass(): # layer 62 is drawn as glass: see things.js
 def ddouble(): # one half of a pair, one metre wide
     t = (.44, .12, .14); bx(.5, .01, 0, .985, 2.13, .050, 'leather', t, .005, under=True)
     for s in (-1, 1):
-        with at(.5, 0, 0, 0 if s > 0 else PI): [knob(-.36 + i*.18, .30 + j*.30, .025, .014, .008, 'metal', GOLD2, 7) for i in range(5) for j in range(6)]; bx(0, .02, .0255, .96, .20, .004, 'metal', GOLD2, .001, under=True); knob(0, 1.62, .025, .13, .012, 'metal', GOLD2, 18); knob(0, 1.62, .037, .105, .002, 'plain', (.12, .14, .14), 18); pipe([((.40 if s > 0 else -.40), .86, .026), ((.40 if s > 0 else -.40), .86, .075), ((.40 if s > 0 else -.40), 1.26, .075), ((.40 if s > 0 else -.40), 1.26, .026)], .014, 'metal', GOLD2, 7)
+        with at(.5, 0, 0, 0 if s > 0 else PI): [knob(-.36 + i*.18, .30 + j*.30, .025, .015, .008, 'metal', GOLD2, 4) for i in range(5) for j in range(6) if not (i == 2 and j == 4)]; bx(0, .02, .0255, .96, .20, .004, 'metal', GOLD2, .001, under=True); knob(0, 1.62, .025, .13, .012, 'metal', GOLD2, 18); knob(0, 1.62, .037, .105, .002, 'plain', (.12, .14, .14), 18); pipe([((.40 if s > 0 else -.40), .86, .026), ((.40 if s > 0 else -.40), .86, .075), ((.40 if s > 0 else -.40), 1.26, .075), ((.40 if s > 0 else -.40), 1.26, .026)], .014, 'metal', GOLD2, 7)
 @kind
 def dshutter(): # rolls up: a curtain of steel laths
     t = (.58, .60, .60); n = 24
