@@ -41,7 +41,7 @@ export const CARDS = [
 const count = (c, k) => (c || []).reduce((n, x) => n + (x === k ? 1 : 0), 0);
 export const have = (c, k) => !!c && c.includes(k);
 // A head start for the accounts named with `./games.sh boost ID`. The server alone knows who has it, and only their own phone is told.
-// All of it is on by itself. Its owner can switch every part off in the settings of the game.
+// It rests until its owner switches it on, in the profile or in the game. Where the others are (SIGHT) is always there. Every other part has its own switch as well.
 export const BOOST = [
   { k: 'gun', name: 'Stronger weapon', about: 'Three times the damage, faster, straight and far, no kick' },
   { k: 'ammo', name: 'Never empty', about: 'You never have to reload' },
@@ -58,6 +58,7 @@ export const BOOST = [
   { k: 'bag', name: 'Every weapon', about: 'Change your weapon and tool in the middle of a round' },
   { k: 'cards', name: 'All cards', about: 'Every card works from the first round on' },
 ];
+export const SIGHT = ['eyes'];
 // more, wide: how far beside somebody a shot still counts, in metres, and for each metre between them. soon: seconds between two grenades, wait: times the wait of the other tools. fog: how much of the storm is left to see.
 export const ACE = { dmg: 3, rate: 1.25, spread: 0.2, kick: 0.2, reach: 2, low: 0.9, more: 0.5, wide: 0.035, hurt: 0.05, rest: 2, heal: 30, rise: 3, move: 1.15, storm: 0.1, soon: 3, wait: 0.25, fog: 0.16 };
 // What a weapon is like in somebody's hands, with their cards. ace: the parts of a head start that are on, or nothing. free: it never runs empty

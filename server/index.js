@@ -50,7 +50,7 @@ const conns = new Set();
 R.hooks.send = (c, m) => { if (c.ws.readyState === 1) c.ws.send(JSON.stringify(m)); };
 const send = R.hooks.send;
 const online = () => new Set([...conns].map((c) => c.user?.uid).filter(Boolean)).size;
-const profile = (u) => ({ key: u.key, name: u.name, xp: u.xp, level: db.level(u.xp), streak: u.streak, best: u.best, hidden: !!u.hidden, quiet: !!u.quiet, coins: u.coins, bag: db.bag(u), daily: db.dailyReady(u), ...db.stats(u.uid), medal: rank.medal(u.uid), trophies: rank.trophies(u.uid), week: rank.home(u.uid), news: rank.news(u) });
+const profile = (u) => ({ key: u.key, name: u.name, xp: u.xp, level: db.level(u.xp), streak: u.streak, best: u.best, hidden: !!u.hidden, quiet: !!u.quiet, boost: cfg.boost.includes(u.uid) ? !!u.boost : undefined, coins: u.coins, bag: db.bag(u), daily: db.dailyReady(u), ...db.stats(u.uid), medal: rank.medal(u.uid), trophies: rank.trophies(u.uid), week: rank.home(u.uid), news: rank.news(u) });
 
 // Open the table a link points to: r_CODE, or g_GAME_CODE from an inline message.
 function openLink(c, start) {
@@ -130,6 +130,7 @@ const handlers = {
   },
   dare(c, m) { const u = db.byKey(String(m.key)); if (u && u.uid !== c.user.uid && Object.hasOwn(GAMES, m.game)) challenge(c, u, m.game); },
   quiet(c, m) { db.setQuiet(c.user.uid, m.on === true); handlers.me(c); },
+  boost(c, m) { if (!cfg.boost.includes(c.user.uid)) return; db.setBoost(c.user.uid, m.on === true); c.room?.boost(c.user.uid, m.on === true); handlers.me(c); }, // in the profile and in the round
   saw(c) { rank.sawNews(c.user.uid); },
   me: (c) => send(c, { t: 'me', me: profile(db.user(c.user.uid)), online: online() }),
   hide(c, m) { db.setHidden(c.user.uid, m.on === true); rank.forget(true); handlers.me(c); },

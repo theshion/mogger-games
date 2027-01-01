@@ -19,7 +19,7 @@ boosted() { # said after every start, so that nobody has to guess
   local ids; if grep -q "^BOOST_IDS=" .env; then ids=$(value BOOST_IDS); else ids=$(value OWNER_ID); fi
   if [ -z "$ids" ]; then say "Boost in No Respawn is off. To turn it on: ./games.sh boost YOUR_ID"; return; fi
   local one list=(); for one in ${ids//,/ }; do list+=("...${one: -4}"); done
-  say "Boost in No Respawn is on for ${list[*]}. In a new match the switch Manual / Auto is under the small map"
+  say "No Respawn: ${list[*]} can switch the boost on and off, in the app under Profile or in the match under the small map. It starts switched off"
 }
 version() { # which version runs, and whether there is a newer one somewhere else: on another branch "Already up to date" is only half the truth
   local here more; here=$(git branch --show-current 2>/dev/null || true); [ -n "$here" ] || return 0

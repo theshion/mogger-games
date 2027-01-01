@@ -37,7 +37,7 @@ test('only their own phone knows about it, and it learns how the others are', ()
 });
 
 test('the accounts come from .env, whoever sits where, and it lasts over a restart', (t) => {
-  assert.deepEqual(cfg.boost, [501, 777000]); const room = new Room({ game: 'respawn', mode: 'classic', host: 500 }), all = [0, 1].map(con); all.forEach((c) => enter(c, room)); room.start(); assert.deepEqual(room.g.ace, [1]); const on = (i) => room.view(all[i].user).g.ace; assert.deepEqual([on(0), on(1)], [undefined, ALL]); room.move(501, { a: 'auto', v: 1 }); assert.equal(room.view(all[1].user).g.robot, true); assert.equal(room.view(all[0].user).g.robot, undefined); room.move(500, { a: 'auto', v: 1 }); assert.equal(room.view(all[0].user).g.robot, undefined); room.move(501, { a: 'kit', c: ['eyes'] }); assert.deepEqual(on(1), ['eyes']); room.move(501, { a: 'kit', c: ALL }); room.move(501, { a: 'auto', v: 0 });
+  assert.deepEqual(cfg.boost, [501, 777000]); const room = new Room({ game: 'respawn', mode: 'classic', host: 500 }), all = [0, 1].map(con); all.forEach((c) => enter(c, room)); assert.equal(db.user(501).boost, 0); room.start(); assert.deepEqual(room.g.ace, [1]); assert.deepEqual(room.view(all[1].user).g.ace, ['eyes'], 'it rests until they want it'); assert.equal(room.view(all[1].user).g.plain, true); assert.equal(room.view(all[0].user).g.plain, undefined); db.setBoost(501, true); room.boost(501, true); room.boost(500, true); assert.equal(room.view(all[1].user).g.plain, undefined); const on = (i) => room.view(all[i].user).g.ace; assert.deepEqual([on(0), on(1)], [undefined, ALL]); room.move(501, { a: 'auto', v: 1 }); assert.equal(room.view(all[1].user).g.robot, true); assert.equal(room.view(all[0].user).g.robot, undefined); room.move(500, { a: 'auto', v: 1 }); assert.equal(room.view(all[0].user).g.robot, undefined); room.move(501, { a: 'kit', c: ['eyes'] }); assert.deepEqual(on(1), ['eyes']); room.move(501, { a: 'kit', c: ALL }); room.move(501, { a: 'auto', v: 0 });
   all.forEach((c) => exit(c, false)); save(); room.still(); clearTimeout(room.timer); rooms.delete(room.code); load(); const r = rooms.get(room.code); t.after(() => r.close()); assert.deepEqual(r.g.ace, [1]);
   const other = new Room({ game: 'last', mode: 'classic', host: 501 }), c = con(1); t.after(() => other.close()); enter(c, other); other.start(); assert.equal(other.g.ace, undefined, 'the other games stay as they are');
 });
@@ -78,8 +78,8 @@ test('another weapon and tool in the middle of a round, for them alone', () => {
 });
 
 test('every part can be switched off by its owner and nobody else, and it rests while the computer plays', () => {
-  const x = field([0]), { g } = x; assert.deepEqual(R.act(g, 1, { a: 'kit', c: ALL }), []); assert.equal(R.view(g, 1).ace, undefined); assert.deepEqual(R.act(g, 0, { a: 'kit', c: ['eyes', 'nonsense'] }), [{ e: 'pick' }]); assert.deepEqual(R.view(g, 0).ace, ['eyes']); assert.equal(R.held(g, 0).dmg, GUNS[0].dmg); assert.deepEqual(R.act(g, 0, { a: 'kit', c: ['eyes'] }), [], 'no news'); assert.deepEqual(R.act(g, 0, { a: 'kit', c: [] }), [{ e: 'pick' }]); assert.deepEqual(R.view(g, 0).ace, []); assert.deepEqual(R.act(g, 0, { a: 'gun', c: 3 }), []);
-  assert.deepEqual(JSON.parse(JSON.stringify(g.kit)), { 0: [] }); R.act(g, 0, { a: 'kit', c: ALL }); assert.equal(R.has(g, 0, 'gun'), true); g.auto[0] = true; assert.equal(R.has(g, 0, 'gun'), false); assert.equal(R.held(g, 0).dmg, GUNS[0].dmg);
+  const x = field([0]), { g } = x; assert.deepEqual(R.act(g, 1, { a: 'kit', c: ALL }), []); assert.equal(R.view(g, 1).ace, undefined); assert.deepEqual(R.act(g, 0, { a: 'kit', c: ['eyes', 'nonsense'] }), [{ e: 'pick' }]); assert.deepEqual(R.view(g, 0).ace, ['eyes']); assert.equal(R.held(g, 0).dmg, GUNS[0].dmg); assert.deepEqual(R.act(g, 0, { a: 'kit', c: ['eyes'] }), [], 'no news'); assert.deepEqual(R.act(g, 0, { a: 'kit', c: [] }), [], 'where the others are is always there'); assert.deepEqual(R.act(g, 0, { a: 'gun', c: 3 }), []);
+  assert.deepEqual(JSON.parse(JSON.stringify(g.kit)), { 0: ['eyes'] }); R.act(g, 0, { a: 'kit', c: ALL.filter((k) => k !== 'cards') }); assert.equal(R.has(g, 0, 'gun'), true); g.auto[0] = true; assert.equal(R.has(g, 0, 'gun'), false); assert.equal(R.held(g, 0).dmg, GUNS[0].dmg);
 });
 
 test('Auto: the computer plays for them, finds everybody and wins against the best, and the switch is theirs alone', () => {
@@ -92,4 +92,14 @@ test('Auto: the computer plays for them, finds everybody and wins against the be
 test('the owner has the head start without being named, until somebody says otherwise', () => {
   const ask = (env) => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', "import { cfg } from './server/config.js'; console.log(JSON.stringify(cfg.boost));"], { cwd: path.join(import.meta.dirname, '..'), env: { PATH: process.env.PATH, ...env } }));
   assert.deepEqual(ask({}), []); assert.deepEqual(ask({ OWNER_ID: '7001' }), [7001]); assert.deepEqual(ask({ OWNER_ID: '7001', BOOST_IDS: '' }), []); assert.deepEqual(ask({ OWNER_ID: '7001', BOOST_IDS: '501,502' }), [501, 502]); assert.deepEqual(ask({ OWNER_ID: '0' }), [], 'computer players have no number');
+});
+
+test('switched off they play like everybody else and only see where the others are, and it comes back in the middle of a round', () => {
+  const x = field([0]), { g } = x; g.cards[0] = ['hard']; R.act(g, 0, { a: 'kit', c: ALL }); assert.deepEqual(R.act(g, 1, { a: 'plain', v: 1 }), [], 'nobody else has a switch');
+  assert.deepEqual(R.act(g, 0, { a: 'plain', v: 1 }), [{ e: 'pick' }]); assert.deepEqual(R.act(g, 0, { a: 'plain', v: 1 }), [], 'no news'); assert.deepEqual(R.view(g, 0).ace, ['eyes']); assert.equal(R.view(g, 0).plain, true); assert.equal(R.view(g, 1).plain, undefined);
+  for (const k of ALL) assert.equal(R.has(g, 0, k), k === 'eyes', k); assert.equal(R.held(g, 0).dmg, arm(0, g.cards[0]).dmg); assert.ok(g.mag[0] <= R.held(g, 0).mag); assert.ok(g.hp[0] > 0);
+  R.harm(g, 0, 40, 1); assert.ok(g.hp[0] <= 60, 'hurt like everybody'); const { p } = R.snap(g, 0), k = p.findIndex((v, i) => i % 8 === 0 && v === 1); assert.equal(p[k + 7], g.hp[1], 'and still sees how the others are');
+  R.act(g, 0, { a: 'plain', v: 0 }); assert.deepEqual(R.view(g, 0).ace, ALL); assert.ok(g.cards[0].length > 10 && g.deck[0], 'the cards are there at once'); R.act(g, 0, { a: 'plain', v: 1 }); assert.deepEqual(g.cards[0].length, g.kept[0].length, 'and the own ones come back');
+  R.act(g, 0, { a: 'auto', v: 1 }); assert.deepEqual(R.view(g, 0).ace, ALL, 'Auto plays with all of it'); R.act(g, 0, { a: 'auto', v: 0 }); assert.deepEqual(R.view(g, 0).ace, ['eyes']);
+  const solo = field([0]); R.act(solo.g, 0, { a: 'plain', v: 1 }); const t = fight(null, 0), y = (() => { const t0 = solo.g.q; for (let i = 0; i < 400 && solo.g.st[1] === 0; i++) { solo.shoot(0); solo.tick(); } return solo.g.q - t0; })(); assert.ok(Math.abs(t - y) < 0.3, `${y} against ${t}`);
 });

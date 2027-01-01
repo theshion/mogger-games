@@ -287,6 +287,7 @@ function meTab() {
     }))],
     h('h2.sec', null, 'Settings'),
     h('div.list', null, h('button.opt', { cls: m.hidden ? 'on' : '', onclick: () => send({ t: 'hide', on: !m.hidden }) }, h('div.grow', null, h('b', null, 'Hide me from ranks'), h('div.small.dim', null, 'Your name and picture stay out of the boards, and you win no trophies')), h('i.sw')),
+      m.boost !== undefined && h('button.opt', { cls: m.boost ? 'on' : '', onclick: () => send({ t: 'boost', on: !m.boost }) }, h('div.grow', null, h('b', null, 'Boost in No Respawn'), h('div.small.dim', null, m.boost ? 'Everything is on. Only you see this' : 'Off. You still see where everybody is, and only you see this')), h('i.sw')),
       h('button.opt', { cls: m.quiet ? 'on' : '', onclick: () => send({ t: 'quiet', on: !m.quiet }) }, h('div.grow', null, h('b', null, 'No messages about ranks'), h('div.small.dim', null, 'No challenges, and the bot does not write when somebody passes you')), h('i.sw'))),
   ];
 }

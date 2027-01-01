@@ -1,7 +1,7 @@
 // No Respawn: rounds with one life in a 3D city, alone or in teams, up to 12. The phones move their own player and say what they hit;
 // the server checks it. Storm, shells, health, rounds and the computer players are decided here.
 import { HALF, PLACES, STARTS } from '../../public/js/respawn/map.js';
-import { World, step, body, tall, eye, meets, fly, way, barrier, arm, ACE, BOOST, uses, health, have, weaker, dice, stormAt, LASTS, GUNS, TOOLS, CARDS, RUN } from '../../public/js/respawn/play.js';
+import { World, step, body, tall, eye, meets, fly, way, barrier, arm, ACE, BOOST, SIGHT, uses, health, have, weaker, dice, stormAt, LASTS, GUNS, TOOLS, CARDS, RUN } from '../../public/js/respawn/play.js';
 import * as bots from './respawnbots.js';
 
 export const min = 1, max = 12, phased = true, live = true, crowd = true, fill = 1, pace = 50, aces = true; // aces: the seats in g.ace have a head start, see BOOST in play.js
@@ -31,7 +31,8 @@ export const all = (g) => g.team.map((_, i) => i), far = (a, b) => Math.hypot(a.
 export const foes = (g, i, j) => i !== j && g.team[i] !== g.team[j], inn = (g, i) => g.st[i] === 0 || g.st[i] === 1, stands = (g, i) => g.st[i] === 0;
 // A head start: the parts of it that are on. It rests while the computer plays for somebody who has gone. g.kit: who has switched something off,
 // g.robot: who lets the computer play for them. That one is better than anybody, has the whole head start and always knows where the others are.
-const FULL = BOOST.map((q) => q.k), kit = (g, i) => (g.ace?.includes(i) ? g.kit?.[i] || FULL : null); export const robot = (g, i) => !!g.robot?.[i] && !!kit(g, i), boost = (g, i) => (g.auto[i] && !robot(g, i) ? null : kit(g, i)), has = (g, i, k) => !!boost(g, i)?.includes(k);
+// g.plain: whose head start rests. That one plays like everybody else and only sees where the others are. Auto always plays with all of it.
+const FULL = BOOST.map((q) => q.k), kit = (g, i) => (!g.ace?.includes(i) ? null : g.plain?.[i] && !g.robot?.[i] ? SIGHT : g.kit?.[i] || FULL); export const robot = (g, i) => !!g.robot?.[i] && !!kit(g, i), boost = (g, i) => (g.auto[i] && !robot(g, i) ? null : kit(g, i)), has = (g, i, k) => !!boost(g, i)?.includes(k);
 export const held = (g, i) => arm(g.gun[i], g.cards[i], boost(g, i)); // the weapon in somebody's hands
 const stays = (g, i) => stands(g, i) || (g.st[i] === 1 && has(g, i, 'rise')); // on their feet, or soon again
 const worlds = new WeakMap();
@@ -84,7 +85,7 @@ export function snap(g, s) {
 }
 const helped = (g, s) => { for (const i of all(g)) if (g.help[i]?.to === s) return Math.round((g.help[i].t / (HELP * (have(g.cards[i], 'medic') ? 0.5 : 1))) * 100); return g.help[s] ? Math.round((g.help[s].t / (HELP * (have(g.cards[s], 'medic') ? 0.5 : 1))) * 100) : 0; };
 export function view(g, you) {
-  return { you, ace: kit(g, you) || undefined, robot: robot(g, you) || undefined, n: g.n, N: g.N, K: g.K, opts: g.opts, phase: g.phase, left: Math.max(0, Math.round(g.until - g.now)), r: g.r, of: g.of, team: g.team, names: all(g).map((i) => nameOf(g, i)), place: g.place, next: nextPlace(g), zone: g.zone || (wide(g) ? ALL : null), storm: g.storm, score: g.score, st: g.st, gun: g.gun, tool: g.tool, cards: g.deck ? g.cards.map((l, i) => (i !== you && g.deck[i] ? ['thick', 'soft'] : l)) : g.cards, offer: you >= 0 ? g.offer[you] : null, took: you >= 0 && g.took[you],
+  return { you, ace: kit(g, you) || undefined, robot: robot(g, you) || undefined, plain: (!!kit(g, you) && !!g.plain?.[you]) || undefined, n: g.n, N: g.N, K: g.K, opts: g.opts, phase: g.phase, left: Math.max(0, Math.round(g.until - g.now)), r: g.r, of: g.of, team: g.team, names: all(g).map((i) => nameOf(g, i)), place: g.place, next: nextPlace(g), zone: g.zone || (wide(g) ? ALL : null), storm: g.storm, score: g.score, st: g.st, gun: g.gun, tool: g.tool, cards: g.deck ? g.cards.map((l, i) => (i !== you && g.deck[i] ? ['thick', 'soft'] : l)) : g.cards, offer: you >= 0 ? g.offer[you] : null, took: you >= 0 && g.took[you],
     rdy: g.rdy, late: late(g), walls: g.walls.map((w) => [w.id, w.x, w.y0, w.z, w.a, w.hp]), smoke: g.smoke.map((s) => [s.x, s.y, s.z, s.r, Math.round((s.until - g.q) * 10) / 10]), box: (g.box || []).filter((q) => q.up).map((q) => [q.n, q.at, q.x, q.y, q.z, q.got]), pair: g.pair, queue: g.queue, stat: g.stat, last: g.last, over: g.over, winner: g.winner, won: g.won, order: g.order, log: g.log };
 }
 const nextPlace = (g) => (wide(g) ? 'city' : g.places[(g.phase === 'board' || g.phase === 'pick' ? g.r + 1 : g.r) % g.places.length]);
@@ -124,8 +125,9 @@ export function walk(g, s, x, y, d, go, m = {}) {
 const late = (g) => (g.phase === 'board' ? all(g).filter((i) => i < g.n && !g.auto[i] && !g.in?.includes(i) && !g.rdy.includes(i)) : []);
 export function act(g, s, m) {
   if (m.a === 'in') { g.in ||= []; if (g.in.includes(s)) return []; g.in.push(s); if (g.phase === 'board') g.until = Math.max(g.until, g.now + LOOK); return [{ e: 'rdy' }]; }
-  if (m.a === 'auto' && kit(g, s) && !!m.v !== robot(g, s)) { (g.robot ||= {})[s] = !!m.v; return [{ e: 'pick' }]; }
-  if (m.a === 'kit' && kit(g, s) && Array.isArray(m.c)) { const on = FULL.filter((k) => m.c.includes(k)); if (on.join() === kit(g, s).join()) return []; (g.kit ||= {})[s] = on; g.uses[s] = uses(g.tool[s], g.cards[s], on).n; return [{ e: 'pick' }]; }
+  if (m.a === 'auto' && kit(g, s) && !!m.v !== robot(g, s)) { (g.robot ||= {})[s] = !!m.v; dress(g, s); return [{ e: 'pick' }]; }
+  if (m.a === 'plain' && kit(g, s) && !!m.v !== !!g.plain?.[s]) { (g.plain ||= {})[s] = !!m.v; dress(g, s); return [{ e: 'pick' }]; }
+  if (m.a === 'kit' && kit(g, s) && Array.isArray(m.c)) { const on = FULL.filter((k) => m.c.includes(k) || SIGHT.includes(k)); if (on.join() === (g.kit?.[s] || FULL).join()) return []; (g.kit ||= {})[s] = on; dress(g, s); return [{ e: 'pick' }]; }
   if (g.phase === 'play' && has(g, s, 'bag') && stands(g, s) && Number.isInteger(m.c)) { // another weapon or tool out of the bag, in the middle of a round
     if (m.a === 'gun' && GUNS[m.c] && m.c !== g.gun[s] && !g.opts.same) { g.gun[s] = m.c; g.mag[s] = held(g, s).mag; g.load[s] = 0; g.heat[s] = Math.min(g.heat[s], 1); return [{ e: 'pick' }]; }
     if (m.a === 'tool' && TOOLS[m.c] && m.c !== g.tool[s]) { g.tool[s] = m.c; g.uses[s] = uses(m.c, g.cards[s], boost(g, s)).n; g.wait[s] = Math.max(g.wait[s], g.q + 0.3); return [{ e: 'pick' }]; }
@@ -245,11 +247,21 @@ export function tick(g, dt, rnd, auto = []) {
   } else if (g.phase === 'crown') { g.over = true; ev.push({ e: 'over' }); }
   return ev;
 }
+// All the cards for a head start, and back to the own ones without it.
+function deal(g, i) {
+  const full = !!kit(g, i)?.includes('cards'); if (full === !!g.deck?.[i]) return full;
+  if (full) { (g.kept ||= {})[i] = g.cards[i]; g.cards[i] = CARDS.filter((k) => !(k.team && g.K === g.N)).map((k) => k.k); g.offer[i] = null; } else g.cards[i] = g.kept?.[i] || [];
+  (g.deck ||= {})[i] = full; return full;
+}
+// The head start was switched on or off in the middle of a match: weapon, tool, cards and health follow at once.
+function dress(g, i) {
+  deal(g, i); const a = held(g, i), u = uses(g.tool[i], g.cards[i], boost(g, i)); g.uses[i] = u.n; g.mag[i] = a.free ? a.mag : Math.min(g.mag[i] ?? a.mag, a.mag); if (a.free) g.load[i] = 0; g.hp[i] = Math.min(g.hp[i], health(g.cards[i]));
+}
 function offers(g, rnd) { // three cards for everybody, four for those who lost the round. None before the first round
   if (g.opts.same) { const k = rnd(GUNS.length); g.gun = g.gun.map(() => k); }
   for (const i of all(g)) {
     g.took[i] = false; g.offer[i] = null; if (i >= g.n) { const [gun, tool] = bots.bag(g, i, rnd); if (!g.opts.same) g.gun[i] = gun; g.tool[i] = tool; }
-    if (kit(g, i)?.includes('cards')) { g.cards[i] = CARDS.filter((k) => !(k.team && g.K === g.N)).map((k) => k.k); (g.deck ||= {})[i] = true; continue; } if (g.deck?.[i]) { g.deck[i] = false; g.cards[i] = []; } // a head start: all of them, nothing to choose
+    if (deal(g, i)) continue; // a head start: all of them, nothing to choose
     if (g.r < 0 || g.opts.plain) continue; const pool = CARDS.filter((k) => (k.more ? g.cards[i].filter((q) => q === k.k).length < 3 : !have(g.cards[i], k.k)) && !(k.team && g.K === g.N)), o = [], n = g.last && g.last.team !== g.team[i] && !g.opts.solo ? 4 : 3;
     while (o.length < n && pool.length) o.push(pool.splice(rnd(pool.length), 1)[0].k); g.offer[i] = o;
   }

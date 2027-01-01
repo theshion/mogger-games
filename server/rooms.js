@@ -134,7 +134,7 @@ export class Room {
     this.phase = 'play'; this.result = null; this.round++;
     this.g = this.G.create(n, this.G.phased ? { ...this.opts, talk: this.time, ...(this.cpu ? { cpu: this.cpu, ...(this.random || sides.now(this).alone ? {} : { sides: this.seats.map((s) => s.side) }) } : {}), ...(this.G.wire && this.seats.some((s) => s.chat) ? { chat: true } : {}) } : this.opts, rnd, this.G.phased && !this.opts.fair ? this.seats.map((s) => (s.uid ? db.gear(s.uid) : [])) : []);
     if (this.G.live) this.g.names = this.seats.map((s) => s.name);
-    if (this.G.aces && cfg.boost.length) this.g.ace = this.seats.flatMap((s, i) => (cfg.boost.includes(s.uid) ? [i] : []));
+    if (this.G.aces && cfg.boost.length) { this.g.ace = this.seats.flatMap((s, i) => (cfg.boost.includes(s.uid) ? [i] : [])); for (const i of this.g.ace) if (!db.user(this.seats[i].uid).boost) (this.g.plain ||= {})[i] = true; }
     this.step = null; this.settle();
     this.plan(1200);
     this.changed([{ e: 'start' }]);
@@ -149,6 +149,8 @@ export class Room {
     this.apply(s, { a, c, k, to, i, v, ...(say ? { u: true } : {}) });
     this.seats[s].miss = 0; this.seats[s].auto = false;
   }
+  // The head start of an account goes on or off, also in the middle of a round.
+  boost(uid, on) { const s = this.seatOf(uid); if (this.phase === 'play' && this.G.aces && s >= 0) this.apply(s, { a: 'plain', v: on ? 0 : 1 }); }
   // Words in a game that has them. In a group the town talks in the group itself.
   speak(uid, text) {
     const s = this.seatOf(uid);

@@ -15,7 +15,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
 `);
 const has = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name)); // columns that came later
-for (const [name, type] of [['coins', 'INTEGER DEFAULT 0'], ['daily', 'INTEGER DEFAULT 0'], ['bag', 'TEXT'], ['saw', 'INTEGER DEFAULT 0'], ['quiet', 'INTEGER DEFAULT 0'], ['told', 'INTEGER DEFAULT 0']]) if (!has.has(name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${type}`);
+for (const [name, type] of [['coins', 'INTEGER DEFAULT 0'], ['daily', 'INTEGER DEFAULT 0'], ['bag', 'TEXT'], ['saw', 'INTEGER DEFAULT 0'], ['quiet', 'INTEGER DEFAULT 0'], ['told', 'INTEGER DEFAULT 0'], ['boost', 'INTEGER DEFAULT 0']]) if (!has.has(name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${type}`);
 // pts: the XP that counts for the ranks, nothing if nobody else could win. beat: how many people finished behind. match: the same number for everybody who was at the table.
 if (!db.prepare('PRAGMA table_info(results)').all().some((c) => c.name === 'pts')) db.exec(`BEGIN;
   ALTER TABLE results ADD COLUMN pts INTEGER; ALTER TABLE results ADD COLUMN beat INTEGER; ALTER TABLE results ADD COLUMN match INTEGER;
@@ -45,6 +45,7 @@ export function login(u) {
 export const user = (uid) => q('SELECT * FROM users WHERE uid=?').get(uid);
 export const byKey = (key) => q('SELECT * FROM users WHERE key=?').get(key);
 export const setHidden = (uid, on) => q('UPDATE users SET hidden=? WHERE uid=?').run(on ? 1 : 0, uid);
+export const setBoost = (uid, on) => q('UPDATE users SET boost=? WHERE uid=?').run(on ? 1 : 0, uid); // the head start in No Respawn, for accounts in BOOST_IDS
 export const setQuiet = (uid, on) => q('UPDATE users SET quiet=? WHERE uid=?').run(on ? 1 : 0, uid); // no private messages about ranks and challenges
 
 // A level needs a bit more each time: 100, 200, 300...
