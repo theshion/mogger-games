@@ -42,7 +42,7 @@ export function headline(g) {
 export function why(g) {
   const d = front(g), last = g.last; if (g.mode === 'endless') return d > (g.best || 0) && d > 5 ? 'A new best for this group' : g.best ? `The best of this group is ${g.best}` : 'The night goes on without you'; if (g.mode === 'hunt') return g.won === 'zombies' ? `Nobody human was left at door ${d}` : 'The helicopter is in the air'; if (out(g)) return out(g) === g.N ? 'The sun is coming up over Shanti Heights' : 'The helicopter could not wait any longer'; return g.why === 'time' ? 'The night is over and the gates stay locked' : g.why === 'missed' ? 'The helicopter left without you' : `The neighbours got you at door ${d} of ${last}`;
 }
-export function score(g, i) { const s = g.stat?.[i], c = crew(g)[i]; if (!s || !c) return ''; const l = [`Door ${c[2]}`]; if (s.helped) l.push(`${s.helped} helped up`); if (s.found) l.push(times(s.found, 'drawer')); if (g.mode === 'hunt' && s.caught) l.push(`${s.caught} caught`); return l.join(' · '); }
+export function score(g, i) { const s = g.stat?.[i], c = crew(g)[i]; if (!s || !c) return ''; const l = [c[0] === 'safe' ? 'Got out' : `Door ${c[2]}`]; if (s.helped) l.push(`${s.helped} helped up`); if (s.found) l.push(times(s.found, 'drawer')); if (g.mode === 'hunt' && s.caught) l.push(`${s.caught} caught`); return l.join(' · '); }
 export function now(g) { const c = crew(g), up = c.filter((x) => !x[0]).length, d = front(g); if (g.phase !== 'play') return 'Before the doors open'; return `Door ${d}${g.last ? ` of ${g.last}` : ''}. ${up} of ${g.N} on their feet`; }
 // For the page with the result: who did what best
 export function awards(g) {

@@ -381,33 +381,33 @@ def dglass(): # layer 62 is drawn as glass: see things.js
     t = (.20, .22, .24); [bx(x, .01, 0, .07, 2.13, .045, 'metal', t, .004, under=True) for x in (.045, 1.155)]; [bx(.6, y, 0, 1.06, h, .045, 'metal', t, .004, under=True) for y, h in ((.01, .20), (1.00, .05), (2.05, .09))]
     for s in (-1, 1): rect('+z' if s > 0 else '-z', s*.006, *( (.08, 1.12) if s > 0 else (-1.12, -.08)), .21, 2.05, 'cut', (.34, .44, .44)); pipe([(1.08, .84, s*.022), (1.08, .84, s*.07), (1.08, 1.30, s*.07), (1.08, 1.30, s*.022)], .013, 'metal', STEEL, 7)
 @kind
-def ddouble(): # one half of a pair, one metre wide
-    t = (.44, .12, .14); bx(.5, .01, 0, .985, 2.13, .050, 'leather', t, .005, under=True)
+def ddouble(): # one half of a pair, 1.90 m wide together
+    t = (.44, .12, .14); bx(.474, .01, 0, .942, 2.28, .050, 'leather', t, .005, under=True)
     for s in (-1, 1):
-        with at(.5, 0, 0, 0 if s > 0 else PI): [knob(-.36 + i*.18, .30 + j*.30, .025, .015, .008, 'metal', GOLD2, 4) for i in range(5) for j in range(6) if not (i == 2 and j == 4)]; bx(0, .02, .0255, .96, .20, .004, 'metal', GOLD2, .001, under=True); knob(0, 1.62, .025, .13, .012, 'metal', GOLD2, 18); knob(0, 1.62, .037, .105, .002, 'plain', (.12, .14, .14), 18); pipe([((.40 if s > 0 else -.40), .86, .026), ((.40 if s > 0 else -.40), .86, .075), ((.40 if s > 0 else -.40), 1.26, .075), ((.40 if s > 0 else -.40), 1.26, .026)], .014, 'metal', GOLD2, 7)
+        with at(.474, 0, 0, 0 if s > 0 else PI): [knob(-.36 + i*.18, .30 + j*.32, .025, .015, .008, 'metal', GOLD2, 4) for i in range(5) for j in range(6) if not (i == 2 and j == 4)]; bx(0, .02, .0255, .92, .20, .004, 'metal', GOLD2, .001, under=True); knob(0, 1.62, .025, .13, .012, 'metal', GOLD2, 18); knob(0, 1.62, .037, .105, .002, 'plain', (.12, .14, .14), 18); pipe([((.40 if s > 0 else -.40), .86, .026), ((.40 if s > 0 else -.40), .86, .075), ((.40 if s > 0 else -.40), 1.26, .075), ((.40 if s > 0 else -.40), 1.26, .026)], .014, 'metal', GOLD2, 7)
 @kind
 def dshutter(): # rolls up: a curtain of steel laths
-    t = (.58, .60, .60); n = 24
+    t = (.58, .60, .60); n = 26
     for i in range(n):
-        y0, y1 = 2.15*i/n, 2.15*(i + 1)/n; ym = (y0 + y1)/2
+        y0, y1 = 2.30*i/n, 2.30*(i + 1)/n; ym = (y0 + y1)/2
         for s in (-1, 1):
-            X = (0., 1.2) if s > 0 else (1.2, 0.); flat([(X[0], y0, s*.008), (X[1], y0, s*.008), (X[1], ym, s*.030), (X[0], ym, s*.030)], 'metal', t); flat([(X[0], ym, s*.030), (X[1], ym, s*.030), (X[1], y1, s*.008), (X[0], y1, s*.008)], 'metal', shade(t, .86))
-    bx(.6, 0, 0, 1.2, .07, .06, 'metal', shade(t, .7), .006, under=True); [bx(.6 + s*.0, .05, s*.034, .16, .06, .012, 'metal', DK, .004, under=True) for s in (-1, 1)]
+            X = (-.95, .95) if s > 0 else (.95, -.95); flat([(X[0], y0, s*.008), (X[1], y0, s*.008), (X[1], ym, s*.030), (X[0], ym, s*.030)], 'metal', t); flat([(X[0], ym, s*.030), (X[1], ym, s*.030), (X[1], y1, s*.008), (X[0], y1, s*.008)], 'metal', shade(t, .86))
+    bx(0, 0, 0, 1.9, .07, .06, 'metal', shade(t, .7), .006, under=True); [bx(0, .05, s*.034, .18, .06, .012, 'metal', DK, .004, under=True) for s in (-1, 1)]
 @kind
 def droof(): # the last one
     t = (.60, .18, .12); bx(.6, .01, 0, 1.18, 2.13, .055, 'worn', t, .005, under=True)
     for s in (-1, 1):
         with at(.6, 0, 0, 0 if s > 0 else PI): bx(0, .96, .034, 1.02, .09, .05, 'metal', GREY2, .010, under=True); [bx(x, .94, .045, .10, .13, .06, 'metal', DK, .008, under=True) for x in (-.46, .46)]; bx(0, 1.40, .0285, .80, .34, .003, 'plain', (.90, .87, .78), .001, under=True); [bar((-.30 + i*.15, 1.45, .031), (-.22 + i*.15, 1.69, .031), .05, 'plain', (.82, .60, .12)) for i in range(5)]
-def frame_(w, t, lay='grain', d=.24): # around a door: the opening is w wide and 2.15 high, in the middle
-    [bx(s*(w/2 + .045), 0, 0, .10, 2.20, d, lay, t, .006, under=True, rot=1) for s in (-1, 1)]; bx(0, 2.145, 0, w + .19, .10, d, lay, t, .006, under=True)
+def frame_(w, t, lay='grain', d=.24, h=2.15): # around a door: the opening is w wide and h high, in the middle
+    [bx(s*(w/2 + .045), 0, 0, .10, h + .05, d, lay, t, .006, under=True, rot=1) for s in (-1, 1)]; bx(0, h - .005, 0, w + .19, .10, d, lay, t, .006, under=True)
 @kind
 def fwood(): frame_(1.2, (.38, .23, .15))
 @kind
 def fsteel(): frame_(1.2, (.34, .38, .37), 'metal')
 @kind
-def fdouble(): frame_(2.0, (.50, .36, .18))
+def fdouble(): frame_(1.9, (.50, .36, .18), h=2.3)
 @kind
-def fshutter(): frame_(1.2, (.44, .46, .46), 'metal'); [(bx(0, 2.15, s*.20, 1.40, .30, .22, 'metal', (.48, .50, .50), .02, 2, under=True)) for s in (-1,)]
+def fshutter(): frame_(1.9, (.44, .46, .46), 'metal', h=2.3); [(bx(0, 2.3, s*.20, 2.10, .30, .22, 'metal', (.48, .50, .50), .02, 2, under=True)) for s in (-1,)]
 # ---------------------------------------------------------------- what one can pick up
 @kind
 def ibattery():
