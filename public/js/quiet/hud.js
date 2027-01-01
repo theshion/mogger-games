@@ -27,7 +27,7 @@ export class Hud {
     const S = this.S, g = S.g, on = g.phase === 'play', w = S.watching(); this.once('set', `${on}|${w}|${S.touch}|${S.seat}|${S.st}|${!!S.sit}`, () => { this.el.hidden = !on; this.el.className = `qh-hud ${w ? 'looks' : ''} ${S.touch ? '' : 'keys'} ${S.st ? `is-${S.st}` : ''}`; this.look.hidden = !w || !on; this.id.ask = this.id.kit = null; this.veil(); }); if (!on) return; this.door(); this.crew(); this.bag(); this.near(); this.step(); this.watching();
   }
   clear(x, y) { // a mark never lies on a button or on the life at the bottom
-    const S = this.S, t = performance.now(); if (!this.flat) return [S.touch ? Math.min(x, S.wide - 78) : x, y];
+    const S = this.S, t = performance.now(); if (S.touch && !this.flat) x = Math.min(x, S.wide - 78);
     if (!this.taken || t - this.takenT > 800) { this.takenT = t; const R = this.el.parentElement, o = R.getBoundingClientRect(); this.taken = [...R.querySelectorAll('.qh-b,.qh-state,.qh-kit,.qh-feed>:not(.off)')].map((e) => { const r = e.getBoundingClientRect(); return r.width ? [r.left - o.left - 20, r.right - o.left + 20, r.top - o.top - 30, r.bottom - o.top + 18, /\b(qk|mic)\b/.test(e.className)] : null; }).filter(Boolean); }
     for (let i = 0; i < 6; i++) { const r = this.taken.find((q) => x > q[0] && x < q[1] && y > q[2] && y < q[3]); if (!r) break; if (r[4]) x = r[0] + r[1] < S.wide ? r[1] + 1 : r[0] - 1; else y = r[2] - 1; } return [x, y];
   }
