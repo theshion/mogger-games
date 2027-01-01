@@ -62,11 +62,50 @@ class Folk(Person):
         for t in np.linspace(0, 1, 15): rows.append([(c[0] + math.sin(a)*(k + vo(t) + .012*math.sin(t*3)*(long_ > .15) + end*t**4 + wave*math.sin(a*11 + t*5)*t), c[1] + .008 - math.cos(a)*(k + vo(t) + end*t**4 + wave*math.sin(a*11 + t*5)*t), z0 - (long_ + .078)*t*(1 - .10*math.exp(-((min(a, 2*math.pi - a) - face)/.25)**2)) + .004*math.sin(a*17)*t) for a, k in zip(A_, R_)])
         P = np.array(rows); a, m = P.shape[:2]; v = P.reshape(-1, 3); w = np.zeros((len(v), len(self.h.order)), np.float32); k = np.clip((self.zn - .01 - v[:, 2])/.10, 0, 1)*.8; w[:, self.h.order.index('head')] = 1 - k; w[:, self.h.order.index('spine01')] = k; f = [(i*m + j, (i + 1)*m + j, (i + 1)*m + j + 1, i*m + j + 1) for i in range(a - 1) for j in range(m - 1)]; self.add('hair', v, f, mat or self.hair_, w, sub=1, solid=.014)
     def strands(self, paths, r=.010, mat=None, name='hair'): [self.bake_in(tube(name, p, r, mat or self.hair_, 6, taper=.15), 'head') for p in paths]
-    def top_(self, hem, sleeve, push=.018, mat=None, name='shirt', neck=-.010, hang=.022, cut=None, thick=.008, smooth=3): # a shirt: down to the height hem, sleeves up to sleeve (1 = elbow, 2 = wrist)
+    def top_(self, hem, sleeve, push=.018, mat=None, name='shirt', neck=-.010, hang=.022, cut=None, thick=.008, smooth=3, fall=None): # a shirt: down to the height hem, sleeves up to sleeve (1 = elbow, 2 = wrist)
         arm, reach, S_ = self.arm, self.reach, self.S; zs = self.h.head['upperarm01.L'][2]; x0 = self.u0[0] + .02
         def keep(p): return p[2] > hem and (p[2] < self.zn + neck or abs(p[0]) > .09) and (abs(p[0]) < x0 or reach(p) < sleeve) and (cut is None or cut(p))
         def loose(v): z, x = v[:, 2], np.abs(v[:, 0]); body = x < x0 + .06; return push + hang*np.clip((1.16*S_ - z)/(.22*S_), 0, 1)*body + .012*np.clip((x - x0 - .06)/.10, 0, 1) - .006*np.exp(-((x - x0)/.05)**2)*(z > 1.25*S_)
-        return self.surface('helper-tights', keep, loose, mat or self.cloth, name, smooth, solid=thick)
+        if fall is None: return self.surface('helper-tights', keep, loose, mat or self.cloth, name, smooth, solid=thick)
+        zc = self.zh + .115; body = keep; keep = lambda p: body(p) and p[2] > zc
+        return self.surface('helper-tights', keep, loose, mat or self.cloth, name, smooth, after=lambda v, f, w: self.sewn(v, f, w, zc, hem, sleeve, push + hang, **fall))
+    def surface(self, group, keep, push, mat, name, smooth=2, after=None, **k): # after: what happens to the cloth before it is sewn
+        if not after: return super().surface(group, keep, push, mat, name, smooth, **k)
+        real = self.add; self.add = lambda n, v, f, m, w, **q: real(n, *after(v, f, w)[:2], m, self.last_w, **q)
+        try: return super().surface(group, keep, push, mat, name, smooth, **k)
+        finally: del self.add
+    def sewn(self, v, f, w, zc, hem, sleeve, room, neck=None, flare=.0, fold=.010, slit=0., swing=.62):
+        h, o = self.h, self.h.order; v = np.array(v, float); f = [list(q) for q in f]; w = np.array(w, np.float32); V, W = [v], [w]; n = len(v); E = {(a, b) for q in f for a, b in zip(q, q[1:] + q[:1])}; nx = {a: b for a, b in E if (b, a) not in E}; loops = []
+        while nx:
+            a = next(iter(nx)); l = [a]; b = nx.pop(a)
+            while b != a and b in nx: l.append(b); b = nx.pop(b)
+            loops.append(l)
+        def ring(l, P, wt): # one more row of points under an open edge
+            nonlocal n; k = len(l); new = list(range(n, n + k)); V.append(np.array(P)); W.append(np.array(wt, np.float32)); f.extend([l[(i + 1) % k], l[i], new[i], new[(i + 1) % k]] for i in range(k)); n += k; return new
+        for l in loops:
+            q = v[l]; m = q.mean(0)
+            if len(l) < 12: continue
+            if abs(m[0]) < .05 and abs(m[2] - zc) < .05: # the hips: from here the cloth falls
+                b = h.v[h.ids('helper-tights')]; b = b[(abs(b[:, 0]) < .25*self.S + .02)]; sl = b[abs(b[:, 2] - zc) < .03]; c = (sl.max(0) + sl.min(0))/2; q[:, 2] = zc
+                for _ in range(2): q[:, :2] = (np.roll(q, 1, 0)[:, :2] + 2*q[:, :2] + np.roll(q, -1, 0)[:, :2])/4
+                v[l] = q; T_ = np.arctan2(q[:, 1] - c[1], q[:, 0] - c[0]); r0 = np.hypot(q[:, 0] - c[0], q[:, 1] - c[1]); k = max(3, int(math.ceil((zc - hem)/.024))); D = np.stack([np.cos(T_), np.sin(T_)], 1); row = l; cut = [int(np.argmin(abs(np.cos(T_ - t) - 1))) for t in (0, math.pi)] if slit else []
+                for i in range(1, k + 1):
+                    z = zc + (hem - zc)*i/k; zz = max(z, self.zh - .02); sl = b[abs(b[:, 2] - zz) < .028]; K = ((sl[:, :2] - c[:2]) @ D.T).max(0); K = (np.roll(K, 1) + 2*K + np.roll(K, -1))/4; e = i/k; d = zc - z; t = min(1, d/.17); t = t*t*(3 - 2*t); r = r0*(1 - t) + np.maximum(K + room*.72, r0*.9)*t; r = np.maximum(r, K + .026 + .010*min(1, d/.05)) + flare*e**1.15; r = r*(1 + fold*min(1, d/.08)*(np.sin(7*T_ + 1) + .6*np.sin(13*T_ + 2*e)))
+                    P = np.stack([c[0] + D[:, 0]*r, c[1] + D[:, 1]*r, np.full(len(l), z) + .004*np.sin(5*T_)*e], 1); wt = self.falls(P, swing); had = len(f); row = ring(row, P, wt)
+                    if slit and z < slit: f[:] = f[:had] + [g for j, g in enumerate(f[had:]) if j not in cut]
+                if not slit: P = P.copy(); P[:, :2] = c[:2] + (P[:, :2] - c[:2])*(1 - .020/r)[:, None]; P[:, 2] += .006; ring(row, P, wt)
+            elif neck and abs(m[0]) < .05 and m[2] > 1.25*self.S: # up to the collar
+                C, R_ = self.ring_(self.zn + neck[1], neck[0]); a = np.arctan2((q[:, 1] - C[1])/R_[1], (q[:, 0] - C[0])/R_[0]); S_, C_ = np.sin(a), np.cos(a); P = np.stack([C[0] + R_[0]*C_*1.05, C[1] + R_[1]*S_*1.08 - .006*np.maximum(0, -S_), C[2] - (.030 + neck[2])*np.maximum(0, -S_) + .014*np.maximum(0, S_)], 1); mid = (q + P)/2; mid[:, 2] -= .003; r1 = ring(l, mid, w[l]); ring(r1, P, w[l])
+            elif abs(m[0]) > .2: # the cuffs
+                sg = 1 if m[0] > 0 else -1; a0, ax, ln, to = (self.u0, self.ux, self.ul, sleeve) if sleeve < 1 else (self.a0, self.ax, self.la, sleeve - 1); M = np.array([sg, 1, 1]); q = q*M; q = q + ax*((to*ln - (q - a0) @ ax))[:, None]; c = q.mean(0)
+                for _ in range(2): q = (np.roll(q, 1, 0) + 2*q + np.roll(q, -1, 0))/4
+                v[l] = q*M; P = c + (q - c)*.74 - ax*.006; ring(l, P*M, w[l])
+        self.last_w = np.concatenate(W); return np.concatenate(V), f
+    def falls(self, v, swing=.82, long_=None): # cloth below the hips goes with both legs
+        h, o = self.h, self.h.order; nr = self.near(v); up_ = np.clip((v[:, 2] - self.zh - .02)/.06, 0, 1); fall = np.clip((self.zh + .05 - v[:, 2])/(long_ or .11), 0, 1); side = np.clip(v[:, 0]/.13, -1, 1); L_, R_ = ('L', 'R') if h.head['foot.L'][0] > 0 else ('R', 'L'); w = nr*up_[:, None]; k = (1 - up_)*fall*swing; w[:, o.index('upperleg01.' + L_)] += k*(.5 + .5*side); w[:, o.index('upperleg01.' + R_)] += k*(.5 - .5*side); w[:, o.index('root')] += (1 - up_) - k; kn = np.clip((h.head['lowerleg01.L'][2] - v[:, 2])/.3, 0, 1)*.55
+        for s in 'LR': a, b = o.index('upperleg01.' + s), o.index('lowerleg01.' + s); w[:, b] += w[:, a]*kn; w[:, a] *= 1 - kn
+        return w
+    def rear(self, x, z, push=0.): h = self.tree.ray_cast(Vector((x, 1, z)), Vector((0, -1, 0)), 2.); return (h[0][1] if h[0] else .10) + push
     def legs_(self, low_=.10, push=.018, mat=None, knee=.012, hem=.016, name='trousers', top=None): # trousers
         S_ = self.S; z1 = top or self.zh + .10; return self.surface('helper-tights', lambda p: low_ < p[2] < z1 and abs(p[0]) < .34, lambda v: push + .010*np.exp(-((v[:, 2] - .70*S_)/.14)**2) + knee*np.exp(-((v[:, 2] - .47*S_)/.10)**2) + hem*np.exp(-((v[:, 2] - low_ - .05)/.07)**2), mat or self.under, name, 3)
     def bare_arms(self, start): x0 = self.u0[0]; self.surface('body', lambda p: abs(p[0]) > x0 + .02 and .5 < p[2] < 1.45 and self.reach(p) > start, .0, self.skin, 'arms', 0)
@@ -122,12 +161,11 @@ def short(a, b): return .010 + .012*max(0, math.sin(b)) + .006*(abs(a) > 1.5)
 # ---------------------------------------------------------------- the neighbours
 class Kabir(Folk): # t-shirt, track pants
     def __init__(self):
-        self.begin(); self.head_on(); self.hair(lambda a, b: short(a, b) + .012*max(0, math.sin(b))*(abs(a) < 1.2)); self.brows(.002); self.legs_(.13, .020, self.under, .016, .008); self.shoes(); self.top_(self.zh - .045, .66, .022, hang=.016); self.bare_arms(.50); self.torso(); self.collar_(self.accent, .008, .012, .006, .004)
-        for s in 'LR': self.band('upperarm01.' + s, 'lowerarm01.' + s, .60, .010, .030, self.accent, 'shirt')
+        self.begin(); self.head_on(); self.hair(lambda a, b: short(a, b) + .012*max(0, math.sin(b))*(abs(a) < 1.2)); self.brows(.002); self.legs_(.13, .018, self.under, .016, .008, top=self.zh + .045); self.shoes(); self.top_(self.zh - .060, .68, .022, hang=.016, fall=dict(neck=(.012, .006, .004))); self.bare_arms(.50); self.torso(); self.collar_(self.accent, .008, .012, .006, .004)
 class Meher(Folk): # a long kurti over narrow trousers, a braid
     sex = 'female'
     def __init__(self):
-        self.begin(); self.head_on(); self.hair(lambda a, b: .012 + .008*max(0, math.sin(b)) - .007*math.exp(-(a/.07)**2)*(b > .2), lambda a: self.ze + (.066 - .030*min(1, abs(a)/.7) if abs(a) < .7 else .036 - .060*min(1, (abs(a) - .7)/.35) if abs(a) < 1.8 else -.085)); self.curtain(.085, .84, .013, -.020); self.brows(.001, .0026); self.rings(); c = self.c; zb = self.ze - .050; pts = [(0, c[1] + .088, zb + .02)] + [(.010*math.sin(i*1.9), c[1] + .100 + .016*math.sin(min(1, i/6)*1.5) - .004*max(0, i - 6), zb - .026*i) for i in range(1, 17)]; self.braid(pts); self.legs_(.09, .007, self.under, .0, .004); self.feet(self.sole, self.accent); self.top_(self.zh + .03, 1.35, .012, hang=.006, name='shirt'); self.hands(1.22); self.gown(self.zh + .115, .47, .050, push=.021, slit=.70, fold=.022); self.torso(); self.collar_(self.accent, .0065, .010, .0, .020)
+        self.begin(); self.head_on(); self.hair(lambda a, b: .012 + .008*max(0, math.sin(b)) - .007*math.exp(-(a/.07)**2)*(b > .2), lambda a: self.ze + (.066 - .030*min(1, abs(a)/.7) if abs(a) < .7 else .036 - .060*min(1, (abs(a) - .7)/.35) if abs(a) < 1.8 else -.085)); self.curtain(.085, .84, .013, -.020); self.brows(.001, .0026); self.rings(); c = self.c; zb = self.ze - .050; pts = [(0, c[1] + .088, zb + .02)] + [(.010*math.sin(i*1.9), c[1] + .100 + .016*math.sin(min(1, i/6)*1.5) - .004*max(0, i - 6), zb - .026*i) for i in range(1, 17)]; self.legs_(.09, .007, self.under, .0, .004, top=self.zh + .045); self.feet(self.sole, self.accent); self.top_(.47, 1.35, .012, hang=.010, name='shirt', fall=dict(neck=(.010, .0, .020), flare=.062, fold=.026, swing=.80)); self.hands(1.22); self.torso(); pts = [(x, max(y, self.rear(x, z, .013)) if z < self.zn else y, z) for x, y, z in pts]; self.braid(pts); self.collar_(self.accent, .0065, .010, .0, .020)
         z = self.zn; self.bake_in(tube('cord', [self.front(x, z - .018 - y, .004) for x, y in ((-.030, .0), (-.016, .060), (0, .085), (.016, .060), (.030, .0))], .0055, self.accent, 6), 'spine01')
     def rings(self): # ear rings
         gold = brass('ear', (.85, .58, .16), .25)
@@ -137,7 +175,7 @@ class Meher(Folk): # a long kurti over narrow trousers, a braid
 class Arjun(Folk): # hoodie, jeans, a beard
     skin_c = (.36, .205, .13)
     def __init__(self):
-        self.begin(); self.head_on(); self.hair(lambda a, b: .014 + .020*max(0, math.sin(b)) + .010*math.sin(a*5)**2); self.brows(.003); denim = weave('denim', (.10, .15, .26), .9, .8); self.legs_(.11, .014, denim, .010, .010); self.shoes(); self.top_(self.zh - .030, 1.98, .030, hang=.022, smooth=4); self.hands(1.90); self.torso(); self.beard()
+        self.begin(); self.head_on(); self.hair(lambda a, b: .014 + .020*max(0, math.sin(b)) + .010*math.sin(a*5)**2); self.brows(.003); denim = weave('denim', (.10, .15, .26), .9, .8); self.legs_(.11, .014, denim, .010, .010, top=self.zh + .045); self.shoes(); self.top_(self.zh - .045, 1.98, .030, hang=.020, smooth=4, fall=dict(neck=(.030, .018, .0), fold=.007)); self.hands(1.90); self.torso(); self.beard()
         for z, k, rr, dz in ((.020, .034, .020, .022), (.052, .030, .017, .030)): c, r = self.ring_(self.zn + z, k); self.bake_in(tube('collar', [(c[0] + r[0]*math.cos(a)*1.10, c[1] + r[1]*math.sin(a)*1.14 + .010*max(0, math.sin(a)), c[2] - dz*1.8*max(0, -math.sin(a)) + dz*.4*max(0, math.sin(a))) for a in np.linspace(0, 2*math.pi, 33)], rr, self.cloth, 9, cap=False), 'chest')
         for s in (1, -1): p = self.front(s*.026, self.zn - .050, .004); self.bake_in(tube('cord', [p, self.front(s*.030, self.zn - .11, .005), self.front(s*.029, self.zn - .18, .005)], .0042, self.accent, 6), 'spine01')
         z = 1.045*self.S; P = [[self.front(x*(1 - .16*(k == 2)), z + y, .007) for x in np.linspace(-.098, .098, 9)] for k, y in enumerate((-.070, -.015, .060))]; self.rows_to('flap', P, self.cloth, 'spine03', solid=.010)
@@ -146,7 +184,7 @@ class Arjun(Folk): # hoodie, jeans, a beard
 class Zoya(Folk): # an oversized shirt, pyjamas, short hair, glasses
     sex = 'female'; skin_c = (.50, .315, .215)
     def __init__(self):
-        self.begin(); self.head_on(); z = self.ze; self.hair(lambda a, b: .015 + .010*max(0, math.sin(b)), lambda a: z + (.036 if abs(a) < .62 else .036 - .09*min(1, (abs(a) - .62)/.3)) - .003*math.sin(a*9)); self.curtain(.105, .66, .018, -.030);  self.brows(.001, .003); self.legs_(.08, .020, self.under, .012, .018); self.feet(self.sole, self.accent); self.top_(self.zh - .105, 1.18, .028, hang=.026, smooth=4); self.bare_arms(1.06); self.torso(); self.collar_(self.cloth, .008, .014, .004, .012); self.glasses(.0225, plain('frame', (.055, .035, .03), .35), .0019, square=.96, n=16); self.pocket_(-.062, 1.235*self.S, .070, .075, self.accent, False)
+        self.begin(); self.head_on(); z = self.ze; self.hair(lambda a, b: .015 + .010*max(0, math.sin(b)), lambda a: z + (.036 if abs(a) < .62 else .036 - .09*min(1, (abs(a) - .62)/.3)) - .003*math.sin(a*9)); self.curtain(.105, .66, .018, -.030);  self.brows(.001, .003); self.legs_(.08, .018, self.under, .012, .018, top=self.zh + .035); self.feet(self.sole, self.accent); self.top_(self.zh - .120, 1.18, .028, hang=.024, smooth=4, fall=dict(neck=(.014, .004, .012), fold=.016, flare=.008)); self.bare_arms(1.06); self.torso(); self.collar_(self.cloth, .008, .014, .004, .012); self.glasses(.0225, plain('frame', (.055, .035, .03), .35), .0019, square=.96, n=16); self.pocket_(-.062, 1.235*self.S, .070, .075, self.accent, False)
 def _glasses(self, r, frame, thick, lens=None, square=.75, n=20):
     E = sorted(self.eyes, key=lambda c: c[0]); ys = min(self.at_face(0, self.ze - .004)[1], min(self.at_face(e[0], e[2] + .012)[1] for e in E)) - .002
     for s, e in zip((-1, 1), E):
@@ -264,9 +302,9 @@ def colours(c, o, name, size): # what the baked pictures do not know yet
         if name == 'aunty': on = gown & (np.abs(C[..., 0] - C[..., 1]) < .16) & (C.mean(-1) > .30) & (M.max(-1) < .2); C[on] = (p*tone*(.96, .86, .90))[on]
         elif name == 'sheet': on = gown & (C.mean(-1) > .2); C[on] = (p*tone*(.94, .92, .88))[on]; mul(on*S_(.5, .75, noise3(Q, 6, 9))*.35, (.62, .58, .50))
         elif name == 'meher': # small flowers in rows, like a block print, and a border below
-            on = gown & (M[..., 1] > .6); arm = np.abs(Q[..., 0]) > .185; U, Z = np.where(arm, Q[..., 0]*1.02, np.arctan2(Q[..., 0], -Q[..., 1])*.19), Q[..., 2]; G = .070; row = np.floor(Z/G + .5); fu = (U/G + .5*(row % 2) + .5) % 1 - .5; fz = Z/G - row; rr, th = np.hypot(fu, fz)*G, np.arctan2(fz, fu); bud = rr < .0125*(1 + .34*np.cos(th*5)); core = rr < .0036; gu = (U/G + .5*(row % 2)) % 1 - .5; dot = np.hypot(gu, fz)*G < .0045; hem = (np.abs(Z - .505) < .016) | (np.abs(Z - .540) < .0035); d = ((bud & ~core) | dot | hem) & on; M[d] = (1, 0, 0); C[d] = C[d]*1.08
+            on = gown & (M[..., 1] > .8); arm = np.abs(Q[..., 0]) > .185; U, Z = np.where(arm, Q[..., 0]*1.02, np.arctan2(Q[..., 0], -Q[..., 1])*.19), Q[..., 2]; G = .070; row = np.floor(Z/G + .5); fu = (U/G + .5*(row % 2) + .5) % 1 - .5; fz = Z/G - row; rr, th = np.hypot(fu, fz)*G, np.arctan2(fz, fu); bud = rr < .0125*(1 + .34*np.cos(th*5)); core = rr < .0036; gu = (U/G + .5*(row % 2)) % 1 - .5; dot = np.hypot(gu, fz)*G < .0045; hem = (np.abs(Z - .505) < .016) | (np.abs(Z - .540) < .0035); d = ((bud & ~core) | dot | hem) & on; M[d] = (1, 0, 0); C[d] = C[d]*1.08
         else: on = gown & (M[..., 1] > .6); d = np.clip(1.1 - p.mean(-1), 0, 1); C[on] = (C*(1 - .42*S_(.25, .6, d))[..., None])[on]
-    if name == 'kabir': g = ok & (M[..., 1] > .6); q = Q; stripe = g & (np.abs(q[..., 2] - 1.245) < .030) & (np.abs(q[..., 0]) < .30); M[stripe] = (1, 0, 0); C[stripe] = C[stripe]*1.12
+    if name == 'kabir': g = ok & (M[..., 1] > .6); q = Q; stripe = g & (np.abs(q[..., 2] - 1.245) < .030) & (np.abs(q[..., 0]) < .30); cuff = g & (q[..., 2] > 1.02*c.S) & (np.abs(q[..., 0]) > c.u0[0] + .02) & ((np.stack([np.abs(q[..., 0]), q[..., 1], q[..., 2]], -1) - c.u0) @ c.ux > (.68 - .105)*c.ul); stripe |= cuff; M[stripe] = (1, 0, 0); C[stripe] = C[stripe]*1.12
     if name == 'collector': w = ok & (C.min(-1) > .5) & (np.abs(Q[..., 0]) < .012) & (Q[..., 1] < 0); mul(w*.3, (.6, .5, .4))
     for n_, a in (('-c', C), ('-m', M)): Image.fromarray((np.clip(a, 0, 1)*255 + .5).astype(np.uint8)).save(OUT + name + n_ + '.png')
 def masks(c): # which part takes the colour of the person, which one is skin, which one shines

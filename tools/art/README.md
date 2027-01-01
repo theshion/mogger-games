@@ -92,6 +92,21 @@ $PY cover.py $OUT/views                               # colour, glow and the wor
 
 `sheet.mjs` puts all paintings on one page, to look at them. The letters are Lilita One and Onest, both under the SIL Open Font License.
 
+## Quiet Hours
+
+There is no map to draw: `public/js/quiet/tower.js` puts a new building together for every game, and `rooms.js` says what stands in each kind of room. The art is one set of surfaces (`look.py`, `skins.py`), signs and posters (`signs.py`), 141 kinds of things modelled in Blender (`home.py`, `house.py`, `made.py`, `hand.py`, listed in `what.py`) and fourteen people, four neighbours who are still themselves and ten who are not (`folk.py`), on the figure of [MakeHuman](http://www.makehumancommunity.org) (CC0). Light is not baked in: the phone works it out for each room (`public/js/quiet/light.js`).
+
+```bash
+cd tools/art/quiet
+export OUT=$PWD/../out/quiet PY=python MH=../mh TO=../../../public/img/quiet   # python with bpy, numpy and Pillow
+$PY skins.py && $PY signs.py                          # surfaces, signs, posters
+for w in kabir meher arjun zoya zman zwoman watch aunty collector bandsman secretary plumber rider sheet; do $PY folk.py $w bake; done
+$PY pack.py people && $PY pack.py things && node squeeze.mjs   # into public/img/quiet
+node cover.mjs folder                                 # darkness and words for five pictures taken inside the game
+```
+
+`sheet.py`, `folk.py <who> still` and `look.py` are only for looking at things, people and surfaces. The letters are League Gothic and Onest, both under the SIL Open Font License.
+
 ## Ranks
 
 The hall with the three plinths, the dice heads in gold, silver and bronze and the six dice of the levels are built and lit in Blender by `ranks/hall.py`. The bot writes names, places and profile pictures into the empty windows (`server/painter.js`).

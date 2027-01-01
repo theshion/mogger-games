@@ -23,10 +23,10 @@ if 'skins' in what: a = flip('skins.png', len(LAYERS)); save(a[..., :3], 'skins.
 if 'shell' in what: a = flip('shell.png', len(SHELL)); save(a[..., :3], 'shell.webp', 70); save(a[..., 3], 'shell-h.webp', 72, True)
 if 'signs' in what: a = np.asarray(Image.open(OUT + 'signs.png').convert('RGBA')); save(np.array(a), 'signs.webp', 78)
 if 'people' in what: # one picture with the colours and the shade in the folds, one with the bumps, one that says what takes which colour
-    import glob, shutil
+    import glob
     for f in sorted(glob.glob(OUT + '*-c.png')):
         who = os.path.basename(f)[:-6]; g = lambda k, m='RGB': np.asarray(Image.open(OUT + f'{who}-{k}.png').convert(m)).astype(np.float32)/255; c, ao = g('c')**2.2, g('o', 'L')[..., None]; out = np.clip(c*(.30 + .70*np.clip(ao*1.15, 0, 1)), 0, 1)**.5; im = lambda a: np.round(np.clip(a, 0, 1)*255).astype(np.uint8)
-        save(im(out), who + '-c.webp', 78); save(im(g('n')), who + '-n.webp', 80); save(im(g('m')), who + '-m.webp', 72, True); shutil.copy(OUT + who + '.bin', TO)
+        save(im(out), who + '-c.webp', 78); save(im(g('n')), who + '-n.webp', 62); save(im(g('m')), who + '-m.webp', 72, True) # the shapes: squeeze.mjs
 def one(k): # a thing in its fine and its plain shape: points, directions, how open every point lies
     from made import make, CAT, BYK, P, UV, LA, GL, TI, IX, CH, FAR, SZ; from embreex import rtcore_scene as rs; from embreex.mesh_construction import TriangleMesh
     r = np.random.default_rng(5); R = 28; dirs = r.normal(size=(R, 3)); dirs /= np.linalg.norm(dirs, axis=1)[:, None]; make(k); f, s = np.array(FAR), np.array(SZ); p, uv, la, gl = np.array(P, float), np.array(UV, float), np.array(LA), np.array(GL); ti = np.array([(*c[:3], 0.) if len(c) == 4 else (*c, 1.) for c in TI]); ix = np.array(IX, int)

@@ -262,6 +262,31 @@ The big job takes 8 minutes. Quick job takes 5, and every thief brings two tools
 
 How it runs: every phone moves its own player at once with the same rules as the server (`public/js/gallery/play.js`), and the server checks each step, each cut and each brush stroke: speed, walls, distance, time and a free line. A phone of security is never told who in the crowd is a thief, where the van stands or how good a fake is. All it receives is a crowd in which everybody looks alike. The museum has two floors and 23 rooms, drawn and lit before with Blender, 40 paintings that can be stolen, and downloads about 3 MB. On slow phones the picture gets simpler by itself. All sounds are worked out on the phone.
 
+## Quiet Hours
+
+![Quiet Hours](public/img/quiet.jpg)
+
+A zombie night in a housing society, for 1 to 12, only in the app: `/zombie` opens a table. After eleven the neighbours of Shanti Heights are no longer themselves. Everybody starts in the basement parking and climbs through 60 numbered doors to the roof, where a helicopter lands. Five rooms make a floor, every floor ends at a staircase where nothing can happen, and the building is put together anew for every game: 35 kinds of rooms, among them corridors, flats, a banquet hall, classrooms, a flooded basement, a clinic, offices, the roof garden and a scaffold outside.
+
+| | Phone | Computer |
+| --- | --- | --- |
+| Walk, look | Left thumb, right thumb | W A S D or the arrows, mouse |
+| Do what the sign says: search, hide, help, turn a wheel | The big button | E or the left button |
+| Run, crouch, jump | Buttons | Shift, C, Space |
+| Torch | Button | F |
+| Battery, tea, cracker, first aid | Tap it | 1, 2, 3, 4 |
+| Quick words, show the others a place | Buttons | T, B |
+| Microphone on and off | Tap it | V |
+| Settings | Button at the top | O |
+
+The phone can be held upright or on its side. Only a mouse is enough too: the right button walks. The view turns only while the mouse moves, and − and + change how fast.
+
+**Doors** open by themselves when somebody comes close. Some want something first: a key or fuses from the drawers, a code that is painted on the walls, a valve that stops the water, or a lever at one end of the room while the others run through at the other end. One line at the top says what comes next. **The neighbours** can be heard before they can be seen, and each of them has a rule of their own. The watchman goes by what he sees and hears, the delivery rider races through every open door, so hide or stand close to a wall when an order comes in, the aunty hardly sees anything but hears every step, and the sheets from the laundry only move while nobody looks. The group chat of the society tells who is on the way. **Hide** in cupboards, under beds and tables and behind curtains, but not for too long: after 14 seconds comes a cough. Running can be heard through the doors, crouching cannot, and a cracker makes all of them look the other way. **The torch** runs on a battery and fills up at the stairs. Whoever is **down** can be picked up for 45 seconds. Whoever is out watches the others and wakes up at the next staircase. When nobody is left, everybody starts again at the last staircase, twice in a night.
+
+The climb takes about 15 minutes. Short climb has 30 doors. In Last one human one of you turns behind the third door and hunts the others, and everybody who is caught turns too. Endless has no roof, and the group has a record to beat. The host can switch on One life or No help and choose how awake the neighbours are. Computer players take the free places: Easy, Normal, Hard or Unbeatable. Whoever is close by can hear you talk, the neighbours too, but the microphone is off until you turn it on.
+
+How it runs: the building comes out of one number (`public/js/quiet/tower.js`), so the phones and the server build the same one without sending it. Every phone moves its own player at once with the same rules as the server (`public/js/quiet/play.js`), and the server checks each step, each door and each thing that is taken: speed, walls and distance. The light of the lamps is worked out on the phone for every room, by helpers in the background while you walk towards it, and the torches throw real shadows. On slow phones the picture gets simpler by itself. All sounds and the music are worked out on the phone.
+
 ### In a group
 
 `/play` opens a table with a code. People tap Join, send `/join`, or use the code in the app or in any other chat. `/invite` calls the people who played there before. Uno can be played with card stickers right in the chat, in the app, or both at the same table. Mafia can be played in the group too: roles and night moves come in private, the talking and the vote happen in the group, so everybody has to start the bot once first. Paw Heist, Ludo, Snakes & Ladders and the 3D games open in the app. If several bots are in the group, pick commands from the `/` list or make this bot an admin, otherwise Telegram may not pass a bare `/play` on to it.
@@ -300,4 +325,4 @@ npm test
 
 `server/games/` holds the rules, one file a game. `server/rooms.js` runs the tables, `server/telegram.js` is the bot, `server/chat.js` is Uno in the group chat, `server/town.js` is Mafia there, `server/airchat.js` is Dead Air there, `server/store.js` is the store, `public/` is the app. `server/rank.js` keeps the ranks, `server/podium.js` shows them in Telegram, and `server/painter.js` draws the pictures for that in a process of its own, so no game waits for them. The pictures are drawn by the files in `tools/art/`. `DEV=1` lets anyone in without Telegram: never use it on a server.
 
-Fonts: Onest, Syne, Anybody, Gasoek One, Pirata One, Big Shoulders, Space Mono, Doto, Instrument Serif, Archivo, League Gothic, Covered By Your Grace, Lilita One and DSEG7, all under the SIL Open Font License. The names in the bot's pictures also use Noto Sans in fifteen scripts, under the same license; see `server/fonts/LICENSE.txt`. The pictures are drawn with [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas), under the MIT License. The people in Hollow were made from the base figure of [MakeHuman](https://github.com/makehumancommunity/makehuman), which is in the public domain (CC0), and so were the contestant of Last Alive and the players of No Respawn and Act Natural. Its 3D is drawn with [three.js](https://threejs.org), under the MIT License; see `public/js/three.LICENSE.txt`. Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.
+Fonts: Onest, Syne, Anybody, Gasoek One, Pirata One, Big Shoulders, Space Mono, Doto, Instrument Serif, Archivo, League Gothic, Covered By Your Grace, Lilita One and DSEG7, all under the SIL Open Font License. The names in the bot's pictures also use Noto Sans in fifteen scripts, under the same license; see `server/fonts/LICENSE.txt`. The pictures are drawn with [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas), under the MIT License. The people in Hollow were made from the base figure of [MakeHuman](https://github.com/makehumancommunity/makehuman), which is in the public domain (CC0), and so were the contestant of Last Alive, the players of No Respawn and Act Natural and the people of Quiet Hours. Its 3D is drawn with [three.js](https://threejs.org), under the MIT License; see `public/js/three.LICENSE.txt`. Uno is a trademark of Mattel; this is a fan project and has nothing to do with them.
