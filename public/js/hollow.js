@@ -15,27 +15,39 @@ const ROLE = {
   hollow: ['Hollow', 'You look like a guest, but nobody is left inside. Take the others one by one, and never in front of a witness. They come back as evil ghosts and help you.', 'hollow'],
 };
 const HAND = desk ? 'Walk with W A S D, or click where you want to go' : 'Put your thumb down and drag to walk';
-const pics = {}, img = (n) => (pics[n] ||= Object.assign(new Image(), { src: `/img/hollow-${n}.webp` }));
-const load = (n) => { const i = img(n); return i.decode ? i.decode().then(() => i, () => i) : new Promise((r) => { i.onload = () => r(i); }); };
+// Pictures. On a slow line one knows the size of a picture long before all of it is there, so only `there` says that it can be drawn. One that failed is fetched again.
+const pics = {}, img = (n) => (pics[n] ||= Object.assign(new Image(), { onerror: () => setTimeout(() => { delete pics[n]; }, 2500), src: `/img/hollow-${n}.webp` })), there = (i) => i.complete && i.naturalWidth > 0;
+let calm = 0; // until then a picture is being unpacked, which says nothing about how fast the phone draws
+const load = (n) => { const i = img(n), end = () => { calm = performance.now() + 1500; return i; }; end(); return i.decode ? i.decode().then(end, end) : there(i) ? Promise.resolve(i) : new Promise((r) => { i.addEventListener('load', () => r(end())); i.addEventListener('error', () => r(i)); }); };
+// Everything is fetched while people still wait for the others, what is needed first comes first. Three at a time.
+let early = null; export function preload() {
+  early ||= (() => {
+    const four = (f) => [0, 1, 2, 3].flatMap(f), q = ['map', ...four((k) => [`g${k}`, `g${k}-m`]), 'map11', 'foe', 'p-guest', 'p-hollow', 'map01', 'map21', 'map10', 'map12', ...four((k) => [`body${k}`, `body${k}-m`]), 'p-lamp', 'p-medium', 'map00', 'map20', 'map02', 'map22', 'p-taken', 'p-ghost', ...four((k) => [`bust${k}`, `bust${k}-m`])];
+    const next = () => { const n = q.shift(); if (!n) return; const i = img(n); if (i.complete) return next(); i.addEventListener('load', next); i.addEventListener('error', () => { if (!i.again) q.push(n); setTimeout(next, 2600); }); }; next(); next(); next(); return true;
+  })();
+}
+const drop = () => { for (const k in pics) if (pics[k] instanceof HTMLCanvasElement) delete pics[k]; }; // a phone may empty painted pictures while the app is in the background: paint them again
+document.addEventListener('visibilitychange', () => { if (!document.hidden) drop(); });
+const own = (k, e) => { e.addEventListener('contextlost', () => { delete pics[k]; }); return (pics[k] = e); };
 const paint = (kind, c) => { // a figure in the colour of its player
   const a = img(kind), m = img(`${kind}-m`), k = `${kind}${c}`;
   if (pics[k]) return pics[k];
-  if (!a.naturalWidth || !m.naturalWidth) return null;
+  if (!there(a)) return null; if (!there(m)) return a; // without the colour for now
   const mk = () => Object.assign(document.createElement('canvas'), { width: a.naturalWidth, height: a.naturalHeight }), out = mk(), t = mk(), x = out.getContext('2d'), y = t.getContext('2d');
   y.drawImage(m, 0, 0); y.globalCompositeOperation = 'source-in'; y.fillStyle = c; y.fillRect(0, 0, t.width, t.height);
   x.drawImage(a, 0, 0); x.globalCompositeOperation = 'multiply'; x.drawImage(t, 0, 0); x.globalCompositeOperation = 'destination-in'; x.drawImage(a, 0, 0);
-  return (pics[k] = out);
+  return own(k, out);
 };
 const spirit = (kind, c, evil) => { // the same person after death: pale, or dark red for an evil ghost, and gone below the knees
-  const k = `dead${kind}${c}${evil ? 1 : 0}`, a = paint(kind, c); if (pics[k] || !a) return pics[k] || null;
+  const k = `dead${kind}${c}${evil ? 1 : 0}`, a = paint(kind, c); if (pics[k] || !a || a instanceof Image) return pics[k] || null; // not before the colour is there
   const out = Object.assign(document.createElement('canvas'), { width: a.width, height: a.height }), x = out.getContext('2d');
   x.drawImage(a, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = evil ? 'rgba(104,8,16,.8)' : 'rgba(158,205,228,.66)'; x.fillRect(0, 0, out.width, out.height); x.globalCompositeOperation = 'destination-out';
   for (let r = 0; r * CH < out.height; r++) { const q = x.createLinearGradient(0, r * CH + 84, 0, r * CH + 146); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(0,0,0,1)'); x.fillStyle = q; x.fillRect(0, r * CH + 84, out.width, CH - 84); }
-  return (pics[k] = out);
+  return own(k, out);
 };
 const bust = (s, cls = '') => { // the portrait of a player, in their colour
-  const e = h(`canvas${cls}`, { width: 300, height: 380 }), k = `bust${KIND(s)}`, go = () => { const p = paint(k, PC[s]); if (p) e.getContext('2d').drawImage(p, 0, 0, 300, 380); };
-  if (paint(k, PC[s])) go(); else Promise.all([load(k), load(`${k}-m`)]).then(go);
+  const e = h(`canvas${cls}`, { width: 300, height: 380 }), k = `bust${KIND(s)}`, go = () => { const p = paint(k, PC[s]), x = e.getContext('2d'); if (p) { x.clearRect(0, 0, 300, 380); x.drawImage(p, 0, 0, 300, 380); } return p instanceof HTMLCanvasElement; };
+  const on = (n) => { if (!go() && n) Promise.all([load(k), load(`${k}-m`)]).then(() => setTimeout(() => on(n - 1), go() ? 0 : 2700)); }; on(8);
   return e;
 };
 const clock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -73,9 +85,8 @@ const GRAIN = () => { if (grain) return grain; const e = document.createElement(
 
 export const wide = true; // on a computer it takes the whole screen
 export function mount(ctx, first) {
-  for (const n of ['map', 'foe', ...[...Array(Math.min(4, first.seats.length))].flatMap((_, k) => [`g${k}`, `g${k}-m`, `body${k}`, `body${k}-m`])]) load(n);
+  preload();
   first.seats.forEach((_, s) => setTimeout(() => load(`g${KIND(s)}`).then(() => load(`g${KIND(s)}-m`)).then(() => paint(`g${KIND(s)}`, PC[s])), 400 + s * 160)); // colour the coats before anybody walks
-  setTimeout(() => { for (const n of ['p-taken', 'p-ghost', ...[0, 1, 2, 3].flatMap((k) => [`bust${k}`, `bust${k}-m`])]) load(n); }, 1500);
   const cv = h('canvas.hw-view'), c = cv.getContext('2d', { alpha: false }), dark = document.createElement('canvas'), dc = dark.getContext('2d');
   const root = h('div.hw', null, cv), pad = h('div.hw-pad'), knob = h('div.hw-stick', { hidden: true }, h('i')), top = h('div.hw-top'), jobsBox = h('button.hw-jobs', { 'aria-label': 'Your work', onclick: () => { wide = !wide; buzz('tick'); jobs(); } }), acts = h('div.hw-acts'), hint = h('div.hw-hint', { role: 'status' }), veil = h('div.hw-over'), alarm = h('div.hw-alarm', { role: 'status' });
   const film = h('div.hw-film', null, h('i', { style: { backgroundImage: `url(${GRAIN()})` } })); root.append(film, pad, knob, h('div.hw-hud', null, top, alarm, jobsBox), hint, acts, veil); ctx.root.append(root);
@@ -122,7 +133,7 @@ export function mount(ctx, first) {
   // ---------------------------------------------------------------- picture
   // The hotel is cut into nine pieces, so that a phone never holds all of it. They come when somebody walks near; until then a small, soft picture stands in.
   const pieces = new Map(), piece = (i, j) => { // unpacked before it is drawn, so that nothing stops for a moment
-    const n = `map${i}${j}`; if (!pieces.has(n)) { pieces.set(n, null); load(n).then((m) => { if (m.naturalWidth) pieces.set(n, m); else setTimeout(() => { delete pics[n]; pieces.delete(n); }, 3000); }); }
+    const n = `map${i}${j}`; if (!pieces.has(n)) { pieces.set(n, null); load(n).then((m) => { if (there(m)) pieces.set(n, m); else setTimeout(() => pieces.delete(n), 3000); }); }
     return pieces.get(n);
   };
   function ahead(x0, y0, x1, y1) { for (let i = Math.max(0, Math.floor((x0 - 7) / CUT[0])); i * CUT[0] < Math.min(W, x1 + 7); i++) for (let j = Math.max(0, Math.floor((y0 - 7) / CUT[1])); j * CUT[1] < Math.min(H, y1 + 7); j++) piece(i, j); }
@@ -133,13 +144,13 @@ export function mount(ctx, first) {
       const l = Math.max(L, at(i * CUT[0])), u = Math.max(T, down(j * CUT[1])), r = Math.min(R, at((i + 1) * CUT[0])), b = Math.min(B, down((j + 1) * CUT[1])); if (r <= l || b <= u) continue;
       const sx = (l - ox * dpr) * k, sy = (u - oy * dpr) * k, sw = (r - l) * k, sh = (b - u) * k, m = piece(i, j);
       if (m) c.drawImage(m, sx - i * CUT[0] * PX + 4, sy - j * CUT[1] * PX + 4, sw, sh, l, u, r - l, b - u);
-      else { const e = img('map'), z = e.naturalWidth / W / PX; if (z) c.drawImage(e, sx * z, sy * z, sw * z, sh * z, l, u, r - l, b - u); }
+      else { const e = img('map'), z = e.naturalWidth / W / PX; if (there(e)) c.drawImage(e, sx * z, sy * z, sw * z, sh * z, l, u, r - l, b - u); }
     }
     c.restore();
   }
   function size() {
     const w = root.clientWidth, y = root.clientHeight; if (!w || !y) return;
-    dpr = Math.min(devicePixelRatio || 1, slow > 1 ? 1 : slow ? 1.5 : 2); VW = w; VH = y; cv.width = Math.round(w * dpr); cv.height = Math.round(y * dpr); S = w > y ? Math.max(w / 21, y / 11.5) : Math.max(w / 8.9, y / 17); coarse = slow ? 4 : 2; dark.width = Math.ceil(w / coarse); dark.height = Math.ceil(y / coarse); root.classList.toggle('slow', slow > 0);
+    dpr = Math.min(devicePixelRatio || 1, [2, 1.6, 1.3][slow]); VW = w; VH = y; cv.width = Math.round(w * dpr); cv.height = Math.round(y * dpr); S = w > y ? Math.max(w / 21, y / 11.5) : Math.max(w / 8.9, y / 17); coarse = slow ? 4 : 2; dark.width = Math.ceil(w / coarse); dark.height = Math.ceil(y / coarse); root.classList.toggle('slow', slow > 0);
   }
   let slow = 0, coarse = 2; new ResizeObserver(size).observe(root); size();
   const shine = (...stops) => { const e = document.createElement('canvas'), x = e.getContext('2d'); e.width = e.height = 128; const q = x.createRadialGradient(64, 64, 0, 64, 64, 64); stops.forEach((s, i) => q.addColorStop([0, 0.4, 1][i], s)); x.fillStyle = q; x.fillRect(0, 0, 128, 128); return e; };
@@ -149,14 +160,18 @@ export function mount(ctx, first) {
   function figure(o, t) {
     const { x, y, d, go, s } = o, a = (d / 255) * 360, side = a > 90.5 && a < 269.5, q = side ? 180 - a : a > 180 ? a - 360 : a; // -90 up … 90 down, right half
     const row = Math.max(0, Math.min(4, Math.round((90 - q) / 45))), foe = o.foe, dead = o.dead, k = S / ST, kind = `g${KIND(s)}`;
-    const pic = foe ? img('foe') : dead ? spirit(kind, PC[s], o.evil) : paint(kind, PC[s]); if (!pic || (foe && !pic.naturalWidth)) return;
+    const pic = foe ? img('foe') : dead ? spirit(kind, PC[s], o.evil) : paint(kind, PC[s]), blank = !pic || (foe && !there(pic));
     const w = foe ? FOE.w : CW, hh = foe ? FOE.h : CH, feet = foe ? FOE.feet : FEET, col = dead ? STEPS : go ? Math.floor(o.step * 1.3 * STEPS) % STEPS : STEPS, al = o.a ?? 1;
     if (!dead) { // the shadow falls away from my lantern
       const mine2 = Math.hypot(x - me.x, y - me.y) < 0.05, ang = mine2 ? Math.PI * 0.4 : Math.atan2(y - me.y, x - me.x), long = mine2 ? 0.34 : 0.8;
       c.save(); c.translate(x * S, y * S); c.scale(1, 0.62); c.rotate(ang); const f = c.createLinearGradient(-0.2 * S, 0, long * 1.75 * S, 0); f.addColorStop(0, `rgba(0,0,0,${0.66 * al})`); f.addColorStop(0.35, `rgba(0,0,0,${0.42 * al})`); f.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = f; c.beginPath(); c.moveTo(0, -0.17 * S); c.lineTo(long * 1.6 * S, -0.27 * S); c.quadraticCurveTo(long * 1.95 * S, 0, long * 1.6 * S, 0.27 * S); c.lineTo(0, 0.17 * S); c.arc(0, 0, 0.17 * S, Math.PI / 2, Math.PI * 1.5); c.fill(); c.restore();
     }
+    if (blank) { // the picture is still on its way: a shape in the same colour, so that nobody is ever invisible
+      c.save(); c.translate(x * S, y * S - (dead ? 0.15 * S : 0)); c.scale(S, S * (foe ? 1.35 : 1)); c.globalAlpha = al * (dead ? 0.45 : 0.92); c.fillStyle = foe ? '#2a0a0e' : dead ? '#9ecde4' : PC[s]; c.beginPath(); c.moveTo(-0.23, 0); c.quadraticCurveTo(-0.17, -0.5, -0.19, -0.86); c.quadraticCurveTo(0, -1.02, 0.19, -0.86); c.quadraticCurveTo(0.17, -0.5, 0.23, 0); c.quadraticCurveTo(0, 0.09, -0.23, 0); c.fill();
+      c.fillStyle = foe ? '#4a1016' : dead ? '#cfe6f0' : '#2b2325'; c.beginPath(); c.arc(0, -1.07, 0.145, 0, TAU); c.fill(); c.restore();
+    } else {
     c.save(); c.globalAlpha = al * (dead ? 0.68 + 0.14 * Math.sin(t / 340 + s * 2) : 1); c.translate(x * S, y * S + (dead ? Math.sin(t / 620 + s) * 0.06 * S - 0.12 * S : 0)); if (side) c.scale(-1, 1);
-    c.drawImage(pic, col * w, row * hh, w, hh, (-w / 2) * k, -feet * k, w * k, hh * k); c.restore();
+    c.drawImage(pic, col * w, row * hh, w, hh, (-w / 2) * k, -feet * k, w * k, hh * k); c.restore(); }
     if (dead && o.evil) { const r = 0.7 * S; c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = (0.34 + 0.16 * Math.sin(t / 210 + s)) * al; c.drawImage(glare, x * S - r, (y - 1.15) * S - r, r * 2, r * 2); c.restore(); }
     if (!dead) { // the light one carries
       const h2 = (a * Math.PI) / 180, lx = x + (foe ? 0 : Math.cos(h2) * 0.36 + Math.sin(h2) * 0.24 * (side ? 1 : -1) * -1), ly = y - (foe ? 1.2 : 0.55) + (foe ? 0 : Math.sin(h2) * 0.2), r = (foe ? 1.15 : 0.95) * S;
@@ -175,13 +190,15 @@ export function mount(ctx, first) {
     c.globalAlpha = 1; c.translate(0, (-1.3 + b) * S); c.rotate(Math.PI / 4); c.fillStyle = 'rgba(5,5,5,.72)'; c.lineWidth = 2; c.fillRect(-q, -q, q * 2, q * 2); c.strokeRect(-q, -q, q * 2, q * 2); c.fillStyle = color; c.fillRect(-q * 0.42, -q * 0.42, q * 0.84, q * 0.84); c.restore();
   };
 
-  let last = now(), frames = 0, spent = 0, cx = 29, cy = 28;
+  let last = now(), frames = 0, spent = 0, poor = 0, fine = 0, tries = 0, cx = 29, cy = 28;
   function frame(t) {
     if (!alive || !root.isConnected) { alive = false; return; }
     requestAnimationFrame(frame);
     const gap = t - last, dt = Math.min(100, gap); last = t;
     if (dt <= 0 || document.hidden || !VW) return;
-    if (gap < 400) { spent += gap; if (++frames === 50) { if (spent / 50 > 25 && slow < 2) { slow++; size(); } frames = 0; spent = 0; } } // a slow phone gets a softer picture, not a slower game
+    if (gap < 400 && t > calm) { spent += gap; if (++frames === 50) { // a slow phone gets a softer picture, not a slower game. Only if it goes on, and it may try the sharp one again twice
+      const q = spent / 50; frames = 0; spent = 0; poor = q > 25 ? poor + 1 : 0; fine = q < 18.5 ? fine + 1 : 0; if (poor > 1 && slow < 2) { slow++; poor = fine = 0; size(); } else if (fine > 5 && slow && tries < 2) { slow--; tries++; fine = 0; size(); }
+    } }
     walk(dt, t); follow(dt, t);
     const eye = seat >= 0 ? me : { x: 29, y: 28.6 }, watch = g.phase === 'meet' || g.phase === 'vote' || g.phase === 'out' || g.phase === 'role' || g.over;
     const k = cam === null ? 1 : 1 - Math.exp(-dt / 110); cam = true; cx += (eye.x - cx) * k; cy += (eye.y - 0.7 - cy) * k; if (Math.hypot(eye.x - cx, eye.y - cy) > 9) { cx = eye.x; cy = eye.y - 0.7; }
