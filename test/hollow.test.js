@@ -7,7 +7,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import WebSocket from 'ws';
 import * as H from '../server/games/hollow.js';
-import { JOBS, MIRRORS, BELL, FUSES, VALVES, SEATS, DOORS, ROOMS, W, H as TALL, open, step, clear, cellAt } from '../public/js/hollowmap.js';
+import { JOBS, MIRRORS, BELL, FUSES, VALVES, SEATS, DOORS, ROOMS, POWERS, W, H as TALL, open, step, clear, cellAt } from '../public/js/hollowmap.js';
 import * as M from '../public/js/hollowmap.js';
 import { headline, why, score } from '../public/js/hollowtext.js';
 
@@ -70,15 +70,15 @@ test('taking, finding, talking, voting', () => {
   assert.throws(() => act(x, foe, { a: 'take', to: b }), /Not yet/);
   assert.throws(() => act(x, a, { a: 'report' })); at(g, b, 40, 30); assert.throws(() => act(x, b, { a: 'report' }), /Nobody/);
   at(g, b, 8, 8); act(x, b, { a: 'report' }); assert.equal(g.phase, 'meet'); assert.equal(H.view(g, b).meet.room, 'Library');
-  assert.throws(() => act(x, b, { a: 'vote', to: foe }), /time/); H.speak(g, b, 'It was in the library'); H.speak(g, a, 'boo');
-  assert.deepEqual(H.view(g, c).talk.map((t) => t.text), ['It was in the library'], 'the living do not hear ghosts'); assert.equal(H.view(g, a).talk.length, 2);
+  assert.throws(() => act(x, b, { a: 'vote', to: foe }), /time/); H.speak(g, b, 'It was in the library'); H.speak(g, a, 'It was Zoya'); H.speak(g, a, 'Blame the one in red', true); assert.throws(() => H.speak(g, b, 'x', true), /guests/);
+  assert.deepEqual(H.view(g, c).talk.map((t) => t.text), ['It was in the library', 'It was Zoya'], 'ghosts talk like in the voice chat, but what they tell the Hollow stays there'); for (const s of [a, foe]) assert.equal(H.view(g, s).talk.length, 3);
   while (g.phase === 'meet') H.tick(g, 200, rnd);
   assert.throws(() => act(x, a, { a: 'vote', to: foe }), /Ghosts/); assert.throws(() => act(x, b, { a: 'vote', to: a }), /alive/);
   for (const s of [b, c, d]) act(x, s, { a: 'vote', to: foe }); assert.throws(() => act(x, b, { a: 'vote', to: -1 }), /voted/);
   assert.equal(H.view(g, c).votes, null, 'who voted for whom comes later');
   act(x, e, { a: 'vote', to: -1 }); act(x, foe, { a: 'vote', to: b });
   for (let i = 0; i < 200 && !g.over; i++) H.tick(g, 100, rnd);
-  assert.equal(g.why, 'found'); assert.deepEqual(H.result(g)[1], [foe]);
+  assert.equal(g.why, 'found'); assert.deepEqual(H.result(g)[1].sort(), [foe, a].sort(), 'an evil ghost loses with the Hollow');
   assert.match(headline(H.view(g, b)), /guests won/); assert.ok(why(g)); for (let s = 0; s < 6; s++) assert.ok(score(H.view(g, s), s));
 });
 
@@ -119,10 +119,49 @@ test('work, curses and mirrors', () => {
   g.curse = 0; act(x, foe, { a: 'curse', k: 'cold' }); for (let i = 0; i < 300 && !g.over; i++) H.tick(g, 250, rnd); assert.equal(g.why, 'cold');
 });
 
-test('all the work done wins the night, ghosts help too', () => {
-  const x = night(5, { short: true }, 9), { g, foe, rnd } = x; let ghost = -1;
-  for (let s = 0; s < 5; s++) if (s !== foe) { if (ghost < 0) { ghost = s; g.alive[s] = false; } g.jobs[s].forEach((j, i) => { if (g.over) return; at(g, s, JOBS[j.j].x, JOBS[j.j].y); act(x, s, { a: 'open' }); for (let k = 0; k < 6; k++) H.tick(g, 250, rnd); act(x, s, { a: 'job', i }); }); }
-  assert.equal(g.why, 'jobs'); assert.ok(H.result(g)[0].includes(ghost));
+const kill = (x, foe, o) => { const { g } = x; at(g, o, 48, 45); at(g, foe, 48.5, 45); g.cool[foe] = 0; return act(x, foe, { a: 'take', to: o }); };
+const power = (x, s, k, more = {}) => { x.g.will[s] = 100; return act(x, s, { a: 'haunt', k, ...more }); };
+
+test('what the dead left undone falls away, but only when everybody knows that they are gone', () => {
+  const x = night(5, { short: true }, 9), { g, foe, rnd } = x, [dead, ...rest] = g.roles.map((r, s) => s).filter((s) => s !== foe);
+  for (const s of rest) g.jobs[s].forEach((j) => { j.ok = true; }); g.jobs[rest[0]][0].ok = false; kill(x, foe, dead); assert.ok(H.view(g, rest[0]).done < 0.8, 'the bar does not give it away');
+  const job = JOBS[g.jobs[dead][0].j]; at(g, dead, job.x, job.y); assert.throws(() => act(x, dead, { a: 'job', i: 0 }), /not your job/);
+  const own = JOBS[g.jobs[rest[0]][0].j]; at(g, rest[0], own.x, own.y); act(x, rest[0], { a: 'open' }); for (let k = 0; k < 6; k++) H.tick(g, 250, rnd); act(x, rest[0], { a: 'job', i: 0 }); assert.equal(g.over, false, 'not yet');
+  at(g, rest[1], g.bodies[0].x + 1, g.bodies[0].y); act(x, rest[1], { a: 'report' }); assert.equal(g.why, 'jobs'); assert.ok(H.result(g)[1].includes(dead) && H.result(g)[1].includes(foe) && !H.result(g)[0].includes(dead));
+});
+
+test('whoever is taken becomes an evil ghost: knows the Hollow, wins with them, and nobody is told', () => {
+  const x = night(9, {}, 4), { g, foe } = x, pack = g.roles.flatMap((r, s) => (r === 'hollow' ? [s] : [])), crew = g.roles.flatMap((r, s) => (r === 'hollow' ? [] : [s])), [a, b] = crew; assert.equal(pack.length, 2);
+  for (const s of crew) at(g, s, 5, 8); const ev = kill(x, foe, a), v = H.view(g, a); assert.equal(v.ghost, 'evil'); assert.equal(v.secret, true); assert.equal(v.by, foe);
+  assert.deepEqual(v.roles.flatMap((r, s) => (r === 'hollow' ? [s] : [])), pack); assert.deepEqual(v.roles.filter((r) => r && r !== 'hollow').length, 1, 'of the guests only the own role'); assert.equal(v.jobs.length, 0);
+  const w = H.view(g, b); assert.equal(w.evil, null); assert.ok(w.alive[a]); assert.ok(!JSON.stringify(w).includes('"hollow"')); for (const e of ev) if (e.only && !e.only.includes(b)) assert.equal(H.seen(e, b), null); assert.ok(H.view(g, foe).evil[a]); assert.ok(H.snap(g, foe).p.some((p) => p[0] === a && p[4] & 16), 'the Hollow sees its ghost');
+  assert.throws(() => act(x, a, { a: 'take', to: b })); assert.throws(() => act(x, a, { a: 'fix', k: 'dark' })); assert.throws(() => act(x, b, { a: 'haunt', k: 'flick' })); assert.throws(() => act(x, foe, { a: 'haunt', k: 'flick' }));
+  for (const s of crew) if (s !== a) g.alive[s] = false; g.alive[crew[1]] = g.alive[crew[2]] = g.alive[crew[3]] = true; kill(x, foe, crew[1]); assert.equal(g.why, 'taken', 'two Hollow and two guests: ghosts do not count'); assert.deepEqual(H.result(g)[0].sort(), [...pack, a, crew[1]].sort());
+  assert.match(score(g, a), /evil ghost/); assert.match(score(H.view(g, b), a), /evil ghost/);
+});
+
+test('whoever is voted out stays with the guests, learns nothing, sees nobody, and can repair now and then', () => {
+  const x = night(7, {}, 6), { g, foe, rnd } = x, [a, b, c] = g.roles.flatMap((r, s) => (r === 'hollow' ? [] : [s])); g.now += 13000; at(g, a, 29, 30.5); act(x, a, { a: 'bell' }); while (g.phase === 'meet') H.tick(g, 200, rnd); for (let s = 0; s < 7; s++) act(x, s, { a: 'vote', to: a }); while (g.phase !== 'roam') H.tick(g, 200, rnd);
+  const v = H.view(g, a); assert.equal(v.ghost, 'kind'); assert.ok(!JSON.stringify(v).includes('"hollow"'), 'no hidden role'); assert.equal(v.evil, null); at(g, a, 30, 31); at(g, b, 30.5, 31); assert.deepEqual(H.snap(g, a).p, []); kill(x, foe, c); at(g, a, 48, 45); assert.deepEqual(H.snap(g, a).b, [], 'and no bodies'); assert.deepEqual(H.snap(g, a).p, [], 'not even who was just taken'); assert.ok(H.view(g, a).alive[c]);
+  for (const k of POWERS) assert.throws(() => act(x, a, { a: 'haunt', k: k.k, to: b, i: 0 })); g.curse = 0; act(x, foe, { a: 'curse', k: 'dark' }); at(g, a, FUSES.x, FUSES.y); act(x, a, { a: 'open' }); for (let i = 0; i < 4; i++) H.tick(g, 250, rnd); act(x, a, { a: 'fix', k: 'dark' }); assert.equal(g.dark, false); g.curse = 0; act(x, foe, { a: 'curse', k: 'dark' }); assert.throws(() => act(x, a, { a: 'fix', k: 'dark' }), /Rest/);
+  assert.ok(!H.result({ ...g, over: true, win: 'hollow' })[0].includes(a));
+});
+
+test('the six powers: what they do, what they cost, and that the guests can not tell', () => {
+  const x = night(9, {}, 4), { g, foe, rnd } = x, crew = g.roles.flatMap((r, s) => (r === 'hollow' ? [] : [s])), a = crew.find((s) => g.roles[s] === 'guest'), med = g.roles.indexOf('medium'), lamp = g.roles.indexOf('lamp'), [b, c] = crew.filter((s) => s !== a && g.roles[s] === 'guest'); for (const s of g.roles.keys()) at(g, s, 64, 45);
+  kill(x, foe, a); g.bodies = []; g.will[a] = 10; at(g, a, 9, 5); at(g, b, 10, 5); at(g, c, 12, 5.2); at(g, med, 11, 5); assert.throws(() => act(x, a, { a: 'haunt', k: 'steps', to: b }), /weak/); assert.throws(() => power(x, a, 'steps', { to: foe }), /close/); assert.throws(() => power(x, a, 'nothing'), /Unknown/);
+  g.steps = []; let ev = power(x, a, 'steps', { to: b }); assert.equal(g.will[a], 100 - POWERS.find((p) => p.k === 'steps').cost); assert.ok(ev.every((e) => H.seen(e, b) === null && H.seen(e, c) === null && H.seen(e, foe))); for (let i = 0; i < 8; i++) { at(g, b, 10 + i * 0.5, 5); H.tick(g, 100, rnd); } const f = H.snap(g, c).f; assert.ok(f.length >= 4); assert.ok(f.every((q) => q.length === 4), 'they look like real ones'); assert.ok(H.snap(g, med).f.every((q) => q[4] === 1), 'the Medium knows better');
+  at(g, a, 10, 5); at(g, b, 10, 5); ev = power(x, a, 'scare', { to: b }); assert.ok(H.seen(ev[1], b)); assert.equal(H.seen(ev[0], b), null); assert.ok(H.light(g, b) < 3); const p = H.snap(g, b).p.find((q) => q[0] === 99); assert.ok(p && !(p[4] & 16), 'a monster without a name'); assert.ok(!H.snap(g, c).p.some((q) => q[0] === 99)); assert.throws(() => power(x, a, 'scare', { to: b }), /alone/); for (let i = 0; i < 52; i++) H.tick(g, 100, rnd); assert.ok(H.light(g, b) > 5);
+  power(x, a, 'mark', { to: b }); assert.equal(H.snap(g, foe).k[0], b); assert.equal(H.snap(g, c).k, undefined);
+  at(g, c, 12, 5.2); at(g, lamp, 12, 11); power(x, a, 'flick'); assert.equal(H.light(g, c), 3); assert.equal(H.light(g, lamp), 7); assert.throws(() => power(x, a, 'flick'), /moment/);
+  const d = DOORS[0]; at(g, a, d.x + 1, d.y + 1); ev = power(x, a, 'move'); assert.equal(ev[0].e, 'slam'); assert.ok(g.shut[0]); assert.throws(() => power(x, a, 'move'), /moment/);
+  const i = JOBS.findIndex((j) => j.kind === 'candles' && j.room === 'library'), j = JOBS[i]; at(g, c, j.x, j.y); at(g, a, j.x, j.y); g.jobs[c][0] = { j: i, ok: false }; act(x, c, { a: 'open' }); power(x, a, 'move'); assert.equal(g.work[c], null); act(x, c, { a: 'open' }); for (let k = 0; k < 8; k++) H.tick(g, 250, rnd); assert.throws(() => act(x, c, { a: 'job', i: 0 }), /hold still/); for (let k = 0; k < 36; k++) H.tick(g, 250, rnd); act(x, c, { a: 'job', i: 0 });
+  at(g, c, 29, 30); const lie = power(x, a, 'knock', { i: ROOMS.findIndex((r) => r.id === 'lobby') }).find((e) => e.e === 'thud'); assert.ok(H.seen(lie, c)); at(g, c, 48, 46); at(g, b, 48, 37); const real = kill(x, foe, c).find((e) => e.e === 'thud'); assert.deepEqual(Object.keys(H.seen(lie, c) || lie).sort(), Object.keys(H.seen(real, b) || real).sort(), 'a false thud is like a real one'); assert.equal(H.seen(real, foe), null);
+});
+
+test('salt keeps ghosts out of a room for a while, and a taking they prepared counts for them', () => {
+  const x = night(7, {}, 11), { g, foe, rnd } = x, [a, b] = g.roles.flatMap((r, s) => (r === 'hollow' ? [] : [s])); kill(x, foe, a); const i = JOBS.findIndex((j) => j.kind === 'salt' && j.room === 'library'), j = JOBS[i]; g.jobs[b][0] = { j: i, ok: false }; at(g, b, j.x, j.y); at(g, a, j.x, j.y); act(x, b, { a: 'open' }); for (let k = 0; k < 6; k++) H.tick(g, 250, rnd); act(x, b, { a: 'job', i: 0 });
+  assert.deepEqual(H.view(g, a).salt, [ROOMS.findIndex((r) => r.id === 'library')]); for (const k of ['steps', 'scare', 'mark', 'flick', 'move']) assert.throws(() => power(x, a, k, { to: b }), /salt/); g.now += 76000; power(x, a, 'scare', { to: b }); kill(x, foe, b); assert.equal(g.aid[a], 1);
 });
 
 test('Infected: whoever is caught hunts too, and dawn saves the rest', () => {

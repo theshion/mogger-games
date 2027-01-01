@@ -152,14 +152,14 @@ export class Room {
   // The head start of an account goes on or off, also in the middle of a round.
   boost(uid, on) { const s = this.seatOf(uid); if (this.phase === 'play' && this.G.aces && s >= 0) this.apply(s, { a: 'plain', v: on ? 0 : 1 }); }
   // Words in a game that has them. In a group the town talks in the group itself.
-  speak(uid, text) {
+  speak(uid, text, own = false) {
     const s = this.seatOf(uid);
     text = String(text || '').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
     if (!this.G.speak || !this.g || s < 0) fail('You are not playing');
     if (!text) return;
     if (this.chat && !this.g.over && this.g.alive[s] && this.g.phase !== 'night' && !this.G.wire && !this.G.live) fail('Talk in the group, everybody is there');
     this.active = Date.now();
-    const ev = this.G.speak(this.g, s, text);
+    const ev = this.G.speak(this.g, s, text, own);
     // The last typed answer should shorten the clock just like the last button tap.
     if (this.game === 'air' && this.g.opts.easy && this.g.job?.kind === 'caller' && !this.g.over) {
       this.seats[s].miss = 0;

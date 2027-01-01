@@ -69,6 +69,16 @@ export const MIRRORS = [
   ['theatre', 73.9, 3.8, 1], ['cellar', 14.1, 59.8, 0], ['crypt', 25.6, 59.8, 2],
   ['chapel', 62.9, 21.8, 3], ['infirmary', 67.3, 38.8, 3], ['garage', 51.4, 59.8, 3], ['star', 65.6, 59.8, 3],
 ].map(([room, x, y, set]) => ({ room, x, y, set }));
+// What an evil ghost can do, and how much of its will that takes. near: it needs a living guest close by.
+export const POWERS = [
+  { k: 'steps', name: 'Footprints', cost: 45, near: true, about: 'Black footprints follow a guest, as if they had just taken somebody' },
+  { k: 'scare', name: 'Haunt', cost: 40, near: true, about: 'A guest sees a monster, can hardly see anything else and walks slowly' },
+  { k: 'mark', name: 'Point out', cost: 30, near: true, about: 'Every Hollow sees where this guest is for ten seconds' },
+  { k: 'flick', name: 'Flicker', cost: 25, about: 'The lights of this room blink, nobody in it sees far' },
+  { k: 'move', name: 'Possess', cost: 25, about: 'Slams the next door, or makes the next piece of work jump about' },
+  { k: 'knock', name: 'False thud', cost: 20, about: 'It sounds as if somebody is taken in a room you pick' },
+];
+export const CLOSE = 5; // how near a ghost has to be to a guest
 export const BELL = { x: 29, y: 30 }, FUSES = { x: 48.9, y: 32.5 }, VALVES = [{ x: 34.7, y: 43.6, room: 'boiler' }, { x: 14.4, y: 43.6, room: 'kitchen' }];
 export const SEATS = Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2 + Math.PI / 12; return [29 + Math.sin(a) * 4.3, 28.6 - Math.cos(a) * 3.4]; }); // around the bell
 
@@ -83,6 +93,14 @@ for (const t of THINGS) fill(t.x, t.y, t.w, t.h, 2);
 export const cellAt = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 1 : grid[Math.floor(y * Q) * GW + Math.floor(x * Q)]);
 export const roomAt = (x, y) => ROOMS.find((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) || null;
 export const roomName = (x, y) => roomAt(x, y)?.name || (y > 60 ? 'Tunnel' : y > 53 ? 'South hall' : x > 56 ? 'East hall' : x < 20.5 ? 'West hall' : x > 37.5 ? 'Middle hall' : y < 29 ? 'Upper hall' : 'Lower hall');
+
+// The thing a ghost at (x, y) can move: the nearest door or piece of work, or null.
+export function nearest(x, y, d = 3.2) {
+  let best = null, low = d;
+  DOORS.forEach((q, i) => { const a = Math.hypot(Math.max(q.x - x, 0, x - q.x - q.w), Math.max(q.y - y, 0, y - q.y - q.h)); if (a < low) { low = a; best = { k: 'door', i, x: q.x + q.w / 2, y: q.y + q.h / 2 }; } });
+  JOBS.forEach((q, i) => { const a = Math.hypot(q.x - x, q.y - y); if (a < low) { low = a; best = { k: 'job', i, x: q.x, y: q.y }; } });
+  return best;
+}
 
 export const BODY = 0.34; // how wide a guest is
 const shutAt = (shut, x, y) => shut.some((i) => { const d = DOORS[i]; return x > d.x - 0.02 && x < d.x + d.w + 0.02 && y > d.y - 0.02 && y < d.y + d.h + 0.02; });
