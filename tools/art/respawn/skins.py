@@ -3,7 +3,7 @@ Alpha says how much of the house colour a point takes; for leaves it says where 
 import os, sys, math; H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-from look import LAYERS, L, PARK
+import look; from look import LAYERS, L; PARK = getattr(look, "PARK", []) # other games lend these painters with a list of their own
 OUT = os.environ.get('OUT', H + '/../out/respawn/') + '/'; N = 512; FONT = os.environ.get('FONT', '')
 Yy, Xx = np.mgrid[0:N, 0:N].astype(np.float32); U = (Xx + .5)/N; V = 1 - (Yy + .5)/N # v goes up, as on a wall
 cl = lambda a, lo=0., hi=1.: np.clip(a, lo, hi); smooth = lambda a, b, x: (lambda t: t*t*(3 - 2*t))(cl((x - a)/(b - a))); mix = lambda a, b, k: a + (b - a)*(k[..., None] if np.ndim(k) == 2 and np.ndim(a - b if not isinstance(a, tuple) else np.zeros(3)) >= 1 else k)
