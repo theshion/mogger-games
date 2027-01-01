@@ -128,6 +128,8 @@ export function work(root, kind, name, onEnd) {
   const t0 = performance.now(); let solved = false;
   root.append(card);
   PLAY[kind](box, () => { if (solved) return; solved = true; sfx('item'); buzz('success'); card.classList.add('ok'); setTimeout(() => close(true), Math.max(kind === 'wipe' ? 1300 : 650, 1350 - (performance.now() - t0))); });
+  const paper = card.firstChild, fit = () => { const k = Math.min(1, (card.clientHeight - 12) / paper.offsetHeight); paper.style.transform = k < 0.995 && document.body.classList.contains('hw-land') ? `scale(${k})` : ''; }; // a phone on its side is not high
+  const room = new ResizeObserver(fit); room.observe(card); room.observe(paper);
   card.shut = () => close(false);
   return card;
 }

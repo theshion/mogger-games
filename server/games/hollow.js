@@ -20,6 +20,7 @@ export const rules = {
 export const SPEED = 4.1, GHOST = 5.8, HUNTER = 3.85;
 const TAKE = 1.7, REACH = 1.9, COLD = 60000, HOLD = 14000, NIGHT = 15 * 60e3, HUNT = 160e3, WET = 6500, DRY = 16000; // after a taking the Hollow leaves black footprints for a while
 const EAR = 15, FLICK = 5000, SCARE = 5000, CALM = 35000, JAM = 9000, MARK = 10000, SALT = 75000, CARE = 45000, FULL = 100, WILL = FULL / 60000; // the other side: how far a thud is heard, how long things last, how fast the will of a lone ghost comes back
+export const FACE = 20000, AGAIN = 28000; // how long a Hollow looks like somebody else, and how long until it can do so again
 const fail = (text) => { throw new Error(text); };
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), r2 = (n) => Math.round(n * 100) / 100;
 const list = (g) => g.roles.map((_, s) => s);
@@ -29,6 +30,13 @@ const crew = (g) => living(g).filter((s) => !bad(g, s));
 const evil = (g, s) => !!g.evil?.[s], side = (g, s) => s >= 0 && (evil(g, s) || (bad(g, s) && g.alive[s])), us = (g) => list(g).filter((s) => side(g, s)); // the Hollow and their ghosts
 const salted = (g, x, y) => { const r = roomAt(x, y); return !!r && g.salt?.[r.id] > g.now; }, rate = (g) => WILL / (1 + 0.45 * Math.max(0, list(g).filter((s) => evil(g, s)).length - 1)); // many ghosts tire sooner
 const shut = (g) => Object.keys(g.shut).map(Number);
+const wears = (g, s) => (g.face?.[s] && g.face[s].until > g.now ? g.face[s] : null), looks = (g, x, s) => (x >= 0 && side(g, x) ? s : wears(g, s)?.o ?? s); // whom x takes s for. The Hollow and their ghosts are not fooled
+const bared = (g, s) => { const f = g.face?.[s]; if (!f) return []; delete g.face[s]; (g.mask ||= [])[s] = g.now + AGAIN; return change(g, s, f.o, s); }; // the own face comes back
+// Whoever sees it happen knows everything.
+function change(g, s, a, b) {
+  const who = crew(g).filter((x) => spots(g, x, s, 0)); for (const x of who) g.sus[x][s] += 90;
+  return [{ e: 'face', s, a, b, x: r2(g.pos[s][0]), y: r2(g.pos[s][1]), only: [...new Set([...who, ...us(g)])] }];
+}
 const cooldown = (g) => (g.opts.hunt ? 2500 : (g.opts.short ? 14000 : 21000) - Math.max(0, g.n / g.first.length - 6) * 1500 + (g.first.length < 2 ? 0 : g.n < 11 ? 9000 : 4000)); // quicker when one Hollow has many guests against it
 
 export function create(n, opts, rnd) {
@@ -64,7 +72,7 @@ function spots(g, s, o, more) { // does s see player o?
 // Sent many times a second: only what this seat can see.
 export function snap(g, s) {
   const p = [], c = (n) => Math.round(n * 100);
-  for (const o of g.phase === 'hide' && s >= 0 && bad(g, s) ? [] : list(g)) if (o !== s && (s < 0 ? g.alive[o] && g.phase !== 'roam' : spots(g, s, o, 0.9))) p.push([o, c(g.pos[o][0]), c(g.pos[o][1]), g.dir[o], (g.go[o] ? 1 : 0) | (g.alive[o] ? 0 : 2) | (g.work[o] ? 4 : 0) | (g.opts.hunt && bad(g, o) ? 8 : 0) | (evil(g, o) ? 16 : 0)]);
+  for (const o of g.phase === 'hide' && s >= 0 && bad(g, s) ? [] : list(g)) if (o !== s && (s < 0 ? g.alive[o] && g.phase !== 'roam' : spots(g, s, o, 0.9))) { const f = g.alive[o] && wears(g, o), v = [o, c(g.pos[o][0]), c(g.pos[o][1]), g.dir[o], (g.go[o] ? 1 : 0) | (g.alive[o] ? 0 : 2) | (g.work[o] ? 4 : 0) | (g.opts.hunt && bad(g, o) ? 8 : 0) | (evil(g, o) ? 16 : 0)]; if (f && side(g, s)) v.push(o, f.o); else if (f) { v[0] = f.o; v.push(f.id); } p.push(v); } // a borrowed face: the guests get that one, under a number that says nothing
   const h = s >= 0 && g.haunt?.[s]; if (h && h.until > g.now && far(g.pos[s], g.pos[h.by]) < 9) p.push([99, c(g.pos[h.by][0]), c(g.pos[h.by][1]), g.dir[h.by], 9]); // a monster without a name
   const hunt = s >= 0 && g.mark && g.mark.until > g.now && side(g, s) && g.alive[g.mark.o] ? [g.mark.o, c(g.pos[g.mark.o][0]), c(g.pos[g.mark.o][1])] : undefined, knows = s >= 0 && (side(g, s) || (g.roles[s] === 'medium' && g.alive[s]));
   const me = s < 0 ? null : [c(g.pos[s][0]), c(g.pos[s][1]), g.warp[s]];
@@ -76,7 +84,7 @@ export function view(g, you) {
     role: me ? g.roles[you] : null, dead, alive: all || g.opts.hunt ? g.alive : g.known, roles: g.roles.map((r, s) => (g.over || s === you || (r === 'hollow' && (pack || wraith || g.opts.hunt)) || (g.out?.s === s && !g.opts.silent && r === 'hollow') ? r : null)),
     ghost: !dead ? null : wraith ? 'evil' : 'kind', evil: g.over || side(g, you) ? g.evil : null, by: g.over ? g.by : wraith && g.by[you] >= 0 ? g.by[you] : null, secret: wraith && g.known[you], will: wraith ? Math.floor(g.will[you]) : 0, rate: rate(g) * 1000, care: dead && !wraith ? left(g.care?.[you] || 0) : 0, salt: wraith ? ROOMS.flatMap((r, i) => (g.salt[r.id] > g.now ? [i] : [])) : null, used: g.over ? g.used : null, aid: g.over ? g.aid : null,
     jobs: me && !dead ? g.jobs[you].map(({ j, ok }) => ({ j, ok })) : [], done: bar(g), light: me ? light(g, you) : 0, speed: me ? legs(g, you) : SPEED,
-    cool: pack ? left(g.cool[you]) : 0, curse: pack ? left(g.curse) : 0, inside: me ? g.inside[you] : -1, bells: me ? g.bells[you] : 0, knock: me ? left(g.knock[you]) : 0, slam: me ? left(g.slam[you]) : 0,
+    cool: pack ? left(g.cool[you]) : 0, curse: pack ? left(g.curse) : 0, face: pack && !dead && wears(g, you) ? { o: g.face[you].o, left: left(g.face[you].until) } : null, mask: pack ? left(g.mask?.[you] || 0) : 0, inside: me ? g.inside[you] : -1, bells: me ? g.bells[you] : 0, knock: me ? left(g.knock[you]) : 0, slam: me ? left(g.slam[you]) : 0,
     dark: g.dark, cold: g.cold && { left: left(g.cold.until), ok: g.cold.hold.map((t) => t > g.now) }, shut: shut(g),
     outs: g.outs || [], meet: g.meet, voted: g.votes.map((v) => v != null), votes: g.phase === 'out' || g.over ? g.votes : null, mine: me ? g.votes[you] : null, out: g.out, talk: g.talk.filter((t) => !t.side || g.over || side(g, you)), taken: g.over ? g.taken : null, caught: g.over ? g.caught : null };
 }
@@ -173,6 +181,14 @@ export function act(g, s, m, rnd) {
     return take(g, s, o, rnd);
   }
   if (m.a === 'haunt') return haunt(g, s, m, rnd);
+  if (m.a === 'face') { // looks like somebody else for a while
+    if (!foe || !alive || g.opts.hunt) fail('You can not do that');
+    if (g.phase !== 'roam') fail('Wait a moment');
+    if (m.to === -1) { if (!wears(g, s)) fail('This is your own face'); return bared(g, s); }
+    if (wears(g, s) || g.mask?.[s] > g.now) fail('Not yet');
+    const o = m.to; if (!Number.isInteger(o) || o === s || !g.known[o] || bad(g, o)) fail('Pick a guest');
+    (g.face ||= {})[s] = { o, until: g.now + FACE, id: 100 + rnd(9000) }; return change(g, s, s, o);
+  }
   if (m.a === 'report') {
     if (!alive) fail('Ghosts can not call for help');
     const b = g.bodies.filter((x) => far(g.pos[s], [x.x, x.y]) < 3.2 && sees(g, s, x.x, x.y, 1)).sort((a, c) => far(g.pos[s], [a.x, a.y]) - far(g.pos[s], [c.x, c.y]))[0];
@@ -243,7 +259,8 @@ function haunt(g, s, m, rnd) {
 }
 
 function take(g, s, o, rnd) {
-  const at = [...g.pos[o]], who = living(g).filter((x) => x !== s && x !== o && !bad(g, x) && (spots(g, x, o, 0) || spots(g, x, s, 0)));
+  const pre = wears(g, s)?.o === o ? bared(g, s) : []; // nobody is taken by themselves
+  const at = [...g.pos[o]], as = looks(g, -1, s), who = living(g).filter((x) => x !== s && x !== o && !bad(g, x) && (spots(g, x, o, 0) || spots(g, x, s, 0)));
   g.taken[s]++;
   g.cool[s] = g.now + cooldown(g);
   if (g.opts.hunt) {
@@ -257,8 +274,8 @@ function take(g, s, o, rnd) {
   for (const x of new Set((g.touch[o] || []).filter((q) => g.now - q.t < 15000).map((q) => q.s))) g.aid[x]++; // a ghost had a hand in it
   g.evil[o] = true; g.by[o] = s; g.will[o] = 50; delete g.haunt[o]; if (g.mark?.o === o) g.mark = null;
   put(g, s, ...at); (g.wet ||= {})[s] = g.now + WET;
-  for (const x of who) g.sus[x][s] += 90;
-  const ev = [{ e: 'take', s, to: o, only: [s, o, ...who] }, { e: 'gain', s, to: o, only: us(g).filter((x) => x !== s && x !== o) }, ...thud(g, ...at, rnd, who)];
+  for (const x of who) if (x !== as) g.sus[x][as] += 90;
+  const ev = [...pre, { e: 'take', s, to: o, only: as === s ? [s, o, ...who] : [s, o] }, ...(as === s ? [] : [{ e: 'take', s: as, to: o, only: who }]), { e: 'gain', s, to: o, only: us(g).filter((x) => x !== s && x !== o) }, ...thud(g, ...at, rnd, who)];
   return [...ev, ...check(g)];
 }
 // Everybody to the lobby.
@@ -270,7 +287,7 @@ function gather(g, by, body, rnd) {
   g.bodies = []; g.steps = []; g.wet = {}; g.dark = false; g.cold = null; g.shut = {}; g.inside = g.inside.map(() => -1);
   const seat = [...SEATS]; let k = rnd(12);
   for (const s of list(g)) { put(g, s, ...seat[k++ % 12]); g.mind[s] = {}; }
-  g.haunt = {}; g.flick = {}; g.jam = {}; g.mark = null; if (bar(g) >= 1) return [{ e: 'meet', s: by, body: g.meet.body }, ...end(g, 'guests', 'jobs')]; // only the dead had something left to do
+  g.haunt = {}; g.flick = {}; g.jam = {}; g.face = {}; g.mark = null; if (bar(g) >= 1) return [{ e: 'meet', s: by, body: g.meet.body }, ...end(g, 'guests', 'jobs')]; // only the dead had something left to do
   return [{ e: 'meet', s: by, body: g.meet.body }];
 }
 function count(g) {
@@ -289,7 +306,7 @@ function count(g) {
 function roam(g) {
   g.phase = 'roam'; g.roamed = g.now; g.meet = null; g.out = null; g.until = 0;
   for (const s of list(g)) { g.cool[s] = g.now + (g.opts.hunt ? 0 : Math.min(cooldown(g), 13000)); g.mind[s] = {}; g.saw[s] = {}; g.sus[s] = g.sus[s].map((x) => (x > 50 ? x : x * 0.6)); }
-  g.curse = Math.max(g.curse, g.now + 14000);
+  g.curse = Math.max(g.curse, g.now + 14000); g.face = {}; g.mask = list(g).map(() => g.now + 12000);
 }
 function check(g) {
   if (g.over) return [];
@@ -327,6 +344,7 @@ export function tick(g, dt, rnd, auto = []) {
     for (const i of Object.keys(g.shut)) if (g.shut[i] <= g.now) { delete g.shut[i]; opened = true; }
     if (opened) ev.push({ e: 'open' });
     if (g.cold && g.now >= g.cold.until) return [...ev, ...end(g, 'hollow', 'cold')];
+    for (const s of Object.keys(g.face || {})) if (g.face[s].until <= g.now) ev.push(...bared(g, +s));
     trail(g); if (g.phase === 'roam') for (const s of list(g)) if (evil(g, s)) g.will[s] = Math.min(FULL, g.will[s] + dt * rate(g));
     if (g.now >= g.night) return [...ev, ...end(g, 'guests', 'dawn')];
     if (!(g.beat = ((g.beat || 0) + 1) % 7)) watch(g, auto);
@@ -373,8 +391,8 @@ const straight = (a, b) => { const n = Math.ceil(far(a, b) / 0.25); for (let i =
 
 // What the computer players notice.
 function watch(g, auto) {
-  for (const s of auto) if (g.alive[s]) for (const o of living(g)) if (o !== s && spots(g, s, o, 0)) { const a = (g.saw[s][o] ||= []), r = roomName(...g.pos[o]); if (a.at(-1)?.r === r && g.now - a.at(-1).from < 6000) a.at(-1).t = g.now; else a.push({ t: g.now, from: g.now, r }); if (a.length > 8) a.shift();
-    if (g.wet?.[o] > g.now && !bad(g, s) && (bad(g, o) || g.roles[s] !== 'medium') && (g.noted ||= {})[`${s} ${o}`] !== g.wet[o]) { g.noted[`${s} ${o}`] = g.wet[o]; g.sus[s][o] += 1.9; } } // black footprints behind somebody, true or not
+  for (const s of auto) if (g.alive[s]) for (const who of living(g)) if (who !== s && spots(g, s, who, 0)) { const o = looks(g, s, who); if (o === s) continue; const a = (g.saw[s][o] ||= []), r = roomName(...g.pos[who]); if (a.at(-1)?.r === r && g.now - a.at(-1).from < 6000) a.at(-1).t = g.now; else a.push({ t: g.now, from: g.now, r }); if (a.length > 8) a.shift();
+    if (g.wet?.[who] > g.now && !bad(g, s) && (bad(g, who) || g.roles[s] !== 'medium') && (g.noted ||= {})[`${s} ${o}`] !== g.wet[who]) { g.noted[`${s} ${o}`] = g.wet[who]; g.sus[s][o] += 1.9; } } // black footprints behind somebody, true or not
 }
 const pick = (a, rnd) => a[rnd(a.length)];
 const after = (g, rnd, a, b) => g.now + a + rnd(b - a + 1);
@@ -418,7 +436,7 @@ function think(g, s, dt, rnd, ev) {
     const body = g.bodies.find((x) => far(me, [x.x, x.y]) < 3 && sees(g, s, x.x, x.y));
     if (body && (!bad(g, s) || (b.fake === body.s && sight.length))) {
       b.shock ||= after(g, rnd, 500, 1400);
-      if (g.now >= b.shock) { for (const o of sight) if (far(g.pos[o], [body.x, body.y]) < 5 && g.now - body.t < 9000) g.sus[s][o] += 2.6; return void run({ a: 'report' }); }
+      if (g.now >= b.shock) { for (const o of sight) if (far(g.pos[o], [body.x, body.y]) < 5 && g.now - body.t < 9000 && looks(g, s, o) !== s) g.sus[s][looks(g, s, o)] += 2.6; return void run({ a: 'report' }); }
     }
     if (bad(g, s)) {
       const prey = sight.filter((o) => !bad(g, o)).sort((x, y) => far(me, g.pos[x]) - far(me, g.pos[y]))[0], ready = g.cool[s] - g.now;
@@ -429,6 +447,7 @@ function think(g, s, dt, rnd, ev) {
           follow(g, s, { x: g.pos[prey][0], y: g.pos[prey][1] }, dt); return;
         }
       }
+      if (!wears(g, s) && !(g.mask?.[s] > g.now) && ready < 7000 && !rnd(160) && !crew(g).some((o) => spots(g, o, s, 0))) { const o = list(g).filter((x) => x !== s && g.known[x] && !bad(g, x)); if (o.length) run({ a: 'face', to: pick(o, rnd) }); }
       if (g.now >= g.curse && !g.dark && !g.cold) { b.curse ||= after(g, rnd, 4000, 26000); if (g.now >= b.curse) { b.curse = 0; const k = pick(['dark', 'dark', 'cold', 'doors', 'knock'], rnd); run({ a: 'curse', k, to: rnd(ROOMS.length) }); } }
     } else {
       if (g.cold && b.cold == null) { const order = crew(g).sort((x, y) => far(g.pos[x], [VALVES[0].x, VALVES[0].y]) - far(g.pos[y], [VALVES[0].x, VALVES[0].y])), i = order.indexOf(s); b.cold = i < Math.ceil(order.length / 2) ? 0 : 1; b.goal = null; b.go = after(g, rnd, 300, 2500); }

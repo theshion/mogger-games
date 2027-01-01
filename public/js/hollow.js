@@ -2,6 +2,7 @@
 import { h, fill, icon, ava, svg, sfx, hum, buzz, wait } from './ui.js';
 import { W, H, ROOMS, DOORS, HALLS, THINGS, JOBS, MIRRORS, BELL, FUSES, VALVES, POWERS, CLOSE, cellAt, step, nearest, roomAt, roomName, route } from './hollowmap.js';
 import { hold, desk } from './keys.js';
+import { side } from './wide.js';
 import { work } from './hollowjobs.js';
 
 const PC = ['#a3262b', '#3c5fa8', '#c39237', '#70498c', '#2d8375', '#c27e8f', '#808b38', '#bb5d2a', '#7faac3', '#80593c', '#d5ccb8', '#636c79'];
@@ -12,7 +13,7 @@ const ROLE = {
   guest: ['Guest', 'Do your work around the hotel. One of you is Hollow. Find out who, and vote.', 'guest'],
   lamp: ['Lamplighter', 'You are a guest with a brighter lantern. A power cut does not bother you.', 'lamp'],
   medium: ['Medium', 'You are a guest who sees ghosts when they are close, and who knows which footprints are false.', 'medium'],
-  hollow: ['Hollow', 'You look like a guest, but nobody is left inside. Take the others one by one, and never in front of a witness. They come back as evil ghosts and help you.', 'hollow'],
+  hollow: ['Hollow', 'You look like a guest, but nobody is left inside. Take the others one by one, never in front of a witness. For a while you can wear the face of any guest. Whoever you take comes back as an evil ghost and helps you.', 'hollow'],
 };
 const HAND = desk ? 'Walk with W A S D, or click where you want to go' : 'Put your thumb down and drag to walk';
 // Pictures. On a slow line one knows the size of a picture long before all of it is there, so only `there` says that it can be drawn. One that failed is fetched again.
@@ -95,7 +96,7 @@ export function mount(ctx, first) {
   const act = (m) => ctx.send({ t: 'move', m });
   const me = { x: 29, y: 30, d: 64, go: false, warp: -1, step: 0, r: 5.6, sent: 0, was: '' }, them = new Map();
   let prints = [], beam = Math.PI / 2, storm = 9000 + Math.random() * 20000, bolt = 0, bodies = [], shut = null, cam = null, S = 40, dpr = 1, VW = 0, VH = 0, vx = 0, vy = 0, near = {}, flash = 0, shake = 0, heart = 0;
-  let boo = 0, blink = 0, blinkAt = -1, heard = [], quarry = null, jams = [], own = false, atJob = -1; // haunted until, lights blinking until and where, thuds, whom a ghost points out, work that jumps about, writing to the Hollow alone
+  let boo = 0, blink = 0, blinkAt = -1, heard = [], quarry = null, jams = [], own = false, atJob = -1, twin = false, puffs = []; // haunted until, lights blinking until and where, thuds, whom a ghost points out, work that jumps about, writing to the Hollow alone
   const seat = v.you, mine = () => PC[seat] || '#fff', name = (s) => (s === v.you ? 'You' : v.seats[s]?.name || '');
   const walks = () => seat >= 0 && !card && !g.over && g.inside < 0 && (g.phase === 'roam' || (g.phase === 'hide' && g.role !== 'hollow'));
 
@@ -150,15 +151,16 @@ export function mount(ctx, first) {
   }
   function size() {
     const w = root.clientWidth, y = root.clientHeight; if (!w || !y) return;
-    dpr = Math.min(devicePixelRatio || 1, [2, 1.6, 1.3][slow]); VW = w; VH = y; cv.width = Math.round(w * dpr); cv.height = Math.round(y * dpr); S = w > y ? Math.max(w / 21, y / 11.5) : Math.max(w / 8.9, y / 17); coarse = slow ? 4 : 2; dark.width = Math.ceil(w / coarse); dark.height = Math.ceil(y / coarse); root.classList.toggle('slow', slow > 0);
+    dpr = Math.min(devicePixelRatio || 1, [2, 1.6, 1.3][slow]); VW = w; VH = y; cv.width = Math.round(w * dpr); cv.height = Math.round(y * dpr); S = lying ? Math.max(w / 19.5, y / 10) : w > y ? Math.max(w / 21, y / 11.5) : Math.max(w / 8.9, y / 17); coarse = slow ? 4 : 2; dark.width = Math.ceil(w / coarse); dark.height = Math.ceil(y / coarse); root.classList.toggle('slow', slow > 0);
   }
-  let slow = 0, coarse = 2; new ResizeObserver(size).observe(root); size();
+  let slow = 0, coarse = 2, lying = false; new ResizeObserver(size).observe(root); size();
+  const upright = side((lie, full) => { if (!alive) return; lying = lie; document.body.classList.toggle('hw-land', lie); document.body.classList.toggle('hw-lie', full); size(); });
   const shine = (...stops) => { const e = document.createElement('canvas'), x = e.getContext('2d'); e.width = e.height = 128; const q = x.createRadialGradient(64, 64, 0, 64, 64, 64); stops.forEach((s, i) => q.addColorStop([0, 0.4, 1][i], s)); x.fillStyle = q; x.fillRect(0, 0, 128, 128); return e; };
   const glow = shine('rgba(255,186,110,.5)', 'rgba(255,150,70,.15)', 'rgba(255,130,50,0)'), glare = shine('rgba(255,40,30,.5)', 'rgba(200,16,16,.2)', 'rgba(180,10,10,0)');
   const fog = document.createElement('canvas'); fog.width = fog.height = 256; { const x = fog.getContext('2d'); for (let i = 0; i < 26; i++) { const a = Math.random() * 256, b = Math.random() * 256, r = 30 + Math.random() * 60; for (const [p, q] of [[0, 0], [256, 0], [-256, 0], [0, 256], [0, -256]]) { const f = x.createRadialGradient(a + p, b + q, 0, a + p, b + q, r); f.addColorStop(0, 'rgba(176,190,200,.085)'); f.addColorStop(1, 'rgba(176,190,200,0)'); x.fillStyle = f; x.fillRect(0, 0, 256, 256); } } }
 
   function figure(o, t) {
-    const { x, y, d, go, s } = o, a = (d / 255) * 360, side = a > 90.5 && a < 269.5, q = side ? 180 - a : a > 180 ? a - 360 : a; // -90 up … 90 down, right half
+    const { x, y, d, go } = o, s = o.look ?? o.s, a = (d / 255) * 360, side = a > 90.5 && a < 269.5, q = side ? 180 - a : a > 180 ? a - 360 : a; // -90 up … 90 down, right half
     const row = Math.max(0, Math.min(4, Math.round((90 - q) / 45))), foe = o.foe, dead = o.dead, k = S / ST, kind = `g${KIND(s)}`;
     const pic = foe ? img('foe') : dead ? spirit(kind, PC[s], o.evil) : paint(kind, PC[s]), blank = !pic || (foe && !there(pic));
     const w = foe ? FOE.w : CW, hh = foe ? FOE.h : CH, feet = foe ? FOE.feet : FEET, col = dead ? STEPS : go ? Math.floor(o.step * 1.3 * STEPS) % STEPS : STEPS, al = o.a ?? 1;
@@ -180,7 +182,7 @@ export function mount(ctx, first) {
     if (o.busy && !dead) { c.fillStyle = '#ebe5d9'; for (let i = 0; i < 3; i++) { c.globalAlpha = 0.3 + 0.7 * Math.max(0, Math.sin(t / 180 - i)); c.fillRect((x - 0.17 + i * 0.14) * S, (y - 1.78) * S, 0.06 * S, 0.06 * S); } c.globalAlpha = 1; }
   }
   function tag(o) {
-    if ((o.a ?? 1) < 0.2 || (!g.dead && o !== me && Math.hypot(o.x - me.x, o.y - me.y) > me.r + 0.3)) return; const text = name(o.s); c.font = `600 ${Math.round(Math.max(11.5, S * 0.27))}px Onest,sans-serif`; c.textAlign = 'center'; c.globalAlpha = o.a ?? 1;
+    if ((o.a ?? 1) < 0.2 || (!g.dead && o !== me && Math.hypot(o.x - me.x, o.y - me.y) > me.r + 0.3)) return; const fake = o.look != null && o.look !== o.s, text = fake ? `${name(o.s)} as ${name(o.look)}` : o.id != null && o.s === seat ? v.seats[seat].name : name(o.s); c.font = `600 ${Math.round(Math.max(11.5, S * 0.27))}px Onest,sans-serif`; c.textAlign = 'center'; c.globalAlpha = o.a ?? 1;
     const foe = o.foe || (g.roles[o.s] === 'hollow' && !o.dead), y = (o.y - (o.foe ? 1.96 : 1.6)) * S; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = 'rgba(0,0,0,.8)'; c.strokeText(text, o.x * S, y); c.fillStyle = foe || o.evil ? '#ff5a60' : o.dead ? '#a9cede' : '#ebe5d9'; c.fillText(text, o.x * S, y); c.globalAlpha = 1;
   }
   const marker = (x, y, t, color, size2 = 1) => { // a thin sign over a place, and a ring on the floor
@@ -192,7 +194,7 @@ export function mount(ctx, first) {
 
   let last = now(), frames = 0, spent = 0, poor = 0, fine = 0, tries = 0, cx = 29, cy = 28;
   function frame(t) {
-    if (!alive || !root.isConnected) { alive = false; return; }
+    if (!alive || !root.isConnected) { upright(); alive = false; return; }
     requestAnimationFrame(frame);
     const gap = t - last, dt = Math.min(100, gap); last = t;
     if (dt <= 0 || document.hidden || !VW) return;
@@ -211,7 +213,7 @@ export function mount(ctx, first) {
       const a2 = (d / 255) * TAU, f2 = Math.min(1, left2 / 40); c.save(); c.translate(px * S, py * S); c.scale(1, 0.7); c.rotate(a2); c.fillStyle = fake ? `rgba(176,196,206,${0.5 * f2})` : `rgba(6,1,2,${0.86 * f2})`; // a false one is pale for those who know
       for (const w of [-1, 1]) { c.beginPath(); c.ellipse(w * 0.13 * S, w * 0.12 * S, 0.13 * S, 0.062 * S, 0, 0, TAU); c.fill(); for (let i = -2; i <= 2; i++) { c.beginPath(); c.ellipse((w * 0.13 + 0.19 - Math.abs(i) * 0.014) * S, (w * 0.12 + i * 0.034) * S, 0.05 * S, 0.012 * S, i * 0.12, 0, TAU); c.fill(); } } c.restore();
     }
-    const live = [...them.values()], all = []; if (seat >= 0 && g.inside < 0) all.push({ ...me, s: seat, dead: g.dead, evil: g.ghost === 'evil', foe: g.opts.hunt && g.role === 'hollow', busy: !!card });
+    const live = [...them.values()], all = []; if (seat >= 0 && g.inside < 0) all.push({ ...me, s: seat, look: g.face?.o, dead: g.dead, evil: g.ghost === 'evil', foe: g.opts.hunt && g.role === 'hollow', busy: !!card });
     all.push(...live);
     const see = (x, y) => x > x0 - 2 && x < x1 + 2 && y > y0 - 2 && y < y1 + 3;
     const sort = [...FRONT.filter((q) => q.x + q.w > x0 && q.x < x1 && q.y + q.h > y0 && q.y < y1).map((q) => [q.z, 0, q]), ...bodies.map((b) => [b.y - 0.3, 1, b]), ...all.map((o) => [o.dead ? 99 : o.y, 2, o])].sort((a, b) => a[0] - b[0]);
@@ -221,6 +223,7 @@ export function mount(ctx, first) {
       else if (see(o.x, o.y)) figure(o, t);
     }
     const busyTime = g.phase === 'roam' || g.phase === 'hide';
+    for (const q of (puffs = puffs.filter((p) => t < p.until))) { const k = 1 - (q.until - t) / 1100; for (let i = 0; i < 9; i++) { const a = i * 2.4 + k * 1.3, r = (0.1 + k * 0.55) * (0.5 + (i % 3) * 0.3), e = (0.24 + k * 0.3) * S; c.globalAlpha = 0.85 * (1 - k) ** 1.4; c.fillStyle = i % 4 ? '#0b0708' : '#4d0d13'; c.beginPath(); c.arc((q.x + Math.cos(a) * r) * S, (q.y - 0.75 + Math.sin(a) * r * 1.3 - k * 0.35) * S, e, 0, TAU); c.fill(); } c.globalAlpha = 1; } // smoke: a face has changed
     if (busyTime && seat >= 0) {
       g.jobs.forEach((j) => { const q = JOBS[j.j]; if (!j.ok && see(q.x, q.y) && !(g.role === 'hollow' && g.opts.hunt)) marker(q.x, q.y, t, '#d8b06c'); });
       const hands = !g.dead || g.ghost === 'kind'; if (g.dark && hands) marker(FUSES.x, FUSES.y, t, '#a8d4ea', 1.3); if (g.cold && hands) VALVES.forEach((q, i) => { if (!g.cold.ok[i]) marker(q.x, q.y, t, '#ff5a60', 1.3); });
@@ -261,9 +264,10 @@ export function mount(ctx, first) {
     const goals = [], hands = !g.dead || g.ghost === 'kind'; for (const q of heard) if (t < q.until) goals.push([q, '#ebe5d9']); if (quarry && !g.dead) goals.push([{ x: quarry[1] / 100, y: quarry[2] / 100 }, '#ff3a42']);
     if (hands && g.cold) VALVES.forEach((q, i) => { if (!g.cold.ok[i]) goals.push([q, '#ff5a60']); }); else if (hands && g.dark && g.role !== 'hollow') goals.push([FUSES, '#a8d4ea']);
     else if (g.role !== 'hollow') { const todo = g.jobs.filter((j) => !j.ok).map((j) => JOBS[j.j]).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)); if (todo[0]) goals.push([todo[0], '#d8b06c']); }
+    const up = lying ? 74 : 225, low = lying ? 74 : 205; // as far from the edge as the display needs
     for (const [q, color] of goals) {
-      const x = q.x * S + ox, y = q.y * S + oy; if (x > 24 && x < VW - 24 && y > 210 && y < VH - 40) continue;
-      const a = Math.atan2(y - VH / 2, x - VW / 2), k = Math.min((VW / 2 - 30) / Math.abs(Math.cos(a) || 0.001), (y < VH / 2 ? VH / 2 - 225 : VH / 2 - 205) / Math.abs(Math.sin(a) || 0.001)), px = VW / 2 + Math.cos(a) * k, py = VH / 2 + Math.sin(a) * k;
+      const x = q.x * S + ox, y = q.y * S + oy; if (x > 24 && x < VW - 24 && y > (lying ? 50 : 210) && y < VH - 40) continue;
+      const a = Math.atan2(y - VH / 2, x - VW / 2), k = Math.min((VW / 2 - 30) / Math.abs(Math.cos(a) || 0.001), (y < VH / 2 ? VH / 2 - up : VH / 2 - low) / Math.abs(Math.sin(a) || 0.001)), px = VW / 2 + Math.cos(a) * k, py = VH / 2 + Math.sin(a) * k;
       c.save(); c.translate(px, py); c.rotate(a); const b = Math.sin(t / 260) * 3; c.lineJoin = c.lineCap = 'round'; for (const [w, k2] of [['rgba(0,0,0,.75)', 7], [color, 2.5]]) { c.strokeStyle = w; c.lineWidth = k2; c.beginPath(); c.moveTo(-5 + b, -11); c.lineTo(6 + b, 0); c.lineTo(-5 + b, 11); c.moveTo(-13 + b, -7); c.lineTo(-6 + b, 0); c.lineTo(-13 + b, 7); c.stroke(); } c.restore();
     }
   }
@@ -295,8 +299,8 @@ export function mount(ctx, first) {
   }
   function snap(m) {
     const t = now(), here = new Set();
-    for (const [s, x, y, d, f] of m.p) { here.add(s); let o = them.get(s); if (!o) them.set(s, (o = { s, x: x / 100, y: y / 100, q: [], step: Math.random() * 9, a: 0 })); if (o.gone) { o.q = []; o.x = x / 100; o.y = y / 100; } o.gone = false; o.q.push({ t, x: x / 100, y: y / 100, d, f }); if (o.q.length > 12) o.q.shift(); }
-    for (const [s, o] of them) if (!here.has(s)) o.gone = true;
+    for (const [s, x, y, d, f, id = s, look = s] of m.p) { here.add(id); let o = them.get(id); if (!o) them.set(id, (o = { s, id, x: x / 100, y: y / 100, q: [], step: Math.random() * 9, a: 0 })); if (o.gone) { o.q = []; o.x = x / 100; o.y = y / 100; } o.gone = false; o.look = look; if (s === seat && id !== s && !twin) { twin = true; say('Somebody walks around with your face', 3600, 'bad'); buzz('warning'); } o.q.push({ t, x: x / 100, y: y / 100, d, f }); if (o.q.length > 12) o.q.shift(); }
+    for (const [id, o] of them) if (!here.has(id)) o.gone = true;
     quarry = m.k || null; prints = (m.f || []).map((q) => [q[0] / 100, q[1] / 100, q[2], q[3], q[4]]); bodies = m.b.map(([s, x, y]) => ({ s, x: x / 100, y: y / 100 }));
     if (m.me && m.me[2] !== me.warp) { me.x = m.me[0] / 100; me.y = m.me[1] / 100; me.warp = m.me[2]; me.was = ''; path = null; }
   }
@@ -309,7 +313,7 @@ export function mount(ctx, first) {
       if (g.dark && dist(FUSES) < R) n.use = { k: 'dark' };
       if (g.cold) VALVES.forEach((q, i) => { if (dist(q) < R && !g.cold.ok[i]) n.use = { k: 'cold', i }; });
       if (!g.opts.hunt && bodies.some((b) => dist(b) < 3)) n.body = true;
-      if (g.role === 'hollow') { let low = g.opts.hunt ? 1.25 : 1.7; for (const [s, o] of them) if (!o.gone && !o.dead && g.roles[s] !== 'hollow' && dist(o) < low) { low = dist(o); n.prey = s; } if (!g.opts.hunt) { const i = MIRRORS.findIndex((q) => dist(q) < 1.5); if (i >= 0) n.glass = i; } }
+      if (g.role === 'hollow') { let low = g.opts.hunt ? 1.25 : 1.7; for (const { s, ...o } of them.values()) if (!o.gone && !o.dead && g.roles[s] !== 'hollow' && dist(o) < low) { low = dist(o); n.prey = s; } if (!g.opts.hunt) { const i = MIRRORS.findIndex((q) => dist(q) < 1.5); if (i >= 0) n.glass = i; } }
       if (!g.opts.hunt && dist(BELL) < 2.4) n.bell = true;
     }
     if (g.ghost === 'kind' && !left(g.care)) { if (g.dark && dist(FUSES) < R) n.use = { k: 'dark' }; if (g.cold) VALVES.forEach((q, i) => { if (dist(q) < R && !g.cold.ok[i]) n.use = { k: 'cold', i }; }); }
@@ -328,8 +332,8 @@ export function mount(ctx, first) {
   }
   let shown = '', beat = 0;
   function buttons() {
-    near = look(); powers(); const cool = Math.ceil(left(g.cool) / 1000), curse = Math.ceil(left(g.curse) / 1000), rest = Math.ceil(left(g.care) / 1000), sl = Math.ceil(left(g.slam) / 1000), hot = g.phase === 'roam', free = !card && hot;
-    const key = JSON.stringify([near.use, near.prey, near.body, near.bell, near.glass, cool, curse, rest, sl, g.phase, g.dead, g.role, g.inside, !!card, g.bells, g.dark, !!g.cold]); if (key === shown) return; shown = key;
+    near = look(); powers(); const cool = Math.ceil(left(g.cool) / 1000), curse = Math.ceil(left(g.curse) / 1000), rest = Math.ceil(left(g.care) / 1000), worn = g.face ? Math.ceil(left(g.face.left) / 1000) : 0, mask = Math.ceil(left(g.mask || 0) / 1000), sl = Math.ceil(left(g.slam) / 1000), hot = g.phase === 'roam', free = !card && hot;
+    const key = JSON.stringify([worn, mask, near.use, near.prey, near.body, near.bell, near.glass, cool, curse, rest, sl, g.phase, g.dead, g.role, g.inside, !!card, g.bells, g.dark, !!g.cold]); if (key === shown) return; shown = key;
     if (seat < 0 || !['roam', 'hide'].includes(g.phase) || card || g.ghost === 'evil') return fill(acts);
     if (g.ghost === 'kind') return fill(acts, (g.dark || g.cold) && btn(`main${near.use ? ' go' : ''}`, 'hand', rest ? `${rest}` : near.use?.k === 'cold' ? 'Open valve' : g.cold && !near.use ? 'Open valve' : 'Turn on', () => begin(near.use), !near.use || rest > 0, 'E'));
     if (g.inside >= 0) return fill(acts, btn('main hot', 'mirror', 'Step out', () => act({ a: 'mirror', to: -1 }), false, 'E'), ...MIRRORS.map((q, i) => [q, i]).filter(([q, i]) => i !== g.inside && q.set === MIRRORS[g.inside].set).map(([q, i], k) => btn('wide', 'mirror', ROOMS.find((r) => r.id === q.room).name, () => act({ a: 'mirror', to: i }), false, String(k + 1))));
@@ -340,6 +344,7 @@ export function mount(ctx, first) {
     if (near.bell && g.bells && !g.dark && !g.cold && !near.body) list.push(btn('', 'bell', 'Ring bell', () => act({ a: 'bell' }), false, 'B'));
     if (near.glass != null) list.push(btn('', 'mirror', 'Mirror', () => act({ a: 'mirror' }), false, 'X'));
     if (foe && !g.opts.hunt) list.push(btn('', 'bolt', curse ? `${curse}` : 'Curse', () => atlas(true), curse > 0 || g.dark || !!g.cold, 'Q'));
+    if (foe && !g.opts.hunt) list.push(btn(g.face ? 'hot' : '', 'mask', g.face ? `Own face ${worn}` : mask ? `${mask}` : 'Wear a face', () => (g.face ? act({ a: 'face', to: -1 }) : borrow()), !free || (!g.face && mask > 0), 'C'));
     if (g.opts.hunt && !foe && !g.dead) list.push(btn('', 'lock', sl ? `${sl}` : 'Slam door', () => act({ a: 'slam' }), sl > 0, 'Q'));
     fill(acts, list);
   }
@@ -366,6 +371,11 @@ export function mount(ctx, first) {
     dot(me.x, me.y, 'me', 1.1);
     if (pickRoom) s.querySelectorAll('.r').forEach((r) => r.addEventListener('click', () => pickRoom(+r.dataset.i)));
     return s;
+  }
+  function borrow() { // whose face the Hollow wears for a while
+    shutMap(); const who = v.seats.map((_, s) => s).filter((s) => s !== seat && g.alive[s] && g.roles[s] !== 'hollow');
+    map = h('div.hw-map', { onclick: (e) => { if (e.target === map) shutMap(); } }, h('div.hw-mapc.foe.faces', null, h('div.hj-top', null, h('b', null, 'Wear a face'), h('button.icon', { 'aria-label': 'Close', onclick: () => shutMap() }, icon('close'))), h('p', null, 'For 20 seconds everybody takes you for this guest. Whoever sees you change knows who you are'),
+      h('div.hw-faces', null, who.map((s) => h('button.hm-p', { style: { '--pc': PC[s] }, onclick: () => { buzz('medium'); act({ a: 'face', to: s }); shutMap(); } }, bust(s), h('div', null, h('b.cut', null, v.seats[s].name))))))); root.append(map); buzz('tick');
   }
   function atlas(curse) {
     shutMap(); let kind = 'doors';
@@ -454,9 +464,13 @@ export function mount(ctx, first) {
   function news(e) {
     const it = e.e, foe = g.role === 'hollow';
     if (it === 'start') sfx('night');
-    else if (it === 'roam') { sfx('roam'); if (seat >= 0) say(g.opts.hunt ? (foe ? 'Catch them' : 'They are coming') : g.ghost === 'evil' ? 'Haunt the guests. Fly close to one and pick a power' : g.dead ? 'You are out, but still with the guests. Repair what breaks' : foe ? 'Get somebody alone, then take them' : `${HAND}. Follow the gold arrow`, 5200, 'walk'); }
+    else if (it === 'roam') { twin = false; sfx('roam'); if (seat >= 0) say(g.opts.hunt ? (foe ? 'Catch them' : 'They are coming') : g.ghost === 'evil' ? 'Haunt the guests. Fly close to one and pick a power' : g.dead ? 'You are out, but still with the guests. Repair what breaks' : foe ? 'Get somebody alone, then take them' : `${HAND}. Follow the gold arrow`, 5200, 'walk'); }
     else if (it === 'hide') { sfx('roam'); if (seat >= 0 && !foe) say(`${HAND}. Hide`, 5000, 'walk'); }
-    else if (it === 'take') { if (e.to === seat) { sfx('take'); buzz('error'); card?.shut(); shutMap(); taken(e); } else if (e.s === seat) { sfx('take'); buzz('heavy'); flash = 260; say(`${v.seats[e.to].name} is taken. Walk away`); } else { sfx('take'); buzz('error'); flash = 300; shake = 400; say(`${v.seats[e.s].name} took ${v.seats[e.to].name}. Report it`, 5000, 'bad'); } }
+    else if (it === 'take') { if (e.to === seat) { sfx('take'); buzz('error'); card?.shut(); shutMap(); taken(e); } else if (e.s === seat && foe) { sfx('take'); buzz('heavy'); flash = 260; say(`${v.seats[e.to].name} is taken. Walk away`); } else { sfx('take'); buzz('error'); flash = 300; shake = 400; say(e.s === seat ? `Somebody with your face took ${v.seats[e.to].name}` : `${v.seats[e.s].name} took ${v.seats[e.to].name}. Report it`, 5000, 'bad'); } }
+    else if (it === 'face') {
+      const on = e.b !== e.s, n = (s) => v.seats[s].name; puffs.push({ x: e.x, y: e.y, until: now() + 1100 }); if (dist(e) < 12) sfx('glass');
+      if (e.s === seat) { buzz('medium'); say(on ? `You look like ${n(e.b)} now. It lasts 20 seconds` : 'Your own face is back', on ? 3400 : 2600, on ? '' : 'bad'); } else if (foe || g.ghost === 'evil') { if (on) say(`${n(e.s)} looks like ${n(e.b)} now`, 2600); } else { buzz('error'); shake = 260; say(`${n(e.a)} turned into ${n(e.b)}`, 5000, 'bad'); }
+    }
     else if (it === 'turn') { sfx(e.to === seat || e.s === seat ? 'take' : 'curse'); if (e.to === seat) { flash = 500; shake = 500; buzz('error'); card?.shut(); say('You are Hollow now. Hunt with them', 4000, 'bad'); } else say(`${v.seats[e.to].name} is caught`, 2200, 'bad'); }
     else if (it === 'meet') { sfx(e.body != null ? 'body' : 'bell'); buzz('warning'); flash = 200; }
     else if (it === 'vote') { sfx('turn'); buzz('light'); } else if (it === 'voted') sfx('relay'); else if (it === 'talk') sfx('say');

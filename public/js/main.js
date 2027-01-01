@@ -214,6 +214,7 @@ HOW.cutline = [
 HOW.hollow = ['A night in an old hotel. Everybody walks around at the same time, but one of you is Hollow: a ghost is inside.',
   ['Walk', 'Put your thumb anywhere on the screen and drag. On a computer, use WASD or arrows, or click where you want to go. The keys for the buttons are on the buttons, M opens the map.'], ['Guests', 'The gold signs are your work. Stand there and press Work. When all the work is done, you win.'],
   ['The Hollow', 'Looks like everybody else. Alone with somebody it can take them. It can also walk through mirrors and curse the hotel. A taking makes a thud that is heard in the next rooms.'],
+  ['A borrowed face', 'For 20 seconds the Hollow can look like any guest it picks, with the name too. So the one you saw may be innocent. Two of the same person? One of them is Hollow. Whoever sees the face change knows everything.'],
   ['Footprints', 'After a taking, the Hollow leaves black footprints for a few seconds. They do not tell who it was, but they tell where it went. Careful: a ghost can make false ones behind anybody.'],
   ['Report', 'You found somebody on the floor? Press Report. Everybody comes together, talks and votes one person out.'], ['Bell', 'No body, but you saw something? Ring the bell in the lobby, once a night.'],
   ['When you are taken', 'You are an evil ghost now. You know who is Hollow, and you win and lose with them. Nobody has to be muted: talk in the voice chat as if you were still alive, and blame the wrong people. Until your body is found, nobody knows.'],

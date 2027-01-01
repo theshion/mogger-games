@@ -164,6 +164,24 @@ test('salt keeps ghosts out of a room for a while, and a taking they prepared co
   assert.deepEqual(H.view(g, a).salt, [ROOMS.findIndex((r) => r.id === 'library')]); for (const k of ['steps', 'scare', 'mark', 'flick', 'move']) assert.throws(() => power(x, a, k, { to: b }), /salt/); g.now += 76000; power(x, a, 'scare', { to: b }); kill(x, foe, b); assert.equal(g.aid[a], 1);
 });
 
+test('a borrowed face: the guests see somebody else, the Hollow and their ghosts do not, and who sees the change knows', () => {
+  const x = night(8), { g, foe } = x, [a, b, c, d] = g.roles.flatMap((r, s) => (r === 'hollow' ? [] : [s])); for (const s of g.roles.keys()) at(g, s, 3 + s, 7.6);
+  for (const s of g.roles.keys()) if (s !== foe) at(g, s, 29, 31); at(g, foe, 48, 45); g.mask = [];
+  for (const to of [foe, 99, null, 1.5]) assert.throws(() => act(x, foe, { a: 'face', to })); assert.throws(() => act(x, a, { a: 'face', to: b }), /can not/); assert.throws(() => act(x, foe, { a: 'face', to: -1 }), /own face/);
+  let ev = act(x, foe, { a: 'face', to: b }); assert.deepEqual(ev[0].only, [foe]); assert.deepEqual(H.view(g, foe).face, { o: b, left: H.FACE }); for (const s of [a, b, -1]) assert.equal(H.view(g, s).face, null); assert.throws(() => act(x, foe, { a: 'face', to: a }), /Not yet/);
+  // next to a: two people who look like b, and nothing that says which one it is
+  at(g, foe, 29.5, 31.5); let p = H.snap(g, a).p; assert.equal(p.filter((q) => q[0] === b).length, 2); assert.ok(!p.some((q) => q[0] === foe)); const fake = p.find((q) => q.length > 5); assert.equal(fake[0], b); assert.ok(fake[5] > 99); assert.equal(fake.length, 6);
+  // a taking in front of c: c blames the face, whoever is taken learns the truth
+  for (const s of g.roles.keys()) if (s !== foe) at(g, s, 8, 7.6); at(g, foe, 48, 45); at(g, d, 48.6, 45); at(g, c, 46, 45); g.cool[foe] = 0; ev = act(x, foe, { a: 'take', to: d }); const took = ev.filter((e) => e.e === 'take'); assert.deepEqual(took.map((e) => [e.s, e.only]), [[foe, [foe, d]], [b, [c]]]); assert.ok(g.sus[c][b] > 50 && g.sus[c][foe] < 50);
+  assert.deepEqual(H.snap(g, d).p.find((q) => q[0] === foe).slice(5), [foe, b]); // the new ghost sees both
+  // it ends by itself. c stands there and sees it
+  let end = []; for (let i = 0; i < 260 && !end.length; i++) { g.mind[foe].busy = 0; end = H.tick(g, 100, x.rnd).filter((e) => e.e === 'face'); } assert.equal(end.length, 1); assert.ok(end[0].only.includes(c)); assert.deepEqual([end[0].a, end[0].b], [b, foe]); assert.ok(g.sus[c][foe] > 50); assert.equal(H.view(g, foe).face, null); assert.ok(H.view(g, foe).mask > 20000); assert.throws(() => act(x, foe, { a: 'face', to: b }), /Not yet/);
+  // whoever is out for everybody can not be worn, a meeting takes the face away, and nobody is taken by themselves
+  g.mask[foe] = 0; g.known[a] = false; assert.throws(() => act(x, foe, { a: 'face', to: a }), /Pick a guest/); g.known[a] = true; act(x, foe, { a: 'face', to: c }); g.cool[foe] = 0; at(g, c, 48.4, 45); ev = act(x, foe, { a: 'take', to: c }); assert.equal(ev[0].e, 'face'); assert.ok(ev.filter((e) => e.e === 'take').every((e) => e.s === foe));
+  g.mask[foe] = 0; act(x, foe, { a: 'face', to: a }); at(g, foe, g.bodies[0].x, g.bodies[0].y); act(x, foe, { a: 'report' }); assert.equal(H.view(g, foe).face, null);
+  const old = night(6); delete old.g.face; delete old.g.mask; H.tick(old.g, 100, old.rnd); H.snap(old.g, old.foe); H.view(old.g, old.foe); // a night that was saved before
+});
+
 test('Infected: whoever is caught hunts too, and dawn saves the rest', () => {
   const x = night(6, { hunt: true }, 2), { g, foe, one, rnd } = x; assert.equal(g.phase, 'hide');
   at(g, one, ...g.pos[foe]); assert.deepEqual(H.snap(g, foe).p, [], 'the hunter does not look while the others hide'); assert.equal(H.walk(g, foe, ...g.pos[foe], 0, true), false);

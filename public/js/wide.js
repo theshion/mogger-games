@@ -13,6 +13,17 @@ function set(on) {
   tie(); const t = inside(); if (on === filled()) return;
   try { if (t) on ? t.requestFullscreen() : t.exitFullscreen(); else (on ? document.documentElement.requestFullscreen() : document.exitFullscreen())?.catch?.(() => 0); } catch { /* old Telegram */ }
 }
+// A phone on its side: Telegram's own bar would take a quarter of the height, so a game that can be played that way asks for the whole screen, once for each turn.
+// f(lies, full) hears about it: does the phone lie, and is the whole screen ours. Returns what puts everything back.
+export function side(f) {
+  const t = inside(); let lies = false, asked = false;
+  const look = () => {
+    const lie = !desk && innerWidth > innerHeight; if (t && lie !== lies) { try { if (lie && !t.isFullscreen) { asked = true; t.requestFullscreen(); } else if (!lie && asked) { asked = false; if (t.isFullscreen) t.exitFullscreen(); } } catch { /* old Telegram */ } }
+    lies = lie; f(lie, !!(t && lie && t.isFullscreen));
+  };
+  addEventListener('resize', look); t?.onEvent?.('fullscreenChanged', look); t?.onEvent?.('safeAreaChanged', look); look();
+  return () => { removeEventListener('resize', look); t?.offEvent?.('fullscreenChanged', look); t?.offEvent?.('safeAreaChanged', look); f(false, false); if (asked) try { if (t.isFullscreen) t.exitFullscreen(); } catch { /* fine */ } };
+}
 export const filled = () => !!(inside() ? inside().isFullscreen : document.fullscreenElement);
 export const canFill = () => desk && !!(inside() || plain());
 export const onFill = (f, signal) => { tie(); heard.add(f); signal?.addEventListener('abort', () => heard.delete(f)); };
