@@ -10,12 +10,12 @@ export const endsIn = () => startOf(weekOf() + 1) * 1000 - Date.now(); // millis
 export const number = (w = weekOf()) => w - (kvGet('week0') ?? w) + 1; // the week in which ranks began is week 1
 
 // ------------------------------------------------------------ what a game is worth
-// people: [{ uid, group, gone, stay }]. Group 0 won. gone: left early, or the computer played for them at the end.
+// people: [{ uid, group, gone, stay, won }]. Group 0 won, unless the game says itself who did (won). gone: left early, or the computer played for them at the end.
 // stay: how long they were in, in milliseconds. upset: the best placed person at the table. same: these two have played enough today.
 export function score(people, ms, { upset, same } = {}) {
   const min = ms / 60e3, times = Math.min(WORTH.most, 1 + min / 10), real = (p) => !p.gone || p.stay >= 60e3; // whoever leaves in the first minute was never there
   return people.map((p) => {
-    const others = people.filter((o) => o.uid !== p.uid && o.group !== p.group && real(o)), win = p.group === 0 && !p.gone, base = { ...p, win, beat: 0, extra: 0, times, min };
+    const others = people.filter((o) => o.uid !== p.uid && o.group !== p.group && real(o)), win = (p.won ?? p.group === 0) && !p.gone, base = { ...p, win, beat: 0, extra: 0, times, min };
     if (p.gone) return { ...base, xp: 0, pts: others.length ? 0 : null, why: 'left' };
     if (!others.length || same) return { ...base, xp: Math.round((win ? 12 : 4) * times), pts: null, why: same ? 'same' : people.some((o) => o.uid !== p.uid && real(o)) ? 'even' : 'cpu' };
     const behind = others.filter((o) => o.gone || o.group > p.group), extra = p.uid !== upset && behind.some((o) => o.uid === upset) ? WORTH.upset : 0;

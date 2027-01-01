@@ -11,7 +11,7 @@ export const min = 1, max = 12, phased = true, live = true, crowd_ = true, fill 
 export { crowd_ as crowd };
 export const times = [1, 2, 3, 4, 6, 8, 10, 12], timeName = 'Players';
 export const modes = {
-  climb: { name: 'The climb', about: '60 doors from the basement to the roof, about 15 minutes. Every building is different', opts: {} },
+  classic: { name: 'The climb', about: '60 doors from the basement to the roof, about 15 minutes. Every building is different', opts: {} },
   short: { name: 'Short climb', about: '30 doors, about 7 minutes', opts: { short: true } },
   hunt: { name: 'Last one human', about: '30 doors, but behind the third one of you turns into a zombie. Whoever gets caught turns too', opts: { short: true, hunt: true } },
   endless: { name: 'Endless', about: 'There is no roof. How many doors can you get through?', opts: { endless: true } },
@@ -85,7 +85,7 @@ export function snap(g, s) {
 }
 export function view(g, you) {
   const parts = {}; for (const k in PART) parts[k] = PART[k](g, you); const end = g.phase === 'end';
-  return { you, n: g.n, N: g.N, opts: g.opts, mode: modeOf(g), phase: g.phase, left: most(0, round(g.until - g.now)), q: round(g.q * 1000), seed: g.seed, names: all(g).map((i) => nameOf(g, i)), look: g.look, kit: you >= 0 ? g.kit[you] : 0, late: late(g), rdy: g.rdy, parts, last: g.opts.endless ? 0 : (g.opts.short ? 30 : 60), stat: end ? g.stat : undefined, over: g.over, won: g.won, why: g.why, best: g.best || 0 };
+  return { you, n: g.n, N: g.N, opts: g.opts, mode: g.opts.hunt ? 'hunt' : modeOf(g), phase: g.phase, left: most(0, round(g.until - g.now)), q: round(g.q * 1000), seed: g.seed, names: all(g).map((i) => nameOf(g, i)), look: g.look, kit: you >= 0 ? g.kit[you] : 0, late: late(g), rdy: g.rdy, parts, last: g.opts.endless ? 0 : (g.opts.short ? 30 : 60), stat: end ? g.stat : undefined, over: g.over, won: g.won, why: g.why, best: g.best || 0 };
 }
 // Places: whoever got further and did more for the others is further up. Everybody who reached the helicopter has won
 export function result(g) { const p = all(g).filter((i) => i < g.n), score = (i) => (g.opts.hunt ? (won(g, i) ? 1 : 0) : g.pts[i]), l = [...new Set(p.map(score))].sort((a, b) => b - a); return l.map((v) => p.filter((i) => score(i) === v)); }

@@ -1,10 +1,11 @@
 // Quiet Hours: the neighbours who cannot sleep. Each of them follows one simple rule, and something can always be heard or read before they come.
 import { FOE, ACT, TALL, EYE, tall, bend, clamp } from '../../public/js/quiet/play.js';
-import { inside } from '../../public/js/quiet/nav.js';
+import { inside, mid, line as lineOf, along } from '../../public/js/quiet/nav.js';
 import { all, up, alive, tower, world, roomOf, harm, shutDoor, openDoor, isOpen, say, note, touch, awake, warp, leave, finish, quit } from './quiet.js';
 const { hypot, sin, cos, abs, floor, round, PI, atan2, min: least, max: most } = Math, AGO = -999;
 export const LAND = (i) => i % 5 === 4, floorOf = (i) => floor(i / 5);
 
+export { mid }; export const line = (g, a, b) => lineOf(tower(g), a, b);
 // ---------------------------------------------------------------- walking: across a room by its squares, from door to door, up and down the stairs. Computer players go the same way
 const turnTo = (o, dx, dz, dt, k = 9) => { if (abs(dx) + abs(dz) < 1e-5) return; o.a = bend(o.a + clamp(bend(atan2(dx, dz) - o.a), -k * dt, k * dt)); };
 function go(o, x, z, v, dt, near = 0.1) { const dx = x - o.x, dz = z - o.z, l = hypot(dx, dz); if (l < 1e-4) return true; const m = least(l, v * dt); o.x += (dx / l) * m; o.z += (dz / l) * m; turnTo(o, dx, dz, dt); return l - m < near; }
@@ -21,13 +22,6 @@ export function walkTo(g, o, i, x, z, v, dt, y) {
   const fore = i > o.i, d = fore ? o.i + 1 : o.i, D = T.doors[d]; if (!D) return false; if (R.k === 'land') { if (stair(o, R, fore ? 1 : -1, v, dt) && isOpen(g, d)) { o.cross = d; o.over = fore ? o.i + 1 : o.i - 1; } return false; }
   const q = inside(D, R, 0.5), p = R.nav.next(o.x, o.z, q[0], q[1]); if (p) go(o, p[0], p[1], v, dt); else { const n = R.nav.free(o.x, o.z, 14); if (n >= 0) go(o, ...R.nav.at(n), v, dt); } ground(o, R, dt); if (hypot(o.x - q[0], o.z - q[1]) < 0.34 && isOpen(g, d)) { o.cross = d; o.over = fore ? o.i + 1 : o.i - 1; } return false;
 }
-export const mid = (R) => { const n = R.nav.free((R.x0 + R.x1) / 2, (R.z0 + R.z1) / 2, 18); return n < 0 ? [(R.x0 + R.x1) / 2, (R.z0 + R.z1) / 2] : R.nav.at(n); };
-// The way through the rooms a to b from door to door, as a line with its length: for the scooter and for the crowd
-export function line(g, a, b) {
-  const T = tower(g), P = [], add = (x, z, i) => { const p = P[P.length - 1], l = p ? hypot(x - p[0], z - p[1]) : 0; if (p && l < 0.05) return; P.push([x, z, i, (p ? p[3] : 0) + l]); };
-  for (let i = a; i <= b; i++) { const R = T.rooms[i]; if (!R || R.k === 'land') continue; const s = T.doors[i] ? inside(T.doors[i], R, 0.55) : mid(R), D = T.doors[i + 1], e = D ? inside(D, R, 0.55) : mid(R); if (T.doors[i] && i > a) add(T.doors[i].x, T.doors[i].z, i); add(...s, i); let [x, z] = s; for (let n = 0; n < 60 && hypot(x - e[0], z - e[1]) > 0.1; n++) { const p = R.nav.next(x, z, ...e); if (!p || hypot(p[0] - x, p[1] - z) < 0.01) break; [x, z] = p; add(x, z, i); } add(...e, i); } return P;
-}
-const along = (P, s) => { let n = 1; while (n < P.length - 1 && P[n][3] < s) n++; const a = P[n - 1], b = P[n] || a, t = clamp((s - a[3]) / (b[3] - a[3] || 1)); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, t < 0.5 ? a[2] : b[2], atan2(b[0] - a[0], b[1] - a[1])]; };
 export const progress = (P, x, z, i) => { let best = 1e9, s = 0; for (let n = 1; n < P.length; n++) { const a = P[n - 1], b = P[n]; if (b[2] !== i && a[2] !== i) continue; const l = b[3] - a[3] || 1, t = clamp(((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / (l * l)), d = hypot(a[0] + (b[0] - a[0]) * t - x, a[1] + (b[1] - a[1]) * t - z); if (d < best) { best = d; s = a[3] + l * t; } } return s; };
 
 // ---------------------------------------------------------------- who is where

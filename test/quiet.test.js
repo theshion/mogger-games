@@ -67,7 +67,7 @@ test('a match that was saved goes on after a restart', () => { const g = begun(2
 
 const whole = (n, mode, lvl, s) => { const g = game(1, { cpu: [Array(n - 1).fill(lvl)], ...Q.modes[mode].opts }, s), rnd = g.rnd; delete g.rnd; for (let i = 0; i < 60000 && !g.over; i++) { Q.tick(g, 66, rnd, [0]); if (i % 7 === 0) { Q.snap(g, 0); advice(g, 0); } } return g; };
 test('computer players climb the whole building, in every mode', () => {
-  let out = 0; for (const s of [11, 12, 13]) { const g = whole(4, 'climb', 2, s); assert.ok(g.over); if (g.won) out++; assert.ok(g.front > 10, `doors ${g.front}`); assert.equal(Q.result(g).flat().length, 1); } assert.ok(out >= 2, `${out} of 3 got out`);
+  let out = 0; for (const s of [11, 12, 13]) { const g = whole(4, 'classic', 2, s); assert.ok(g.over); if (g.won) out++; assert.ok(g.front > 10, `doors ${g.front}`); assert.equal(Q.result(g).flat().length, 1); } assert.ok(out >= 2, `${out} of 3 got out`);
   const a = whole(12, 'short', 1, 21); assert.ok(a.over); const h = whole(8, 'hunt', 2, 31); assert.ok(h.over && ['zombies', 'humans'].includes(h.won)); const e = whole(3, 'endless', 2, 41); assert.ok(e.over && e.front > 10); assert.equal(Q.lasted(e), e.front);
 });
 test('everything has a name and a size', () => { for (const k of Object.keys(KIND)) assert.ok(KIND[k].w > 0 && KIND[k].h > 0, k); for (const m of Object.values(Q.modes)) assert.ok(m.name && m.about); });

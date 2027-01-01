@@ -38,9 +38,14 @@ Object.assign(GAMES, { gallery });
 Object.assign(TITLES, { gallery: 'Paint Job' });
 Object.assign(TIME, { gallery: 12 });
 
+// Quiet Hours, a building full of zombies. Its time is the number of players, like above.
+Object.assign(GAMES, { quiet });
+Object.assign(TITLES, { quiet: 'Quiet Hours' });
+Object.assign(TIME, { quiet: 4 });
+
 // Other names people type, and the command that opens a table where it is not the name itself.
-const WORDS = { hide: 'act', hideandseek: 'act', deadair: 'air', norespawn: 'respawn', lastalive: 'last', alive: 'last', heist: 'gallery', paintjob: 'gallery', museum: 'gallery' };
-export const COMMAND = { air: 'deadair', act: 'hide', gallery: 'heist' };
+const WORDS = { hide: 'act', hideandseek: 'act', deadair: 'air', norespawn: 'respawn', lastalive: 'last', alive: 'last', heist: 'gallery', paintjob: 'gallery', museum: 'gallery', zombie: 'quiet', zombies: 'quiet', quiethours: 'quiet', society: 'quiet' };
+export const COMMAND = { air: 'deadair', act: 'hide', gallery: 'heist', quiet: 'zombie' };
 const plain = (text) => String(text).toLowerCase().replace(/[^a-z]/g, '');
 export const gameOf = (word) => { const w = plain(word); return Object.hasOwn(GAMES, w) ? w : Object.hasOwn(WORDS, w) ? WORDS[w] : Object.keys(TITLES).find((k) => w && plain(TITLES[k]) === w) || ''; }; // also "Paint Job" and "no respawn"
 
@@ -53,3 +58,4 @@ import * as last from './last.js';
 import * as respawn from './respawn.js';
 import * as act from './act.js';
 import * as gallery from './gallery.js';
+import * as quiet from './quiet.js';

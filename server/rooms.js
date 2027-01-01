@@ -292,7 +292,7 @@ export class Room {
     let place = 1;
     this.result = groups.map((seats, i) => {
       const at = place; place += seats.length;
-      for (const s of seats) { const p = this.seats[s]; if (p.uid) people.push({ s, uid: p.uid, group: i, at, gone: p.left ? !p.kept : !!p.auto && !this.through(s), stay: (p.quit || now) - began }); }
+      for (const s of seats) { const p = this.seats[s]; if (p.uid) people.push({ s, uid: p.uid, group: i, at, won: this.G.won?.(this.g, s), gone: p.left ? !p.kept : !!p.auto && !this.through(s), stay: (p.quit || now) - began }); }
       return { place: at, seats };
     });
     if (this.G.lasted?.(this.g) > 0) { // how long this group, or this host, ever lasted

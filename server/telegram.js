@@ -17,6 +17,7 @@ import * as show from '../public/js/lasttext.js';
 import * as rounds from '../public/js/respawn/text.js';
 import * as shoot from '../public/js/act/text.js';
 import * as heist from '../public/js/gallery/text.js';
+import * as quiet from '../public/js/quiet/text.js';
 
 export const me = { id: 0, username: '', direct: false, inline: false };
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -43,11 +44,11 @@ export async function patient(...a) { // waits when Telegram says there were too
 // goes through the bot's private chat, which shows the button there.
 export const link = (start) => (me.direct ? `https://t.me/${me.username}?startapp=${start}` : `https://t.me/${me.username}?start=${start}`);
 
-const COMMANDS = [['play', 'Pick a game'], ['paw', 'Open a Paw Heist table'], ['deadair', 'Play Dead Air · Easy'], ['howto', 'Dead Air kaise khelein? Baaki: /howto hide, /howto heist'], ['uno', 'Open an Uno table'], ['ludo', 'Open a Ludo table'], ['snakes', 'Open a Snakes & Ladders table'], ['mafia', 'Open a Mafia table'], ['join', 'Join a table, add its code for a certain one'], ['modes', 'All games and modes'], ['roles', 'Who is who in Mafia'], ['top', 'Leaderboard of this week'], ['rank', 'Your rank card, or as a reply somebody else\'s'], ['profile', 'Your level, coins and items'], ['store', 'Spend your coins'], ['help', 'How it works']];
+const COMMANDS = [['play', 'Pick a game'], ['paw', 'Open a Paw Heist table'], ['deadair', 'Play Dead Air · Easy'], ['howto', 'Dead Air kaise khelein? Baaki: /howto zombie, /howto hide, /howto heist'], ['uno', 'Open an Uno table'], ['ludo', 'Open a Ludo table'], ['snakes', 'Open a Snakes & Ladders table'], ['mafia', 'Open a Mafia table'], ['join', 'Join a table, add its code for a certain one'], ['modes', 'All games and modes'], ['roles', 'Who is who in Mafia'], ['top', 'Leaderboard of this week'], ['rank', 'Your rank card, or as a reply somebody else\'s'], ['profile', 'Your level, coins and items'], ['store', 'Spend your coins'], ['help', 'How it works']];
 const IN_GROUP = [...COMMANDS.slice(0, 9), ['begin', 'Start the game, for the host'], ['invite', 'Call people to the table'], ['skipturn', 'Skip a player who takes too long'], ['leave', 'Leave the table'], ['close', 'Close the table'], ...COMMANDS.slice(9)];
 const commandList = (list, scope) => ({ commands: list.map(([command, description]) => ({ command, description })), ...(scope ? { scope } : {}) });
 for (const list of [COMMANDS, IN_GROUP]) list.splice(1, 0, ['last', 'Open Last Alive, a 3D survival show'], ['cutline', 'Open Cutline, a live 3D survival show'], ['hollow', 'Open a Hollow table, a night in a haunted hotel']);
-for (const list of [COMMANDS, IN_GROUP]) list.splice(1, 0, ['heist', 'Open Paint Job, thieves and security in a crowded museum'], ['hide', 'Open Act Natural, hide and seek where you turn into anything'], ['respawn', 'Open No Respawn, a 3D team shooter with one life a round']);
+for (const list of [COMMANDS, IN_GROUP]) list.splice(1, 0, ['zombie', 'Open Quiet Hours, sixty doors in a society full of zombies'], ['heist', 'Open Paint Job, thieves and security in a crowded museum'], ['hide', 'Open Act Natural, hide and seek where you turn into anything'], ['respawn', 'Open No Respawn, a 3D team shooter with one life a round']);
 export const open = (text, start = '') => ({ text, web_app: { url: `${cfg.url}/${start ? `?start=${start}` : ''}` }, style: 'primary' });
 const cover = (name) => path.join(ROOT, 'public', 'img', `${name}.jpg`);
 
@@ -86,6 +87,11 @@ export function tableText(room) {
     const g = room.G.view(room.g, -1), list = (more) => `<blockquote>${names.map((n, s) => `<b>${n}</b>${more(s)}`).join('\n')}</blockquote>`;
     if (room.phase === 'end') return `${head}\n\n<b>${esc(heist.headline(g))}</b>\n${esc(heist.why(g))}\n${list((s) => `  ${heist.score(g, s)}`)}`;
     return `${head}\n\n<b>Playing now</b> · ${heist.now(g)}\n${list(() => '')}`;
+  }
+  if (room.game === 'quiet' && room.g && room.phase !== 'lobby') {
+    const g = room.G.view(room.g, -1), list = (more) => `<blockquote>${names.map((n, s) => `<b>${n}</b>${more(s)}`).join('\n')}</blockquote>`;
+    if (room.phase === 'end') return `${head}\n\n<b>${esc(quiet.headline(g))}</b>\n${esc(quiet.why(g))}\n${list((s) => `  ${quiet.score(g, s)}`)}`;
+    return `${head}\n\n<b>Playing now</b> · ${quiet.now(g)}\n${list(() => '')}`;
   }
   if (room.phase === 'end' && room.game === 'hollow') return `${head}\n\n<b>${night.headline(room.g)}</b>\n${night.why(room.g)}\n<blockquote>${names.map((n, s) => `<b>${n}</b>  ${night.score(room.g, s)}`).join('\n')}</blockquote>`;
   if (room.phase === 'end') {
@@ -179,7 +185,7 @@ hooks.changed = (room, ev) => {
 };
 
 const HOME_TEXT = '<b>Mogger Games</b>\n\nPaw Heist, Dead Air, Uno, Ludo, Snakes & Ladders and Mafia with your friends, live, right here in Telegram.\n\n<blockquote><b>In a group:</b> Send /play and pick a game\n<b>With friends:</b> Share your table link\n<b>Alone:</b> Quick match or the computer</blockquote>'.replace('Snakes & ', 'Snakes &amp; ');
-const GROUP_TEXT = '<b>Mogger Games</b>\n\n<blockquote>/play Pick a game\n/join Join the table\n/begin Start the game\n/invite Call people to the table\n/modes All games and modes\n/top Leaderboard of this group\n/rank Your rank card</blockquote>\n\nDead Air, Uno and Mafia run right here in the chat and in the app. Paw Heist (/paw), Ludo and Snakes &amp; Ladders open in the app. Dead Air samjho /howto · Khelo /deadair easy. Hide and seek samjho /howto hide · Khelo /hide. Museum ki chori samjho /howto heist · Khelo /heist';
+const GROUP_TEXT = '<b>Mogger Games</b>\n\n<blockquote>/play Pick a game\n/join Join the table\n/begin Start the game\n/invite Call people to the table\n/modes All games and modes\n/top Leaderboard of this group\n/rank Your rank card</blockquote>\n\nDead Air, Uno and Mafia run right here in the chat and in the app. Paw Heist (/paw), Ludo and Snakes &amp; Ladders open in the app. Dead Air samjho /howto · Khelo /deadair easy. Hide and seek samjho /howto hide · Khelo /hide. Museum ki chori samjho /howto heist · Khelo /heist. Zombie wala game samjho /howto zombie · Khelo /zombie';
 const HIDE_TEXT = ['<b>Act Natural · Chhupo ya dhundho</b>',
   'Raat ka film set. Kuch log cheezein ban kar chhupte hain, baaki air gun lekar unhe dhundhte hain.',
   '<b>Kaun kya banega</b> · Har round ke shuru mein game khud randomly chunta hai aur bada likh kar batata hai: You are a hider ya You are a seeker. Khud chunna ho toh host lobby mein We choose dabaye.',
@@ -199,6 +205,16 @@ const HEIST_TEXT = ['<b>Paint Job · Chori karo ya pakdo</b>',
   '<b>Jail</b> · Puzzle solve karo aur vent se nikal jao, ya koi dost keycard se gate khol de. Keycard guard ki jeb se, uske peeche jaakar.',
   '<b>Jeet</b> · Kaafi paintings van mein, ya security ke strikes khatam, toh chor jeete. Time khatam, ya saare chor jail mein, toh security jeeti.',
   'Khelo /heist · Akele bhi chalega, khaali seats computer bhar deta hai.'].join('\n\n');
+const QUIET_TEXT = ['<b>Quiet Hours · Zombie society</b>',
+  'Raat ke 11 baje ke baad is society ke padosi insaan nahi rehte. Sab basement se shuru karte hain, 60 darwaze paar karke chhat tak jaana hai, wahan helicopter aata hai.',
+  '<b>Darwaze</b> · Paas jao, khud khulta hai. Lock ho toh drawers mein key ya fuse dhundho, deewar ke number jodo, valve band karo ya lever kheecho. Agla step upar likha rehta hai. Har raat building nayi banti hai.',
+  '<b>Suno</b> · Wo dikhne se pehle sunai dete hain. Watchman ki seeti, delivery ka order, aunty ki badbad. Society ka group chat bhi bata deta hai ki kaun aa raha hai.',
+  '<b>Chhupo</b> · Almari, bed ke neeche, parde ke peeche, table ke neeche. Andar jaate hue koi dekhe nahi. 14 second baad khaansi aa jaati hai, usse pehle nikal aao.',
+  '<b>Awaaz</b> · Bhaagne ki awaaz darwaze ke paar jaati hai. Jhuk kar chalo toh kuch nahi. Patakha phenko toh sab udhar dekhte hain.',
+  '<b>Torch</b> · Battery se chalti hai, seedhiyon par charge hoti hai. Chhat par isi se unhe door rakhna hai.',
+  '<b>Gir gaye</b> · 45 second tak koi dost utha sakta hai. Out ho gaye toh dusron ko dekho, agli seedhi par phir jaag jaoge. Sab gir gaye toh pichhli seedhi se phir se, raat mein do baar.',
+  '<b>Modes</b> · The climb (60 darwaze), Short climb (30 darwaze), Last one human (tum mein se ek zombie ban jaata hai) aur Endless (building khatam hi nahi hoti, group ka record todo).',
+  'Khelo /zombie · Akele bhi chalega, khaali seats computer bhar deta hai. Headphones laga ke khelna.'].join('\n\n');
 const pickKeys = [['paw', 'air'], ['uno', 'ludo'], ['snakes', 'mafia']].map((row) => row.map((g) => ({ text: g === 'snakes' ? 'Snakes' : TITLES[g], callback_data: g === 'air' ? 'new:air:easy' : `new:${g}:classic`, style: 'primary' })));
 
 pickKeys.unshift([{ text: 'Hollow', callback_data: 'new:hollow:classic', style: 'primary' }]);
@@ -206,7 +222,8 @@ pickKeys.unshift([{ text: 'Last Alive', callback_data: 'new:last:classic', style
 pickKeys.splice(1, 0, [{ text: 'Cutline', callback_data: 'new:cutline:classic', style: 'primary' }]);
 pickKeys.unshift([{ text: 'Act Natural', callback_data: 'new:act:classic', style: 'primary' }, { text: 'No Respawn', callback_data: 'new:respawn:classic', style: 'primary' }]);
 pickKeys.unshift([{ text: 'Paint Job', callback_data: 'new:gallery:classic', style: 'primary' }]);
-const withHollow = (text) => text.replace('Dead Air, Uno, Ludo', 'Paint Job, Act Natural, No Respawn, Last Alive, Cutline, Hollow, Dead Air, Uno, Ludo').replace(/ open in the app\./, ' and Hollow open in the app.').replace(/Ludo and Snakes &amp; Ladders and Hollow/, 'Paint Job, Act Natural, No Respawn, Last Alive, Cutline, Hollow, Ludo and Snakes &amp; Ladders');
+pickKeys.unshift([{ text: 'Quiet Hours · Zombies', callback_data: 'new:quiet:classic', style: 'primary' }]);
+const withHollow = (text) => text.replace('Dead Air, Uno, Ludo', 'Quiet Hours, Paint Job, Act Natural, No Respawn, Last Alive, Cutline, Hollow, Dead Air, Uno, Ludo').replace(/ open in the app\./, ' and Hollow open in the app.').replace(/Ludo and Snakes &amp; Ladders and Hollow/, 'Quiet Hours, Paint Job, Act Natural, No Respawn, Last Alive, Cutline, Hollow, Ludo and Snakes &amp; Ladders');
 
 // A voice chat has just started. In a group that plays already, once a night at most; the message leaves after a minute.
 async function nightcall(m) {
@@ -233,9 +250,10 @@ async function onMessage(m) {
   const dm = m.chat.type === 'private'; if (!dm) rank.meetChat(m.chat);
   const named = gameOf(text.replace(/^\S+\s*/, '')) || gameOf(arg); if (name === 'play' && named) { name = named; arg = ''; }
   if (Object.values(COMMAND).includes(name)) name = gameOf(name);
-  if (name === 'howto' || (['air', 'act', 'gallery'].includes(name) && /^(help|howto)$/i.test(arg))) {
+  if (name === 'howto' || (['air', 'act', 'gallery', 'quiet'].includes(name) && /^(help|howto)$/i.test(arg))) {
     const what = name === 'howto' ? named : name, hide = what === 'act';
-    if (what === 'gallery') return api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', text: HEIST_TEXT, reply_markup: { inline_keyboard: [[dm ? open('Paint Job', 'o_gallery') : { text: 'Table kholo', callback_data: 'new:gallery:classic', style: 'primary' }]] }, ...(m.is_topic_message ? { message_thread_id: m.message_thread_id } : {}) });
+    const big = { gallery: [HEIST_TEXT, 'Paint Job'], quiet: [QUIET_TEXT, 'Quiet Hours'] }[what];
+    if (big) return api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', text: big[0], reply_markup: { inline_keyboard: [[dm ? open(big[1], `o_${what}`) : { text: 'Table kholo', callback_data: `new:${what}:classic`, style: 'primary' }]] }, ...(m.is_topic_message ? { message_thread_id: m.message_thread_id } : {}) });
     const button = dm ? (hide ? open('Act Natural', 'o_act') : open('Dead Air', 'o_air')) : hide ? { text: 'Table kholo', callback_data: 'new:act:classic', style: 'primary' } : { text: 'Easy khelo', callback_data: 'new:air:easy', style: 'primary' };
     return api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', text: hide ? HIDE_TEXT : airchat.guide(),
       reply_markup: { inline_keyboard: [[button]] }, ...(m.is_topic_message ? { message_thread_id: m.message_thread_id } : {}) });

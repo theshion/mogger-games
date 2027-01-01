@@ -1,5 +1,5 @@
 // Quiet Hours: the floor of a room in squares of 25 cm, who can stand where, and the way from one place to another. The generator proves with it that every door can be reached; zombies and computer players walk by it.
-import { topAt, DX, DZ, H } from './play.js';
+import { topAt, DX, DZ, H, clamp } from './play.js';
 const C = 0.25, FAR = 65000, N8 = [[1, 0, 5], [-1, 0, 5], [0, 1, 5], [0, -1, 5], [1, 1, 7], [1, -1, 7], [-1, 1, 7], [-1, -1, 7]];
 export class Floor {
   constructor(r, solids) { // r: a room, solids: everything in it
@@ -33,3 +33,12 @@ export const inside = (d, room, far = 0.6) => { const s = room.i < d.i ? -1 : 1;
 // On the stairs: the corners of the way up, from the door below to the door above
 export const stairs = (r) => r.climb;
 export const level = (y) => Math.round(y / H);
+
+// ---------------------------------------------------------------- the middle of a room, and the way through several of them
+export const mid = (R) => { const n = R.nav.free((R.x0 + R.x1) / 2, (R.z0 + R.z1) / 2, 18); return n < 0 ? [(R.x0 + R.x1) / 2, (R.z0 + R.z1) / 2] : R.nav.at(n); };
+// The way through the rooms a to b from door to door, as a line with its length: for the scooter and for the crowd
+export function line(T, a, b) {
+  const P = [], add = (x, z, i) => { const p = P[P.length - 1], l = p ? Math.hypot(x - p[0], z - p[1]) : 0; if (p && l < 0.05) return; P.push([x, z, i, (p ? p[3] : 0) + l]); };
+  for (let i = a; i <= b; i++) { const R = T.rooms[i]; if (!R || R.k === 'land') continue; const s = T.doors[i] ? inside(T.doors[i], R, 0.55) : mid(R), D = T.doors[i + 1], e = D ? inside(D, R, 0.55) : mid(R); if (T.doors[i] && i > a) add(T.doors[i].x, T.doors[i].z, i); add(...s, i); let [x, z] = s; for (let n = 0; n < 60 && Math.hypot(x - e[0], z - e[1]) > 0.1; n++) { const p = R.nav.next(x, z, ...e); if (!p || Math.hypot(p[0] - x, p[1] - z) < 0.01) break; [x, z] = p; add(x, z, i); } add(...e, i); } return P;
+}
+export const along = (P, s) => { let n = 1; while (n < P.length - 1 && P[n][3] < s) n++; const a = P[n - 1], b = P[n] || a, t = clamp((s - a[3]) / (b[3] - a[3] || 1)); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, t < 0.5 ? a[2] : b[2], Math.atan2(b[0] - a[0], b[1] - a[1])]; };

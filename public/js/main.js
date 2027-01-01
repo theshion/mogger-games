@@ -15,6 +15,7 @@ import * as last from './last.js';
 import * as respawn from './respawn.js';
 import * as act from './act.js';
 import * as gallery from './gallery.js';
+import * as quiet from './quiet.js';
 import * as sides from './sides.js';
 import * as hall from './hall.js';
 import { steer, focusOn } from './keys.js';
@@ -28,6 +29,7 @@ BOARDS.cutline = cutline;
 BOARDS.respawn = respawn;
 BOARDS.act = act;
 BOARDS.gallery = gallery;
+BOARDS.quiet = quiet;
 const S = { me: null, games: null, phrases: [], times: [], online: 0, link: '', tab: 'play', room: null, resume: null, mode: {} };
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -88,6 +90,7 @@ BARS.last = '#08090a';
 BARS.respawn = '#0b1018';
 BARS.act = '#080b09';
 BARS.gallery = '#1d1636';
+BARS.quiet = '#0a0c0b';
 function light(day) { if ((document.body.dataset.at === 'day') === day) return; day ? document.body.dataset.at = 'day' : delete document.body.dataset.at; paintBars(BARS[day ? 'day' : 'mafia']); }
 function chrome() {
   const t = tg(), w = S.room?.game || 'home';
@@ -270,6 +273,20 @@ HOW.gallery = ['An art robbery for up to 12. Thieves walk among a hundred visito
   ['The modes', 'The big job: one round of 8 minutes. Quick job: 5 minutes, fewer paintings, and every thief brings two tools along. Quiet day: only 45 visitors, so it is much harder to hide.'],
   ['Your own rules', 'In the lobby the host can also set how many guards and paintings there are, how long it takes and how close a fake has to be.'],
   ['Computer players', 'They take the free places on both sides. The host chooses how good they are, all of them or one by one. You can also start alone.']];
+HOW.quiet = ['A housing society at night, for up to 12. After eleven the neighbours are not themselves any more. All of you start in the basement and have to get through sixty doors, up to the helicopter on the roof.',
+  ['The doors', 'Every door has a number and opens when you come close. Some are locked: find a key or fuses in the drawers, add up a number from the walls, shut valves or pull a lever. A line at the top always says what comes next. The building is a different one every night.'],
+  ['Listen', 'You hear everything before you see it. A whistle, a delivery order, a humming in the next room: the group chat of the society tells you who is on the way.'],
+  ['Hiding', 'In wardrobes, under beds, behind curtains, under tables. They must not see you go in. After 14 seconds you have to cough, so come out in time.'],
+  ['Noise', 'Running can be heard through a door. Crouch, and nobody hears you. A cracker makes all of them look the other way.'],
+  ['The torch', 'It runs on batteries and fills up on the stairs. Turn it off when somebody looks for light. On the roof it is all you have to keep them away.'],
+  ['Who walks around', 'The night watchman, a delivery rider on a scooter, an aunty who hears every step, a collector at the door, a wedding band, a plumber under water, the sleepers of a hostel, sheets on a line, the whole society meeting, and the Secretary.'],
+  ['Down', 'You are not out at once. For 45 seconds a friend can help you up. Whoever is out watches the others and wakes up when somebody reaches the next stairs.'],
+  ['The stairs', 'Every fifth door leads to a staircase. Nobody follows you there. If all of you are down, you start again from the last stairs, two times in a night.'],
+  ['Talking', 'Your microphone is off until you turn it on. Then everybody close to you hears you. There are also eight quick phrases.'],
+  ['On a phone', 'Your left thumb walks, and runs when you push it further out. Your right thumb looks around, and the big button does what is written on it. You can hold the phone upright or on its side.'],
+  ['On a computer', 'W, A, S and D walk, the mouse looks around, E or a click does what the sign says. Shift runs, C crouches, F switches the torch, 1 to 4 use your things, V talks, T opens the quick phrases, B shows the others a place. Only a mouse? Hold the right button to walk. The keys minus and plus change how fast the mouse turns you.'],
+  ['The modes', 'The climb: sixty doors, about 15 minutes. Short climb: thirty. Last one human: behind the third door one of you turns into a neighbour and hunts the rest. Endless: there is no roof, and your group has a record to beat.'],
+  ['Computer players', 'They take the free places. The host chooses how good they are. You can also start alone.']];
 const howTo = (k) => k === 'air' && (S.room?.mode ?? S.mode.air) === 'easy'
   ? airGuide.help(S.room, S.room ? null : () => pick(k))
   : sheet([h('h2', null, `How to play ${S.games[k].title}`), HOW[k].map((p) => h('p', null, Array.isArray(p) ? [h('b', null, `${p[0]}: `), p[1]] : p)), k === 'mafia' && mafia.allRoles(), h('button.btn', { onclick: closeSheet }, 'Got it')], { w: k });
