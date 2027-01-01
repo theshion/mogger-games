@@ -82,11 +82,11 @@ test('every part can be switched off by its owner and nobody else, and it rests 
   assert.deepEqual(JSON.parse(JSON.stringify(g.kit)), { 0: ['eyes'] }); R.act(g, 0, { a: 'kit', c: ALL.filter((k) => k !== 'cards') }); assert.equal(R.has(g, 0, 'gun'), true); g.auto[0] = true; assert.equal(R.has(g, 0, 'gun'), false); assert.equal(R.held(g, 0).dmg, GUNS[0].dmg);
 });
 
-test('Auto: the computer plays for them, finds everybody and wins against the best, and the switch is theirs alone', () => {
-  const rnd = rng(12), cpu = [[0, 0, 0, 0], [3, 3, 3, 3, 3]], g = R.create(1, { ...R.modes.classic.opts, need: 2, sides: [0], cpu }, rnd); g.names = ['Meher']; assert.deepEqual(R.act(g, 0, { a: 'auto', v: 1 }), [], 'not without a head start'); g.ace = [0]; assert.deepEqual(R.act(g, 0, { a: 'auto', v: 1 }), [{ e: 'pick' }]); assert.deepEqual(R.act(g, 0, { a: 'auto', v: 1 }), [], 'no news');
-  assert.equal(R.view(g, 0).robot, true); assert.equal(R.view(g, -1).robot, undefined); let n = 0; for (; n < 30000 && !g.over; n++) R.tick(g, 50, rnd, []); assert.equal(g.team[g.won[0]], 0); assert.deepEqual(g.score, [2, 0]); assert.ok(g.stat[0].out >= 6, `${g.stat[0].out} of 10`); assert.equal(g.stat[0].died, 0);
-  const x = field([0]), y = x.g; R.act(y, 0, { a: 'auto', v: 1 }); x.tick(2); assert.equal(y.auto[0], true); const at = [y.b[0].x, y.b[0].z], w = y.warp[0]; assert.ok(R.walk(y, 0, at[0] + 1, y.b[0].y, 0, true, { r: y.r, w, p: 0, z: at[1] })); assert.deepEqual([y.b[0].x, y.b[0].z], at, 'the phone does not steer now'); assert.ok(R.has(y, 0, 'gun'));
-  R.act(y, 0, { a: 'auto', v: 0 }); x.tick(2); assert.equal(y.auto[0], false); assert.ok(y.warp[0] > w); assert.equal(R.view(y, 0).robot, undefined); assert.deepEqual(JSON.parse(JSON.stringify(y.robot)), { 0: false });
+test('Auto: the computer plays for them without the boost, finds everybody, and the switch is theirs alone', () => {
+  const rnd = rng(12), cpu = [[1, 1, 1, 1], [1, 1, 1, 1, 1]], g = R.create(1, { ...R.modes.classic.opts, need: 2, sides: [0], cpu }, rnd); g.names = ['Meher']; assert.deepEqual(R.act(g, 0, { a: 'auto', v: 1 }), [], 'not without a head start'); g.ace = [0]; assert.deepEqual(R.act(g, 0, { a: 'auto', v: 1 }), [{ e: 'pick' }]); assert.deepEqual(R.act(g, 0, { a: 'auto', v: 1 }), [], 'no news');
+  assert.equal(R.view(g, 0).robot, true); assert.equal(R.view(g, -1).robot, undefined); let n = 0; for (; n < 30000 && !g.over; n++) R.tick(g, 50, rnd, []); assert.ok(g.over); assert.ok(g.stat[0].out >= 2, `${g.stat[0].out} out`); assert.ok(g.cards[0].length < CARDS.length);
+  const x = field([0]), y = x.g; R.act(y, 0, { a: 'auto', v: 1 }); x.tick(2); assert.equal(y.auto[0], true); const at = [y.b[0].x, y.b[0].z], w = y.warp[0]; assert.ok(R.walk(y, 0, at[0] + 1, y.b[0].y, 0, true, { r: y.r, w, p: 0, z: at[1] })); assert.deepEqual([y.b[0].x, y.b[0].z], at, 'the phone does not steer now'); for (const k of ALL) assert.equal(R.has(y, 0, k), k === 'eyes', `${k} while the computer plays`); assert.equal(R.held(y, 0).dmg, GUNS[0].dmg); assert.equal(health(y.cards[0]), 100); R.harm(y, 0, 40, 1); assert.ok(y.hp[0] <= 60);
+  R.act(y, 0, { a: 'auto', v: 0 }); x.tick(2); assert.equal(y.auto[0], false); assert.ok(y.warp[0] > w); assert.equal(R.view(y, 0).robot, undefined); assert.deepEqual(JSON.parse(JSON.stringify(y.robot)), { 0: false }); assert.ok(R.has(y, 0, 'gun'), 'the boost is as they left it');
 });
 
 test('the owner has the head start without being named, until somebody says otherwise', () => {
@@ -100,6 +100,6 @@ test('switched off they play like everybody else and only see where the others a
   for (const k of ALL) assert.equal(R.has(g, 0, k), k === 'eyes', k); assert.equal(R.held(g, 0).dmg, arm(0, g.cards[0]).dmg); assert.ok(g.mag[0] <= R.held(g, 0).mag); assert.ok(g.hp[0] > 0);
   R.harm(g, 0, 40, 1); assert.ok(g.hp[0] <= 60, 'hurt like everybody'); const { p } = R.snap(g, 0), k = p.findIndex((v, i) => i % 8 === 0 && v === 1); assert.equal(p[k + 7], g.hp[1], 'and still sees how the others are');
   R.act(g, 0, { a: 'plain', v: 0 }); assert.deepEqual(R.view(g, 0).ace, ALL); assert.ok(g.cards[0].length > 10 && g.deck[0], 'the cards are there at once'); R.act(g, 0, { a: 'plain', v: 1 }); assert.deepEqual(g.cards[0].length, g.kept[0].length, 'and the own ones come back');
-  R.act(g, 0, { a: 'auto', v: 1 }); assert.deepEqual(R.view(g, 0).ace, ALL, 'Auto plays with all of it'); R.act(g, 0, { a: 'auto', v: 0 }); assert.deepEqual(R.view(g, 0).ace, ['eyes']);
+  R.act(g, 0, { a: 'auto', v: 1 }); assert.deepEqual(R.view(g, 0).ace, ['eyes'], 'Auto plays without it'); R.act(g, 0, { a: 'auto', v: 0 }); assert.deepEqual(R.view(g, 0).ace, ['eyes']);
   const solo = field([0]); R.act(solo.g, 0, { a: 'plain', v: 1 }); const t = fight(null, 0), y = (() => { const t0 = solo.g.q; for (let i = 0; i < 400 && solo.g.st[1] === 0; i++) { solo.shoot(0); solo.tick(); } return solo.g.q - t0; })(); assert.ok(Math.abs(t - y) < 0.3, `${y} against ${t}`);
 });

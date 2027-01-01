@@ -30,9 +30,9 @@ const fail = (t) => { throw new Error(t); };
 export const all = (g) => g.team.map((_, i) => i), far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 export const foes = (g, i, j) => i !== j && g.team[i] !== g.team[j], inn = (g, i) => g.st[i] === 0 || g.st[i] === 1, stands = (g, i) => g.st[i] === 0;
 // A head start: the parts of it that are on. It rests while the computer plays for somebody who has gone. g.kit: who has switched something off,
-// g.robot: who lets the computer play for them. That one is better than anybody, has the whole head start and always knows where the others are.
-// g.plain: whose head start rests. That one plays like everybody else and only sees where the others are. Auto always plays with all of it.
-const FULL = BOOST.map((q) => q.k), kit = (g, i) => (!g.ace?.includes(i) ? null : g.plain?.[i] && !g.robot?.[i] ? SIGHT : g.kit?.[i] || FULL); export const robot = (g, i) => !!g.robot?.[i] && !!kit(g, i), boost = (g, i) => (g.auto[i] && !robot(g, i) ? null : kit(g, i)), has = (g, i, k) => !!boost(g, i)?.includes(k);
+// g.robot: who lets the computer play for them. That one plays like an Unbeatable computer player and knows where the others are, without any other part of the head start.
+// g.plain: whose head start rests. That one plays like everybody else and only sees where the others are.
+const FULL = BOOST.map((q) => q.k), kit = (g, i) => (!g.ace?.includes(i) ? null : g.plain?.[i] || g.robot?.[i] ? SIGHT : g.kit?.[i] || FULL); export const robot = (g, i) => !!g.robot?.[i] && !!kit(g, i), boost = (g, i) => (g.auto[i] && !robot(g, i) ? null : kit(g, i)), has = (g, i, k) => !!boost(g, i)?.includes(k);
 export const held = (g, i) => arm(g.gun[i], g.cards[i], boost(g, i)); // the weapon in somebody's hands
 const stays = (g, i) => stands(g, i) || (g.st[i] === 1 && has(g, i, 'rise')); // on their feet, or soon again
 const worlds = new WeakMap();

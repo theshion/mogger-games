@@ -15,7 +15,7 @@ export const GRADES = [
   { eyes: [0.1, 0.05], wide: 1.15, ear: 10, bang: 34, react: [0.36, -0.14], spin: [7, 3], miss: [0.06, -0.032], calm: [0.8, 0.7], rest: [0.12, 0.25], slack: [0.04, 0.16], scope: [0.25, 0.5], head: [0.1, 0.35], kind: 1, dodge: 1.3, keep: 5, guns: [0, 0, 0, 1, 1, 3, 4, 4, 5, 6], kit: ['med', 'frag', 'dash', 'wall', 'scout'] },
   { eyes: [0.05, 0.02], wide: 1.4, ear: 17, bang: 80, react: [0.1, 0], spin: [17, 0], miss: [0.004, 0], calm: [1, 0], rest: [0, 0.02], slack: [0, 0.02], scope: [0, 0.05], head: [0.95, 0], kind: 1, dodge: 2, keep: 7, guns: [0, 0, 0, 4, 4, 5, 6, 3], kit: ['med', 'med', 'dash', 'frag', 'scout'], ace: true },
 ];
-const AUTO = { eyes: [0.04, 0], wide: 4, ear: 999, bang: 999, react: [0, 0], spin: [26, 0], miss: [0, 0], calm: [1, 0], rest: [0, 0], slack: [0, 0], scope: [0, 0], head: [1, 0], kind: 1, dodge: 2, keep: 99, guns: ANY, kit: ALL, ace: true, all: true }; // plays for whoever has a head start and has switched to Auto
+const AUTO = { ...GRADES[3], all: true }; // plays for whoever has a head start and has switched to Auto: an Unbeatable one that knows where everybody is, with the weapon and the health of everybody else
 const grade = (g, i) => (robot(g, i) ? AUTO : GRADES[g.lvl?.[i] ?? (g.opts.tough ? 2 : 1)]), pace = (g, j) => { const v = g.hist[j]; if (!v || v.length < 4) return [0, 0]; const a = v.at(-4), b = v.at(-1), t = b[0] - a[0] || 1; return [(b[1] - a[1]) / t, (b[3] - a[3]) / t]; }; // how fast somebody moves
 const spare = (g, T, j) => g.st[j] === 1 && (!T.bang || g.q - lies(g, j) < 15); // they leave people on the ground alone. Only the good ones shoot again, and only after a while
 const LONG = GUNS.findIndex((q) => q.scope);
@@ -72,10 +72,10 @@ function plan(g, i, w, r) {
     let best = null, d0 = 80; for (const j of all(g)) if (j !== i && g.team[j] === g.team[i] && g.st[j] === 1) { const d = far(b, g.b[j]), other = all(g).some((k) => k !== i && k !== j && g.team[k] === g.team[i] && g.st[k] === 0 && g.auto[k] && g.mind[k].why === 'help' && g.mind[k].who === j); if (d < d0 && !other && g.life[j] - q > d / 6 + 1) { d0 = d; best = j; } }
     if (best != null && (vis == null || d0 < 5)) { if (goTo(g, i, N.node(g.b[best].x, g.b[best].y, g.b[best].z), w)) { m.why = 'help'; m.who = best; return; } }
   }
-  if (vis != null && !m.shy) m.shy = T.all ? q + 1e3 : T.ace ? (many > 1 ? q + 0.5 + r() * 0.5 : q + 99) : q + 1.1 + r() * 2.2; if (vis == null && q - (m.hid2 || 0) > 2) m.shy = 0;
+  if (vis != null && !m.shy) m.shy = T.all && has(g, i, 'skin') ? q + 1e3 : T.ace ? (many > 1 ? q + 0.5 + r() * 0.5 : q + 99) : q + 1.1 + r() * 2.2; if (vis == null && q - (m.hid2 || 0) > 2) m.shy = 0;
   if (vis != null && q > m.shy && GUNS[g.gun[i]].k !== 'shotgun' && far(b, g.b[vis]) > 5) { m.shy = 0; if (r() < 0.45 + g.skill[i] * 0.4) { const n = cover(g, i, g.b[vis], w, r, 8); if (n >= 0 && goTo(g, i, n, w)) { m.why = 'peek'; m.hid2 = q; m.plan = q + 1.2 + r() * 1.8; return; } } }
   if (vis != null) { const [near, wide] = IDEAL[GUNS[g.gun[i]].k], d = far(b, g.b[vis]); if (d > wide && r() < 0.5) { const e = g.b[vis]; if (goTo(g, i, N.node(e.x, e.y, e.z), w)) { m.why = 'close'; return; } } m.path = null; m.why = 'fight'; if (d < near) m.back = q + 0.8; return; }
-  if ((m.brave > 0.35 && !T.all) || hurt) for (const o of g.box || []) { // a crate is coming down, or lies there
+  if (m.brave > 0.35 || hurt) for (const o of g.box || []) { // a crate is coming down, or lies there
     const d = Math.hypot(o.x - b.x, o.z - b.z); if (!o.up || o.got >= 0 || d > 55 || Math.hypot(o.x - x1, o.z - z1) > r1 - 2) continue; if (q < o.at - 2 && d < 9) { m.path = null; m.why = 'hold'; return; } if (goTo(g, i, N.node(o.x, o.y, o.z), w)) { m.why = 'box'; m.plan = q + 1.4 + r() * 0.8; return; }
   }
   // Where was somebody last? Own eyes first, then what the mates saw.
