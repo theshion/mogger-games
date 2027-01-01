@@ -1,8 +1,8 @@
 // No Respawn: how people move, what a shot hits, what everything in the bag does. The one file for the server and the phones.
-import { S, VEILS, POOLS, HALF } from './map.js';
+import { VEILS, POOLS, HALF, onMap } from './map.js';
 
 export const RUN = 6.2, WIDE = 0.36, TALL = 1.78, LOW = 1.12, STEP = 0.46, JUMP = 8.1, HP = 100;
-const UP = 23, DOWN = 27, CELL = 4, N = Math.ceil((HALF * 2 + 8) / CELL), key = (x, z) => Math.floor((x + HALF + 4) / CELL) * N + Math.floor((z + HALF + 4) / CELL);
+const UP = 23, DOWN = 27, CELL = 4, key = (x, z) => Math.floor((x + HALF + 4) / CELL) * N + Math.floor((z + HALF + 4) / CELL);
 export function dice(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 // ---------------------------------------------------------------- what somebody can carry. All of it is free from the first round on.
@@ -72,11 +72,10 @@ export const uses = (tool, cards, ace) => { const t = TOOLS[tool], n = count(car
 export const weaker = (g, d) => (d <= g.near ? 1 : d >= g.far ? g.low : 1 - ((d - g.near) / (g.far - g.near)) * (1 - g.low));
 
 // ---------------------------------------------------------------- the world
-const SOLID = S.filter((s) => !s.ghost);
 export const topAt = (s, x, z) => { if (s.k !== 'r') return s.y1; const q = s.ax === 'x' ? (x - s.x0) / (s.x1 - s.x0) : (z - s.z0) / (s.z1 - s.z0); return s.ya + (s.yb - s.ya) * Math.max(0, Math.min(1, q)); };
 export const lowAt = (s, x, z) => (s.thin ? topAt(s, x, z) - 0.3 : s.y0);
-const GRID = new Map();
-SOLID.forEach((s) => { s.n = 0; for (let x = Math.floor((s.x0 + HALF + 3) / CELL); x <= Math.floor((s.x1 + HALF + 5) / CELL); x++) for (let z = Math.floor((s.z0 + HALF + 3) / CELL); z <= Math.floor((s.z1 + HALF + 5) / CELL); z++) { const k = x * N + z; GRID.has(k) ? GRID.get(k).push(s) : GRID.set(k, [s]); } });
+let GRID, N; // squares of four metres, and the solids that touch each of them
+onMap((m) => { N = Math.ceil((HALF * 2 + 8) / CELL); if (m.grid) { GRID = m.grid; return; } GRID = m.grid = new Map(); for (const s of m.S) { if (s.ghost) continue; s.n = 0; for (let x = Math.floor((s.x0 + HALF + 3) / CELL); x <= Math.floor((s.x1 + HALF + 5) / CELL); x++) for (let z = Math.floor((s.z0 + HALF + 3) / CELL); z <= Math.floor((s.z1 + HALF + 5) / CELL); z++) { const k = x * N + z; GRID.has(k) ? GRID.get(k).push(s) : GRID.set(k, [s]); } } });
 const NONE = [];
 // How far a point is from a solid, seen from above: negative inside, with the way out.
 export function gap(s, x, z) {

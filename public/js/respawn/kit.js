@@ -1,7 +1,8 @@
 // No Respawn: the tools that the city is drawn with. Metres. x is east, z is south, y is up. A storey is 3.8 m.
 // Solids are boxes (k b), ramps (k r) and round pillars (k c). A part can be drawn once and stand there twice, mirrored: see both().
-export const S = [], VEILS = [], POOLS = [], LAMPS = [], DECOR = [], VATS = [], F = 3.8;
-export const holes = []; // openings in the ground: [x0, x1, z0, z1]
+export const F = 3.8;
+export let S = [], VEILS = [], POOLS = [], LAMPS = [], DECOR = [], VATS = [], holes = []; // holes: openings in the ground, [x0, x1, z0, z1]
+export function sheet() { const o = { S, VEILS, POOLS, LAMPS, DECOR, VATS, holes }; S = []; VEILS = []; POOLS = []; LAMPS = []; DECOR = []; VATS = []; holes = []; return o; } // everything that was drawn so far, and an empty sheet for the next map
 
 // ---------------------------------------------------------------- turned over: where a part really goes. t: [x from z?, sign and place of x, sign and place of z]
 let T = null; const same = (a, b) => (a < b ? [a, b] : [b, a]);

@@ -1,6 +1,6 @@
 // No Respawn: what the places sound like. The fair has a tune, engines hum at the station, water laps at the steps, crickets sing at night.
 // Worked out on the phone, a few thousandths of a second at a time, so that nobody notices. The rows are rings: what runs over the end goes on at the start.
-import { LAMPS } from './map.js';
+import { onMap, M } from './map.js';
 
 const B = 16000, TAU = Math.PI * 2, any = (a = 0, b = 1) => a + Math.random() * (b - a), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), clamp1 = (x) => clamp(x, 0, 1);
 const swell = (a, at, len, vol, lo, hi) => { let l = 0, m = 0, h = 0; const n = Math.round(len * B), s = Math.round(at * B), kh = 1 - Math.exp((-TAU * hi) / B), kl = 1 - Math.exp((-TAU * lo) / B); for (let i = -300; i < n; i++) { l += (Math.random() * 2 - 1 - l) * kh; m += (l - m) * kh; h += (m - h) * kl; if (i >= 0) a[(s + i) % a.length] += (m - h) * vol * Math.sin((Math.PI * i) / n) ** 2; } }; // a breath of noise
@@ -34,11 +34,11 @@ export function* row(n) { const [len, vol, f] = BEDS[n], a = new Float32Array(Ma
 
 // where it comes from: loudness, metres until it is half as loud, points or [x0, x1, z0, z1, y] of a water
 const LAKE = [[-86, 86, 104, 176, -2.7], [-300, 300, 176, 332, -2.9], [-74, -42, -13.5, -10.5, 0], [-10.5, 10.5, -10.5, 10.5, -10]], CISTERN = [-24, 24, 42.4, 80];
-const SPOTS = [
+let SPOTS; onMap(({ k, LAMPS }) => { SPOTS = k !== 'city' ? [{ n: 'fair', v: 0.16, far: 16, at: [[78, 4, 62]], tune: true }, { n: 'water', v: 0.10, far: 7, at: [[0, 0, 62]], in: [[-18, 18, 48, 76, -0.5]] }, { n: 'reel', v: 0.08, far: 7, at: [[0, 4, -43]] }, { n: 'fire', v: 0.12, far: 5, at: [[62, 1, -62], [-78, 3, 0]] }, { n: 'crickets', v: 0.03 }] : [
   { n: 'fair', v: 0.15, far: 15, at: [[134.5, 3, 50]], tune: true }, { n: 'water', v: 0.10, far: 6, at: [[0, 1, 48.4]], in: LAKE }, { n: 'engine', v: 0.11, far: 8, at: [[51.5, 1.5, -133.3], [-51.5, 1.5, -133.3]] },
   { n: 'loom', v: 0.08, far: 8, at: [[120, 1.4, -168], [145, 1.4, -168], [168, 1.4, -120], [168, 1.4, -145]] }, { n: 'reel', v: 0.09, far: 6, at: [[139.5, 7, -50]] },
   { n: 'fire', v: 0.12, far: 4, at: [...LAMPS.filter((l) => l.c === 'fire' && l.y < 4).map((l) => [l.x, l.y, l.z]), [109.2, 1, 157], [157, 1, 109.2]] }, { n: 'crickets', v: 0.045 },
-];
+]; });
 const made = {}; let work = null; // rows, and later the sounds made of them. Kept for the next table
 function cook() { // four thousandths of a second, then a rest
   const names = Object.keys(BEDS).filter((n) => !made[n]); let n = '', it = null;
@@ -60,7 +60,7 @@ export class Around {
     }
     for (const n in this.next) if ((this.next[n] -= step) <= 0) this.chance(c, n, x, y, z, yaw, dark, deep);
   }
-  chance(c, n, x, y, z, yaw, dark, deep) { // now and then: a bird, a train, a drop of water, a bell by the lake
+  chance(c, n, x, y, z, yaw, dark, deep) { if (M.k !== 'city') { this.next[n] = 9; return; } // now and then: a bird, a train, a drop of water, a bell by the lake
     let p = null, v = 0, far = 10, rate = 1; const t = Math.random() * TAU;
     if (n === 'bird') { this.next[n] = any(5, 15); if (dark < 0.5 && deep === 1) { p = [x + Math.sin(t) * any(12, 26), y + 5, z + Math.cos(t) * any(12, 26)]; v = 0.06; far = 18; rate = any(0.8, 1.15); } }
     else if (n === 'horn') { this.next[n] = any(45, 85); p = [Math.random() < 0.5 ? 60 : -60, 4, -134]; v = 0.16; far = 34; rate = any(0.94, 1.03); }

@@ -1,6 +1,6 @@
 // No Respawn: the people. One body for everybody and nothing recorded: feet stay where they are put, hands hold what is carried, scarves fly behind.
 import * as T from '../vendor/three.module.min.js';
-import { LAMPS } from './map.js';
+import { LAMPS, M as MAP } from './map.js';
 import { file, buffer } from './files.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), mix = (a, b, k) => a + (b - a) * k, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ease = (x) => x * x * (3 - 2 * x), soft = (dt, k) => 1 - Math.exp(-dt * k), D = Math.PI / 180, TAU = Math.PI * 2;
@@ -9,7 +9,7 @@ const [HIPS, SPINE, CHEST, HEAD, UAL, LAL, HAL, UAR, LAR, HAR, ULL, LLL, FOL, UL
 export const BLUE = [0.05, 0.66, 1], RED = [1, 0.045, 0.10], SAND = [0.62, 0.42, 0.25];
 // Cloth and trousers of the twelve seats, dusty colours that leave the scarf alone.
 const WEAR = [[0.16, 0.17, 0.20, 0.10, 0.10, 0.12], [0.33, 0.39, 0.28, 0.17, 0.16, 0.13], [0.21, 0.24, 0.15, 0.12, 0.12, 0.10], [0.27, 0.14, 0.29, 0.13, 0.12, 0.15], [0.12, 0.16, 0.33, 0.30, 0.27, 0.23], [0.45, 0.45, 0.44, 0.14, 0.15, 0.18], [0.25, 0.30, 0.38, 0.10, 0.10, 0.12], [0.72, 0.70, 0.65, 0.34, 0.29, 0.22], [0.09, 0.19, 0.14, 0.38, 0.33, 0.26], [0.10, 0.22, 0.24, 0.14, 0.14, 0.14], [0.62, 0.43, 0.06, 0.12, 0.13, 0.17], [0.09, 0.09, 0.10, 0.34, 0.31, 0.27]];
-const LAMP = { warm: [1, 0.62, 0.30, 3], bulb: [1, 0.70, 0.40, 5.4], garden: [1, 0.72, 0.42, 9], fire: [1, 0.46, 0.16, 5], pool: [0.25, 0.85, 0.80, 3.4], neon: [1, 0.24, 0.52, 1.6], film: [0.84, 0.90, 1, 5] };
+const LAMP = { warm: [1, 0.62, 0.30, 3], bulb: [1, 0.70, 0.40, 5.4], garden: [1, 0.72, 0.42, 9], fire: [1, 0.46, 0.16, 5], pool: [0.25, 0.85, 0.80, 3.4], neon: [1, 0.24, 0.52, 1.6], film: [0.84, 0.90, 1, 5], violet: [0.44, 0.24, 1, 8] }; const PARTY = { ...LAMP, neon: [1, 0.16, 0.46, 7], pool: [0.12, 0.82, 0.92, 6], garden: [1, 0.70, 0.38, 7], bulb: [1, 0.72, 0.42, 6] }; // the same as in tools/art/respawn/look.py
 
 export const LIT = `uniform vec3 uTeam, uCoat, uLegs, uLc, uLd, uSunC, uSkyC, uLow; uniform vec4 uSee, uF0, uF1; uniform vec3 uF0c, uF1c; uniform float uRim;
 float grain(){ return fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); }
@@ -170,7 +170,7 @@ export class Figure {
   ground() { const w = this.p.world, f = w.floor(this.pos.x, this.pos.y + 0.3, this.pos.z, 0.1, 0.25); if (!f) return null; const s = f.s, m = s.k === 'r' ? (s.ax === 'x' ? (s.yb - s.ya) / (s.x1 - s.x0) : (s.yb - s.ya) / (s.z1 - s.z0)) : 0; return { y: f.y, gx: s.ax === 'x' ? m : 0, gz: s.ax === 'z' ? m : 0 }; }
   sense() { // which light falls here
     const { city, world } = this.p, a = city.air, { x, z } = this.pos, y = this.pos.y + 1.25, d = a.dir, free = (dx, dy, dz, l) => (world.ray(x, y, z, dx, dy, dz, l) ? 0 : 1), sun = city.now === 'dusk' && !city.next ? 0.6 : free(d.x, d.y, d.z, 90); let open = free(0, 1, 0, 40) * 0.36; for (let i = 0; i < 4; i++) open += free(Math.cos(i * 1.571 + 0.6) * 0.72, 0.69, Math.sin(i * 1.571 + 0.6) * 0.72, 40) * 0.16;
-    let best = null, k0 = 0.03; const day = a.lamp < 0.3; for (const l of LAMPS) { const dx = l.x - x, dy = l.y - y, dz = l.z - z, r2 = dx * dx + dy * dy + dz * dz; if (r2 > 170) continue; const L = LAMP[l.c], k = (L[3] * 0.6 * (day ? (l.c === 'bulb' || l.c === 'garden' || l.c === 'neon' ? 0 : 1.9) : 1)) / Math.max(1.2, r2); if (k <= k0) continue; const r = Math.sqrt(r2); if (r > 0.6 && !free(dx / r, dy / r, dz / r, r - 0.45)) continue; k0 = k; best = [L[0] * k, L[1] * k, L[2] * k, dx / r, dy / r, dz / r]; }
+    let best = null, k0 = 0.03; const day = a.lamp < 0.3; for (const l of LAMPS) { const dx = l.x - x, dy = l.y - y, dz = l.z - z, r2 = dx * dx + dy * dy + dz * dz; if (r2 > 170) continue; const L = (MAP.k === 'city' ? LAMP : PARTY)[l.c], k = (L[3] * 0.6 * (day ? (l.c === 'bulb' || l.c === 'garden' || l.c === 'neon' ? 0 : 1.9) : 1)) / Math.max(1.2, r2); if (k <= k0) continue; const r = Math.sqrt(r2); if (r > 0.6 && !free(dx / r, dy / r, dz / r, r - 0.45)) continue; k0 = k; best = [L[0] * k, L[1] * k, L[2] * k, dx / r, dy / r, dz / r]; }
     this.light = { sun, open, lamp: best }; if (this.fresh !== false || !this.lit) { const u = this.own; u.uSee.value.x = sun; u.uSee.value.y = open; this.lit = true; }
   }
   shine(dt) { const l = this.light, u = this.own; if (!l) return; const k = soft(dt, 7), e = u.uSee.value; e.x += (l.sun - e.x) * soft(dt, 14); e.y += (l.open - e.y) * k; const b = l.lamp; v0.set(...(b ? b.slice(0, 3) : [0, 0, 0])); u.uLc.value.lerp(v0, k); if (b) u.uLd.value.lerp(v0.set(b[3], b[4], b[5]), k).normalize(); }

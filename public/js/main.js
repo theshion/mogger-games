@@ -228,16 +228,17 @@ HOW.last = ['A show for up to 30 contestants in ten arenas. After each round som
   ['Out is not the end', 'You run on as a ghost. The best ghosts of a round come back to life.'], ['The final', 'A roof in a storm that breaks apart. Push the others off and stay on.'],
   ['Points', 'In this mode nobody is ever out. Every round gives up to 100 points, the final 200.'], ['One life', 'Every fall is final and no ghost comes back.'],
   ['The crowd', 'You can start alone. Computer players fill the empty places and drop out like everybody else.'], ['On a computer', 'W, A, S and D walk, space jumps, E shoves, the mouse looks around.']];
-HOW.respawn = ['A shooter in a desert city with one life a round. The last team standing wins the round, and nobody comes back before the next one.',
+HOW.respawn = ['A shooter with one life a round, in a meme park or in an old desert city. The last team standing wins the round, and nobody comes back before the next one.',
   ['Before a round', 'Take one of the cards, a weapon and a tool. All of them are free from the first round. Cards stay with you for the whole match, and whoever lost gets four to choose from.'],
   ['On a phone', 'Your left thumb runs, your right thumb looks around. Your weapon fires by itself when the crosshair is on somebody. The big button fires too. You can turn all of this off in the settings.'],
   ['On a computer', 'W, A, S and D run, the mouse aims and fires, space jumps, shift slides, E uses your tool, R reloads, M opens the map. The keys minus and plus change how fast the mouse turns you. Only a mouse? The right button runs forward, the wheel jumps and slides, the middle button uses the tool.'],
   ['Moving fast', 'Slide while you run, jump out of the slide, and jump at a ledge to pull yourself up. Roofs are open to everybody.'],
   ['Down', 'In a team you are not out at once. For a whole minute a teammate can pick you up by standing close to you.'],
-  ['The city', 'Eighteen places, from the old stepwell to a railway station, a fort, a lake and a fair. Every round is somewhere else. Cloth roofs throw you up when you jump on them.'],
+  ['The meme park', 'The map to start with. Nine places where everything is far too big: a pigeon in sneakers, a glass of chai with biscuits as stairs, a maze of phones, a lake of golgappa, a buffalo with headphones. Neon light and short ways, so somebody is always near.'],
+  ['The old city', 'The host can choose it in the lobby. Eighteen places, from the old stepwell to a railway station, a fort, a lake and a fair. Every round is somewhere else. Cloth roofs throw you up when you jump on them.'],
   ['The storm', 'After half a minute the sand closes in. Stay inside the circle on your map. If it catches you, run straight back in: it takes little health at first and more with every circle.'],
-  ['The supply crate', 'A big lantern lowers a crate into the city, a yellow sign shows where. Whoever reaches it first gets 50 extra health, a full magazine and the tool back.'],
-  ['The modes', 'Team elimination: first to five rounds. Short match: first to three. Last one standing: everybody alone in the whole city. Squads: teams of three. Winner stays: one against one while the others watch.'],
+  ['The supply crate', 'A big lantern lowers a crate, a yellow sign shows where. Whoever reaches it first gets 50 extra health, a full magazine and the tool back.'],
+  ['The modes', 'Team elimination: first to five rounds. Short match: first to three. Last one standing: everybody alone on the whole map. Squads: teams of three. Winner stays: one against one while the others watch.'],
   ['Teams', 'Pick your team in the lobby. Teams can be of any size, so all of you can also play together against the computer.'],
   ['Computer players', 'They take the free places. The host chooses how good they are, all of them or one by one: Easy, Normal, Hard or Unbeatable. You can also start alone.']];
 HOW.act = ['Hide and seek on a film lot at night, for up to 16. Hiders turn into any thing they see, and the night crew looks for them with an air gun.',
@@ -304,7 +305,7 @@ function room(v) {
   v.at = performance.now();
   if (!was || was.code !== v.code || was.phase !== v.phase) { closeSheet(); chrome(); }
   else if (v.game === 'air' && was.g?.step !== v.g?.step && $('.air-guide')) closeSheet();
-  if (v.phase === 'lobby') { game = null; BOARDS[v.game].preload?.(); return lobby(v); }
+  if (v.phase === 'lobby') { game = null; BOARDS[v.game].preload?.(v); return lobby(v); }
   if (!game || game.code !== v.code || game.round !== v.round) openGame(v);
   else game.push(v);
 }

@@ -3,7 +3,7 @@ Alpha says how much of the house colour a point takes; for leaves it says where 
 import os, sys, math; H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-from look import LAYERS, L
+from look import LAYERS, L, PARK
 OUT = os.environ.get('OUT', H + '/../out/respawn/') + '/'; N = 512; FONT = os.environ.get('FONT', '')
 Yy, Xx = np.mgrid[0:N, 0:N].astype(np.float32); U = (Xx + .5)/N; V = 1 - (Yy + .5)/N # v goes up, as on a wall
 cl = lambda a, lo=0., hi=1.: np.clip(a, lo, hi); smooth = lambda a, b, x: (lambda t: t*t*(3 - 2*t))(cl((x - a)/(b - a))); mix = lambda a, b, k: a + (b - a)*(k[..., None] if np.ndim(k) == 2 and np.ndim(a - b if not isinstance(a, tuple) else np.zeros(3)) >= 1 else k)
@@ -208,11 +208,47 @@ def names(): # the new quarters, numbers for the platforms, the face of a clock
     x, y = 768, 768; d.rectangle((x, y, x + 256, y + 256), fill=(40, 34, 40)); d.ellipse((x + 6, y + 6, x + 250, y + 250), fill=(70, 48, 40)); d.ellipse((x + 16, y + 16, x + 240, y + 240), fill=(250, 238, 208)); [d.line([(x + 128 + math.sin(q)*r, y + 128 - math.cos(q)*r) for r in ((82 if j % 3 else 72), 102)], fill=(40, 30, 40), width=6 if j % 3 else 11) for j, q in enumerate(np.linspace(0, 6.283, 13)[:-1])]; d.line([(x + 128, y + 128), (x + 128 - 46, y + 128 + 26)], fill=(40, 30, 40), width=13); d.line([(x + 128, y + 128), (x + 128 + 34, y + 128 - 70)], fill=(40, 30, 40), width=9); d.ellipse((x + 116, y + 116, x + 140, y + 140), fill=(170, 60, 40))
     c = np.asarray(im.resize((N, N), Image.LANCZOS), np.float32)/255; put('names', c*(.9 + .14*fbm(1.6, 371, 4))[..., None], 0.)
 
+def tint_(im, n, f=.06): c = np.asarray(im.resize((N, N), Image.LANCZOS), np.float32)/255; put(n, c*(1 - f + 2*f*big)[..., None], 0.)
+FEED = [('Seen 3:14', 'ticks'), ('1 %', 'battery'), ('5 minutes', 'clock'), ('Gym tomorrow', 'dumbbell'), ('Stop', 'stop'), ('Typing', 'dots'), ('Chai?', 'glass'), ('99 %', 'ring'), ('No signal', 'bars'), ('Mood', 'face'), ('Skip ad', 'play'), ('Nani calling', 'call')]
+def feeds(k): # posts on the big phones, six on a sheet
+    im = Image.new('RGB', (1536, 1024)); d = ImageDraw.Draw(im); P = [((92, 62, 240), (255, 226, 92)), ((255, 46, 118), (255, 238, 214)), ((255, 176, 46), (52, 22, 92)), ((16, 190, 190), (26, 18, 62)), ((238, 40, 84), (255, 255, 255)), ((52, 32, 128), (116, 244, 226)), ((255, 140, 40), (255, 246, 214)), ((14, 150, 180), (255, 232, 110)), ((232, 230, 250), (44, 28, 104)), ((255, 204, 52), (40, 20, 64)), ((255, 60, 150), (255, 244, 120)), ((20, 200, 140), (14, 24, 62))]
+    for i in range(6):
+        t, g = FEED[k*6 + i]; a, c = P[k*6 + i]; x, y = i % 3*512, i//3*512; X, Y = x + 256, y + 232; d.rectangle((x, y, x + 512, y + 512), fill=a); w = 20; E = lambda u, v, r, f=None, o=None, q=w: d.ellipse((X + u - r, Y + v - r, X + u + r, Y + v + r), fill=f, outline=o, width=q)
+        if g == 'ticks': [d.line([(X - 92 + e, Y + 8), (X - 42 + e, Y + 62), (X + 62 + e, Y - 62)], fill=c, width=26, joint='curve') for e in (-26, 36)]
+        if g == 'battery': d.rounded_rectangle((X - 130, Y - 66, X + 106, Y + 66), 22, outline=c, width=18); d.rounded_rectangle((X + 114, Y - 26, X + 136, Y + 26), 8, fill=c); d.rectangle((X - 104, Y - 40, X - 84, Y + 40), fill=c)
+        if g == 'clock': E(0, 0, 104, None, c); d.line([(X, Y - 62), (X, Y), (X + 42, Y + 24)], fill=c, width=w, joint='curve')
+        if g == 'dumbbell': d.rectangle((X - 80, Y - 12, X + 80, Y + 12), fill=c); [d.rounded_rectangle((X + s*96 - 20, Y - 74, X + s*96 + 20, Y + 74), 10, fill=c) for s in (-1, 1)]; [d.rounded_rectangle((X + s*136 - 14, Y - 46, X + s*136 + 14, Y + 46), 8, fill=c) for s in (-1, 1)]
+        if g == 'stop': d.polygon([(X + 116*math.cos(q), Y + 116*math.sin(q)) for q in np.linspace(.3927, .3927 + 6.2832, 9)], fill=c); d.rectangle((X - 66, Y - 17, X + 66, Y + 17), fill=a)
+        if g == 'dots': d.rounded_rectangle((X - 138, Y - 74, X + 138, Y + 74), 70, fill=c); [E(s*70, 0, 24, a) for s in (-1, 0, 1)]
+        if g == 'glass': d.polygon([(X - 66, Y - 100), (X + 66, Y - 100), (X + 48, Y + 100), (X - 48, Y + 100)], outline=c, width=16); d.polygon([(X - 54, Y - 44), (X + 54, Y - 44), (X + 42, Y + 90), (X - 42, Y + 90)], fill=c)
+        if g == 'ring': d.arc((X - 104, Y - 104, X + 104, Y + 104), -90, 246, fill=c, width=30)
+        if g == 'bars': [d.rounded_rectangle((X - 112 + e*60, Y + 92 - 46*(e + 1), X - 72 + e*60, Y + 92), 8, fill=c if e < 1 else None, outline=c, width=8) for e in range(4)]; d.line([(X - 126, Y - 92), (X + 126, Y + 104)], fill=(255, 46, 118), width=18)
+        if g == 'face': E(0, 0, 112, c); [d.pieslice((X + s*42 - 24, Y - 46, X + s*42 + 24, Y + 2), 0, 180, fill=a) for s in (-1, 1)]; [d.rectangle((X + s*42 - 30, Y - 28, X + s*42 + 30, Y - 20), fill=a) for s in (-1, 1)]; d.rectangle((X - 44, Y + 40, X + 44, Y + 52), fill=a)
+        if g == 'play': d.polygon([(X - 92, Y - 84), (X + 4, Y), (X - 92, Y + 84)], fill=c); d.polygon([(X + 2, Y - 84), (X + 98, Y), (X + 2, Y + 84)], fill=c); d.rectangle((X + 100, Y - 84, X + 124, Y + 84), fill=c)
+        if g == 'call': E(0, 0, 110, c); d.arc((X - 60, Y - 92, X + 92, Y + 60), 96, 174, fill=a, width=30); [E(u, v, 24, a) for u, v in ((-48, -24), (24, 48))]
+        d.text((X, y + 402), t, font=fit(d, t, 380, 84, 900, 92), fill=c, anchor='mm'); d.ellipse((x + 74, y + 34, x + 110, y + 70), fill=c); d.rounded_rectangle((x + 122, y + 45, x + 260, y + 59), 7, fill=c); [d.rounded_rectangle((x + 74 + e*56, y + 466, x + 112 + e*56, y + 480), 7, fill=c) for e in range(3)]
+    tint_(im, f'feed{k + 1}', .03)
+def feed1(): feeds(0)
+def feed2(): feeds(1)
+def crust(): # fried dough: blisters, darker where they burst
+    a, b, w = points(90, 401); q = smooth(20, 2, a)*(fbm(1.4, 402, 2) > .42); h = fbm(1.9, 403, 3)*.9 + q*.35; put('crust', rgb((.80 + .24*fbm(2., 404, 2))*(.96 + .06*g1)*lit(h*2.2, 1.)*(1 - .16*smooth(.62, .78, fbm(1.7, 405, 5))), (1, .97, .92)))
+def tele(): # what is on television: nothing
+    im = Image.new('RGB', (1024, 1024)); d = ImageDraw.Draw(im); C = [(250, 248, 255), (255, 214, 60), (40, 220, 220), (60, 210, 110), (255, 60, 170), (240, 50, 70), (80, 70, 240)]
+    for i, c in enumerate(C): d.rectangle((i*147, 0, i*147 + 147, 700), fill=c); d.rectangle((i*147, 700, i*147 + 147, 790), fill=C[6 - i] if i % 2 == 0 else (24, 20, 40))
+    d.rectangle((0, 790, 1024, 1024), fill=(20, 16, 36)); d.ellipse((292, 110, 732, 920), fill=(20, 16, 36)); d.ellipse((312, 146, 712, 884), fill=(255, 226, 120))
+    for s in (-1, 1): x = 512 + s*84; d.pieslice((x - 44, 360, x + 44, 520), 0, 180, fill=(20, 16, 36)); d.rectangle((x - 54, 426, x + 54, 444), fill=(20, 16, 36))
+    d.rectangle((436, 660, 588, 690), fill=(20, 16, 36)); f = font(74, 900, 60); d.text((150, 930), 'Back', font=f, fill=(250, 248, 255), anchor='mm'); d.text((880, 930), 'never', font=f, fill=(250, 248, 255), anchor='mm'); tint_(im, 'signs', .03)
+def gates(): # names over the gates: one a row, in the order of PLACES
+    import json; im = Image.new('RGB', (2048, 2050), (14, 12, 24)); d = ImageDraw.Draw(im)
+    for i, p in enumerate(json.load(open(OUT + 'map.json'))['PLACES']): t = p['name'][0].upper() + p['name'][1:]; t = t.replace('The ', '', 1); t = t[0].upper() + t[1:]; d.text((1024, i*205 + 104), t, font=fit(d, t, 1500, 168, 900, 118), fill=(255, 255, 255), anchor='mm'); [d.polygon([(1024 + s*(880 + k*44), i*205 + 60), (1024 + s*(912 + k*44), i*205 + 104), (1024 + s*(880 + k*44), i*205 + 148), (1024 + s*(862 + k*44), i*205 + 148), (1024 + s*(894 + k*44), i*205 + 104), (1024 + s*(862 + k*44), i*205 + 60)], fill=(255, 255, 255)) for s in (-1, 1) for k in (0, 1)]
+    tint_(im, 'names', .02)
+
 def one(n): T.clear(); globals()[n](); return dict(T)
 
 if __name__ == '__main__':
     import multiprocessing as mp # four at a time
-    with mp.get_context('fork').Pool(4) as pool: [T.update(t) for t in pool.imap_unordered(one, ('plaster', 'old', 'sand', 'carved', 'pave', 'step', 'roof', 'wood', 'marble', 'tile', 'metal', 'leaves', 'bark', 'clay', 'crate', 'lattice', 'door', 'shutter', 'jali', 'grass', 'earth', 'check', 'awning', 'rug', 'sprig', 'cobble', 'cloth', 'goods', 'flat', 'signs', 'brick', 'gravel', 'asphalt', 'straw', 'ribs', 'truck', 'bills', 'names'))]
+    ALL = ('crust', 'feed1', 'feed2', 'tele', 'gates', 'flat', *(n for n in LAYERS if n not in ('crust', 'feed1', 'feed2', 'signs', 'names', 'plain'))) if PARK else None
+    with mp.get_context('fork').Pool(4) as pool: [T.update(t) for t in pool.imap_unordered(one, ALL or ('plaster', 'old', 'sand', 'carved', 'pave', 'step', 'roof', 'wood', 'marble', 'tile', 'metal', 'leaves', 'bark', 'clay', 'crate', 'lattice', 'door', 'shutter', 'jali', 'grass', 'earth', 'check', 'awning', 'rug', 'sprig', 'cobble', 'cloth', 'goods', 'flat', 'signs', 'brick', 'gravel', 'asphalt', 'straw', 'ribs', 'truck', 'bills', 'names'))]
     assert set(T) == set(LAYERS), set(LAYERS) ^ set(T); c = 6; r = math.ceil(len(LAYERS)/c); A = np.zeros((r*N, c*N, 4), np.float32)
     for i, n in enumerate(LAYERS): A[i//c*N:i//c*N + N, i % c*N:i % c*N + N] = T[n]
     im = Image.fromarray((cl(A)*255 + .5).astype(np.uint8)); im.save(OUT + 'skins.png'); im.convert('RGB').resize((c*300, r*300), Image.LANCZOS).save(OUT + 'look.jpg', quality=88); np.save(OUT + 'mean.npy', np.array([(T[n][..., :3].reshape(-1, 3)*(T[n][..., 3:].reshape(-1, 1) if n == 'sprig' else 1)).sum(0)/(T[n][..., 3].sum() if n == 'sprig' else N*N) for n in LAYERS])); np.save(OUT + 'take.npy', np.array([T[n][..., 3].mean() for n in LAYERS])); print('painted', len(T))

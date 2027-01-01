@@ -15,7 +15,9 @@ export function finale(v) { // the score, and under it who had which round
 export function extra(v) { const box = h('div.nr-sum'); client().then((c) => fill(box, c.extra(v))).catch(() => 0); return box; }
 let code = null; const client = () => (code ||= import('./respawn/client.js').catch((e) => { code = null; throw e; }));
 // While people wait in the lobby the city is already on its way. Once the game is open, it decides itself what comes next.
-let early = false; export function preload() { if (early) return; early = true; client().then((c) => Promise.all([import('./respawn/files.js'), c.parts()])).then(([{ file }]) => { const list = ['city.json', 'skins.webp', 'skins-a.webp', 'far-golden.webp', 'sky-golden.webp', 'seen.bin', 'runner.bin', 'guns.bin', 'runner-c.webp', 'runner-n.webp', 'runner-m.webp', ...Array.from({ length: 17 }, (_, k) => `city-${k}.bin`)], next = async () => { while (early && list.length) await file(list.shift(), { priority: 'low' }); }; return Promise.all([next(), next(), next()]); }).catch(() => { early = false; }); }
+let early = ''; export function preload(v) { // of the map that the lobby shows; when the host takes another one, that one comes in instead
+  const map = v.opts?.map ? 'city' : 'park', dir = map === 'city' ? '' : 'park/', t = dir ? 'neon' : 'golden'; if (early === map) return; early = map;
+  client().then((c) => Promise.all([import('./respawn/files.js'), c.parts()])).then(([{ file }]) => { const list = [...['city.json', 'skins.webp', 'skins-a.webp', `far-${t}.webp`, `sky-${t}.webp`, 'seen.bin'].map((f) => dir + f), 'runner.bin', 'guns.bin', 'runner-c.webp', 'runner-n.webp', 'runner-m.webp', ...Array.from({ length: 17 }, (_, k) => `${dir}city-${k}.bin`)], next = async () => { while (early === map && list.length) await file(list.shift(), { priority: 'low' }); }; return Promise.all([next(), next(), next()]); }).catch(() => { early = ''; }); }
 
 const LINES = ['One life a round', 'Everybody has every weapon', 'A new card after every round', 'The storm keeps you moving'];
 export function mount(ctx, first) {

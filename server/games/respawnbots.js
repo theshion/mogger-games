@@ -1,7 +1,7 @@
 // No Respawn: the computer players. They see what a person would see, need a moment to react, miss, hide, help their mates and run from the storm.
 import * as N from './respawnnav.js';
 import { World, step, tall, eye, meets, fly, way, health, have, weaker, GUNS, TOOLS, RUN } from '../../public/js/respawn/play.js';
-import { PLACES, DECOR, POOLS } from '../../public/js/respawn/map.js';
+import { PLACES, DECOR, POOLS, onMap } from '../../public/js/respawn/map.js';
 import { all, foes, harm, reload, use, stormAt, speed, far, lies, held, has, robot } from './respawn.js';
 
 const IDEAL = { rifle: [10, 30], smg: [4, 13], shotgun: [1.5, 7], long: [26, 70], burst: [12, 36], heavy: [9, 28], hand: [7, 22], boom: [9, 24] }, turn = (a) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -30,7 +30,7 @@ export const prepare = () => N.build(), warm = () => N.warm();
 // A place to stand near a point.
 export function spot(x, y, z) { N.build(); const f = W0.floor(x, y + 0.6, z); if (f && Math.abs(f.y - y) < 0.7 && W0.fits(x, f.y + 0.02, z)) return [x, f.y, z]; const n = N.node(x, y, z); return n < 0 ? [x, y, z] : [N.X[n], N.Y[n], N.Z[n]]; }
 // Where a crate can come down: flat ground or a roof under the open sky that somebody can reach. ends: the starts of the two teams, it should be about as far from both.
-const CROWNS = DECOR.filter((d) => d.n === 'tree');
+let CROWNS; onMap(() => { CROWNS = DECOR.filter((d) => d.n === 'tree'); });
 const free = (n) => { const x = N.X[n], y = N.Y[n], z = N.Z[n]; if (y < -0.6 || CROWNS.some((t) => Math.hypot(t.x - x, t.z - z) < 4.4) || POOLS.some((p) => p.y > y - 0.1 && (p.r ? Math.hypot(p.x - x, p.z - z) < p.r + 0.8 : x > p.x0 - 0.8 && x < p.x1 + 0.8 && z > p.z0 - 0.8 && z < p.z1 + 0.8))) return false; for (const [a, b] of [[0, 0], [0.8, 0.8], [0.8, -0.8], [-0.8, 0.8], [-0.8, -0.8]]) { const f = W0.floor(x + a, y + 0.25, z + b); if (!f || Math.abs(f.y - y) > 0.14 || W0.ray(x + a, y + 0.3, z + b, 0, 1, 0, 40)) return false; } return true; };
 export function sky(x, z, r0, r, ends = null) {
   N.build(); let best = -1, d0 = 1e9; const from = ends?.map((p) => N.node(...p)), len = (p) => { let l = 0; for (let k = 1; k < p.length; k++) l += Math.hypot(N.X[p[k]] - N.X[p[k - 1]], N.Y[p[k]] - N.Y[p[k - 1]], N.Z[p[k]] - N.Z[p[k - 1]]); return l; };

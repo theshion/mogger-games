@@ -1,6 +1,6 @@
 // No Respawn: rounds with one life in a 3D city, alone or in teams, up to 12. The phones move their own player and say what they hit;
 // the server checks it. Storm, shells, health, rounds and the computer players are decided here.
-import { HALF, PLACES, STARTS } from '../../public/js/respawn/map.js';
+import { HALF, PLACES, STARTS, M, use as onto } from '../../public/js/respawn/map.js';
 import { World, step, body, tall, eye, meets, fly, way, barrier, arm, ACE, BOOST, SIGHT, uses, health, have, weaker, dice, stormAt, LASTS, GUNS, TOOLS, CARDS, RUN } from '../../public/js/respawn/play.js';
 import * as bots from './respawnbots.js';
 
@@ -9,8 +9,8 @@ export const times = [4, 6, 8, 10, 12], timeName = 'Players';
 export const modes = {
   classic: { name: 'Team elimination', about: 'Two teams. The first one to win five rounds, about 10 minutes', opts: { teams: 2, need: 5 } },
   quick: { name: 'Short match', about: 'Two teams, first to three rounds, about 6 minutes', opts: { teams: 2, need: 3 } },
-  last: { name: 'Last one standing', about: 'Everybody alone. Four rounds, each in another part of the city, the last one in all of it', opts: { solo: true, rounds: 4 } },
-  squads: { name: 'Squads', about: 'Teams of three. Three rounds, each in another part of the city, the last one in all of it', opts: { squad: 3, rounds: 3 } },
+  last: { name: 'Last one standing', about: 'Everybody alone. Four rounds, each in another part of the map, the last one in all of it', opts: { solo: true, rounds: 4 } },
+  squads: { name: 'Squads', about: 'Teams of three. Three rounds, each in another part of the map, the last one in all of it', opts: { squad: 3, rounds: 3 } },
   duel: { name: 'Winner stays', about: 'One against one while the others watch. First to five wins', opts: { duel: true, need: 5, time: 2 } },
 };
 // How good a computer player is. The last one is better than any human being.
@@ -24,6 +24,7 @@ export const rules = {
   plain: ['No cards', 'Everybody stays the same for the whole match'],
   same: ['Same weapon for all', 'Every round everybody gets the same one, drawn by lot'],
 };
+export const choices = { map: { name: 'Map', list: [0, 1], say: ['Meme park', 'Old city'] } };
 const NAMES = ['Rey', 'Mika', 'Tano', 'Ira', 'Ivo', 'Nila', 'Oren', 'Juno', 'Kian', 'Sable', 'Dara', 'Enzo', 'Rhea', 'Taj', 'Lior', 'Vesh'];
 const BOARD = 8000, LOAD = 45000, LOOK = 5000, PICK = 15000, READY = 3600, AFTER = 6200, CROWN = 9000, HELP = 3, BACK = 1.2, SAFE = 2.5; // SAFE: seconds in which nothing can finish somebody who has just gone down
 const fail = (t) => { throw new Error(t); };
@@ -37,7 +38,8 @@ export const held = (g, i) => arm(g.gun[i], g.cards[i], boost(g, i)); // the wea
 const rises = (g, i) => g.st[i] === 1 && !!g.alone?.[i] && has(g, i, 'rise'); // down is down: only who had that part on before they fell gets up alone, switching while they lie there changes nothing
 const stays = (g, i) => stands(g, i) || rises(g, i); // on their feet, or soon again
 const worlds = new WeakMap();
-export const world = (g) => { let w = worlds.get(g); if (!w) { w = new World(); worlds.set(g, w); } w.walls = g.walls; w.smoke = g.smoke; return w; };
+const here = (g) => onto(g.map); // every match says first on which map it is. One from before an update is in the city
+export const world = (g) => { here(g); let w = worlds.get(g); if (!w) { w = new World(); worlds.set(g, w); } w.walls = g.walls; w.smoke = g.smoke; return w; };
 
 // How many play when n people are there and the host wants this many: two even teams, squads of three, or everybody alone.
 export function size(n, opts, want) {
@@ -47,17 +49,17 @@ export function size(n, opts, want) {
 }
 // The sides somebody can choose in the lobby: two teams of any size, or whole squads. Nothing to choose when everybody is alone.
 export const teams = (opts, N) => (opts.solo || opts.duel ? null : opts.squad ? { k: N / opts.squad, each: opts.squad } : { k: 2 });
-setTimeout(() => bots.warm(), 1500).unref(); // once, soon after the start, and on the side: nobody's game has to wait for it
+setTimeout(() => { onto('park'); bots.warm(); }, 1500).unref(); // once, soon after the start, and on the side: nobody's game has to wait for it
 // sides: which side everybody plays for, cpu: how good the computer players of each side are. Without them people are spread by lot.
 export function create(n, { sides, cpu, ...opts }, rnd) {
-  bots.warm();
+  const map = opts.map ? 'city' : 'park'; onto(map); bots.warm();
   const N = sides ? n + cpu.flat().length : size(n, opts, opts.talk), r = () => rnd(1e6) / 1e6;
   const mix = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }, ids = Array.from({ length: N }, (_, i) => i);
   // Real people are spread over the teams first, computer players fill the rest.
   const K = opts.solo || opts.duel ? N : sides ? cpu.length : opts.squad ? N / opts.squad : 2; let team = Array(N);
   if (sides) team = [...sides, ...cpu.flatMap((l, t) => l.map(() => t))]; else [...mix(ids.slice(0, n)), ...ids.slice(n)].forEach((i, k) => { team[i] = K === N ? i : k % K; });
   const lvl = ids.map((i) => (i < n ? 1 : cpu?.flat()[i - n] ?? 1)); // the computer also plays for somebody who has gone, as well as most people do
-  const g = { n, N, K, opts, team, names: [], bots: mix(NAMES), r: -1, of: opts.rounds || opts.need * 2 - 1, places: route(mix), place: null, zone: null, been: [], flip: 0, seed: rnd(1e9), now: 0, q: 0, phase: 'board', until: BOARD, in: [], storm: null, score: Array(K).fill(0),
+  const g = { n, N, K, map, opts, team, names: [], bots: mix(NAMES), r: -1, of: opts.rounds || opts.need * 2 - 1, places: route(mix), place: null, zone: null, been: [], flip: 0, seed: rnd(1e9), now: 0, q: 0, phase: 'board', until: BOARD, in: [], storm: null, score: Array(K).fill(0),
     b: ids.map(() => body(0, 0, 0)), yaw: ids.map(() => 0), pitch: ids.map(() => 0), warp: ids.map(() => 1), auto: ids.map((i) => i >= n), st: ids.map(() => 2), hp: ids.map(() => 100), hurt: ids.map(() => -9), flag: ids.map(() => 0),
     gun: ids.map(() => rnd(GUNS.length)), tool: ids.map(() => rnd(TOOLS.length)), cards: ids.map(() => []), offer: ids.map(() => null), took: ids.map(() => false), mag: ids.map(() => 0), load: ids.map(() => 0), heat: ids.map(() => 0), uses: ids.map(() => 0), wait: ids.map(() => 0), heal: ids.map(() => 0), rush: ids.map(() => 0), help: ids.map(() => null), life: ids.map(() => 0), by: ids.map(() => ({})), room: ids.map(() => 3), rise: ids.map(() => 3), hist: ids.map(() => []),
     lvl, skill: ids.map((i) => [0, 0.25, 0.5, 0.75][lvl[i]] + r() * [0.5, 0.5, 0.5, 0.25][lvl[i]]), mind: ids.map(() => ({})), walls: [], smoke: [], shells: [], box: [], serial: 1, fx: [], fxq: [], rdy: [], over: false, winner: null, won: null, when: ids.map(() => 0), queue: opts.duel ? mix(ids) : null, pair: null,
@@ -65,11 +67,11 @@ export function create(n, { sides, cpu, ...opts }, rnd) {
   if (wide(g)) g.zone = zone(g, r); return g;
 }
 // The places of a match: it opens at one of the great ones, then old town and new town take turns.
-function route(mix) { const first = mix(['well', 'station', 'fort', 'palace', 'fair'])[0], rest = PLACES.filter((p) => p.k !== first), old = mix(rest.filter((p) => Math.max(Math.abs(p.x), Math.abs(p.z)) < 90).map((p) => p.k)), out = mix(rest.filter((p) => Math.max(Math.abs(p.x), Math.abs(p.z)) >= 90).map((p) => p.k)), l = [first]; let o = first === 'well'; while (old.length || out.length) { const from = (o && out.length) || !old.length ? out : old; l.push(from.pop()); o = from === old; } return l; }
+function route(mix) { if (M.k !== 'city') return [PLACES[0].k, ...mix(PLACES.slice(1).map((p) => p.k))]; const first = mix(['well', 'station', 'fort', 'palace', 'fair'])[0], rest = PLACES.filter((p) => p.k !== first), old = mix(rest.filter((p) => Math.max(Math.abs(p.x), Math.abs(p.z)) < 90).map((p) => p.k)), out = mix(rest.filter((p) => Math.max(Math.abs(p.x), Math.abs(p.z)) >= 90).map((p) => p.k)), l = [first]; let o = first === 'well'; while (old.length || out.length) { const from = (o && out.length) || !old.length ? out : old; l.push(from.pop()); o = from === old; } return l; }
 // Everybody alone, and squads: every round in another part of the city, as big as the crowd needs. The last round takes all of it.
-export const wide = (g) => !!(g.opts.solo || g.opts.squad); const ALL = { x: 0, z: 0, r: 250, k: 'city' };
+export const wide = (g) => !!(g.opts.solo || g.opts.squad); const ALL = () => ({ x: 0, z: 0, r: M.all, k: 'city' }); // k: all of it, whichever map it is
 function zone(g, r) {
-  if (g.r + 2 >= g.of) return { ...ALL }; const R = Math.round(Math.min(132, 78 + 4.5 * g.N)), m = HALF - R * 0.78, free = PLACES.filter((p) => !g.been.includes(p.k)); let best = null, d0 = -1;
+  if (g.r + 2 >= g.of) return ALL(); const R = Math.round(Math.min(132, 78 + 4.5 * g.N) * (M.k === 'city' ? 1 : 0.62)), m = HALF - R * 0.78, free = PLACES.filter((p) => !g.been.includes(p.k)); let best = null, d0 = -1;
   for (let k = 0; k < 5; k++) { const p = free[Math.floor(r() * free.length)], d = Math.min(200, ...g.been.map((q) => { const o = PLACES.find((e) => e.k === q); return Math.hypot(o.x - p.x, o.z - p.z); })) + r(); if (d > d0) { d0 = d; best = p; } }
   const at = (v) => Math.round(Math.max(-m, Math.min(m, v + (r() - 0.5) * 30))); return { x: at(best.x), z: at(best.z), r: R, k: best.k };
 }
@@ -86,7 +88,7 @@ export function snap(g, s) {
 }
 const helped = (g, s) => { for (const i of all(g)) if (g.help[i]?.to === s) return Math.round((g.help[i].t / (HELP * (have(g.cards[i], 'medic') ? 0.5 : 1))) * 100); return g.help[s] ? Math.round((g.help[s].t / (HELP * (have(g.cards[s], 'medic') ? 0.5 : 1))) * 100) : 0; };
 export function view(g, you) {
-  return { you, ace: kit(g, you) || undefined, robot: robot(g, you) || undefined, plain: (!!kit(g, you) && !!g.plain?.[you]) || undefined, n: g.n, N: g.N, K: g.K, opts: g.opts, phase: g.phase, left: Math.max(0, Math.round(g.until - g.now)), r: g.r, of: g.of, team: g.team, names: all(g).map((i) => nameOf(g, i)), place: g.place, next: nextPlace(g), zone: g.zone || (wide(g) ? ALL : null), storm: g.storm, score: g.score, st: g.st, gun: g.gun, tool: g.tool, cards: g.deck ? g.cards.map((l, i) => (i !== you && g.deck[i] ? ['thick', 'soft'] : l)) : g.cards, offer: you >= 0 ? g.offer[you] : null, took: you >= 0 && g.took[you],
+  here(g); return { you, map: g.map || 'city', ace: kit(g, you) || undefined, robot: robot(g, you) || undefined, plain: (!!kit(g, you) && !!g.plain?.[you]) || undefined, n: g.n, N: g.N, K: g.K, opts: g.opts, phase: g.phase, left: Math.max(0, Math.round(g.until - g.now)), r: g.r, of: g.of, team: g.team, names: all(g).map((i) => nameOf(g, i)), place: g.place, next: nextPlace(g), zone: g.zone || (wide(g) ? ALL() : null), storm: g.storm, score: g.score, st: g.st, gun: g.gun, tool: g.tool, cards: g.deck ? g.cards.map((l, i) => (i !== you && g.deck[i] ? ['thick', 'soft'] : l)) : g.cards, offer: you >= 0 ? g.offer[you] : null, took: you >= 0 && g.took[you],
     rdy: g.rdy, late: late(g), walls: g.walls.map((w) => [w.id, w.x, w.y0, w.z, w.a, w.hp]), smoke: g.smoke.map((s) => [s.x, s.y, s.z, s.r, Math.round((s.until - g.q) * 10) / 10]), box: (g.box || []).filter((q) => q.up).map((q) => [q.n, q.at, q.x, q.y, q.z, q.got]), pair: g.pair, queue: g.queue, stat: g.stat, last: g.last, over: g.over, winner: g.winner, won: g.won, order: g.order, log: g.log };
 }
 const nextPlace = (g) => (wide(g) ? 'city' : g.places[(g.phase === 'board' || g.phase === 'pick' ? g.r + 1 : g.r) % g.places.length]);
@@ -207,7 +209,7 @@ function push(g, i, x, y, z) { if (g.st[i] !== 0) return; g.room[i] += 6; g.rise
 // ---------------------------------------------------------------- the storm: circles over time [second, x, z, radius], straight lines between them
 function makeStorm(g, r) {
   const drift = (x, z, a) => { const w = r() * Math.PI * 2, d = Math.sqrt(r()) * a; return [x + Math.cos(w) * d, z + Math.sin(w) * d]; };
-  if (wide(g)) { const { r: R, k } = g.zone, all = k === 'city', hold = all ? 45 : 30, m = HALF - 24; let { x, z } = g.zone; const l = [[0, x, z, R], [hold, x, z, R]]; for (const [a, b, u, d] of all ? [[118, 146, 0.46, 0.42], [190, 214, 0.23, 0.19], [244, 260, 0.1, 0.1], [290, 292, 0, 0.03]] : [[84, 110, 0.52, 0.27], [148, 170, 0.28, 0.19], [198, 214, 0.125, 0.11], [242, 244, 0, 0.045]]) { const [nx, nz] = drift(x, z, d * R).map((v) => Math.max(-m, Math.min(m, v))), q = Math.round(u * R); l.push([a, nx, nz, q], [b, nx, nz, q]); [x, z] = [nx, nz]; } return l; }
+  if (wide(g)) { const { r: R, k } = g.zone, all = k === 'city', hold = all ? 45 : 30, m = HALF - 24; let { x, z } = g.zone; const l = [[0, x, z, R], [hold * M.pace, x, z, R]]; for (const [a, b, u, d] of all ? [[118, 146, 0.46, 0.42], [190, 214, 0.23, 0.19], [244, 260, 0.1, 0.1], [290, 292, 0, 0.03]] : [[84, 110, 0.52, 0.27], [148, 170, 0.28, 0.19], [198, 214, 0.125, 0.11], [242, 244, 0, 0.045]]) { const [nx, nz] = drift(x, z, d * R).map((v) => Math.max(-m, Math.min(m, v))), q = Math.round(u * R); l.push([a * M.pace, nx, nz, q], [b * M.pace, nx, nz, q]); [x, z] = [nx, nz]; } return l; }
   const p = placeOf(g), [x, z] = drift(p.x, p.z, p.r * 0.26), [x2, z2] = drift(x, z, p.r * 0.16), t = (g.opts.duel ? 0.72 : 1) * (p.r > 44 ? 1.14 : 1); const open = g.opts.duel ? p.r : Math.round(p.r * 1.5); /* at first the streets around the place are open too */ return [[0, p.x, p.z, open], [38 * t, p.x, p.z, open], [70 * t, x, z, p.r * 0.56], [82 * t, x, z, p.r * 0.56], [108 * t, x2, z2, 9], [116 * t, x2, z2, 9], [132 * t, x2, z2, 0]];
 }
 
@@ -232,7 +234,7 @@ function drop(g, ev) {
 
 // ---------------------------------------------------------------- the match goes on
 export function tick(g, dt, rnd, auto = []) {
-  const ev = []; g.now += dt; g.fx = g.fxq; g.fxq = []; g.loose ||= all(g).map(() => 0); g.been ||= []; if (wide(g) && g.r >= 0) g.zone ||= { ...ALL }; // a match from before an update has no such things
+  here(g); const ev = []; g.now += dt; g.fx = g.fxq; g.fxq = []; g.loose ||= all(g).map(() => 0); g.been ||= []; if (wide(g) && g.r >= 0) g.zone ||= ALL(); // a match from before an update has no such things
   for (let i = 0; i < g.n; i++) { const a = auto.includes(i) || robot(g, i); if (a !== g.auto[i]) { g.auto[i] = a; g.warp[i]++; Object.assign(g.b[i], { vx: 0, vy: 0, vz: 0, hook: null, up: 0 }); g.mind[i] = {}; } }
   if (g.phase === 'play') { bots.prepare(); play(g, dt / 1000, rnd, ev); return ev; } // a table that was saved goes on at once after a restart
   if (g.phase === 'after' || g.phase === 'crown') g.q += dt / 1000;
@@ -324,7 +326,7 @@ function done(g, ev) {
 const outs = (g, t) => all(g).filter((i) => g.team[i] === t).reduce((n, i) => n + g.stat[i].out * 1000 + g.stat[i].dmg, 0);
 const tie = (g, l) => l.filter((x) => x[1] === l[0][1]).sort((a, b) => outs(g, b[0]) - outs(g, a[0]))[0][0];
 function finish(g, t) { g.winner = t; g.won = all(g).filter((i) => g.team[i] === t); const o = [...Array(g.K).keys()].sort((a, b) => (b === t) - (a === t) || g.score[b] - g.score[a] || outs(g, b) - outs(g, a)); g.order = o; }
-function crown(g) { // the winners stand together above the water
-  g.walls = []; g.smoke = []; g.shells = []; g.storm = null; g.q = 0; const l = [...g.won].sort((a, b) => g.stat[b].pts - g.stat[a].pts); g.st.fill(2); l.slice(0, 6).forEach((i, k) => { g.st[i] = 0; put(g, i, [0, -0.82, 0.82, -1.55, 1.55, 0.42][k], -9.5, [1.9, 1.25, 1.25, 0.5, 0.5, -0.35][k], 0); g.b[i].y = -9.5; }); // close together, so that a phone shows all of them
+function crown(g) { // the winners stand together: in the city above the water
+  g.walls = []; g.smoke = []; g.shells = []; g.storm = null; g.q = 0; const l = [...g.won].sort((a, b) => g.stat[b].pts - g.stat[a].pts); g.st.fill(2); l.slice(0, 6).forEach((i, k) => { g.st[i] = 0; put(g, i, M.crown[0] + [0, -0.82, 0.82, -1.55, 1.55, 0.42][k], M.crown[1], M.crown[2] + [1.9, 1.25, 1.25, 0.5, 0.5, -0.35][k], 0); g.b[i].y = M.crown[1]; }); // close together, so that a phone shows all of them
 }
 export { stormAt, stormAt as storm };

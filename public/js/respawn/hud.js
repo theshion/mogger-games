@@ -2,7 +2,7 @@
 import { h, fill } from '../ui.js';
 import { glyph } from './glyphs.js';
 import { GUNS, TOOLS, CARDS, LASTS, ACE, have, stormAt, topAt, tall, uses } from './play.js';
-import { S as SOLIDS, POOLS, PLACES, HALF } from './map.js';
+import { S as SOLIDS, POOLS, PLACES, HALF, M } from './map.js';
 import { times } from './text.js';
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), TAU = Math.PI * 2, DEG = Math.PI / 180;
@@ -11,10 +11,9 @@ export const gunPic = (i, cls = '') => h('i.nr-gun', { cls, style: { '--g': `url
 const WHY = { bled: 'Nobody came in time', team: 'The last one of the team fell', storm: 'The storm', boom: 'Own explosion' };
 
 // ---------------------------------------------------------------- the plan of the city: dark lanes, light roofs, the well as a pit
-const PX = 4, SIZE = Math.round((HALF * 2 + 4) * PX), at = (v) => (v + HALF + 2) * PX;
-let plan = null;
+let PX = 4; const at = (v) => (v + HALF + 2) * PX, plans = {}; // one plan for each map
 export function cityPlan() {
-  if (plan) return plan; const c = plan = document.createElement('canvas'); c.width = c.height = SIZE; const x = c.getContext('2d'); x.fillStyle = '#121a2a'; x.fillRect(0, 0, SIZE, SIZE);
+  PX = HALF > 120 ? 4 : 7; if (plans[M.k]) return plans[M.k]; const SIZE = Math.round((HALF * 2 + 4) * PX), c = plans[M.k] = document.createElement('canvas'); c.width = c.height = SIZE; const x = c.getContext('2d'); x.fillStyle = '#121a2a'; x.fillRect(0, 0, SIZE, SIZE);
   const tone = (y) => { const k = [[-10, 14, 22, 40], [-5, 24, 34, 58], [-0.4, 38, 50, 80], [0.3, 52, 66, 100], [1.6, 88, 96, 122], [3.9, 132, 136, 156], [7.7, 166, 164, 172], [12, 196, 190, 188]]; let i = 0; while (i < k.length - 2 && y > k[i + 1][0]) i++; const a = k[i], b = k[i + 1], t = clamp((y - a[0]) / (b[0] - a[0])); return `rgb(${[1, 2, 3].map((j) => Math.round(a[j] + (b[j] - a[j]) * t)).join()})`; };
   const list = SOLIDS.filter((s) => !s.ghost && s.m !== 'none' && s.x1 > -HALF - 2 && s.x0 < HALF + 2).sort((a, b) => a.y1 - b.y1);
   for (const s of list) {
@@ -22,7 +21,7 @@ export function cityPlan() {
     if (s.k === 'c') x.arc(at(s.x), at(s.z), s.r * PX, 0, TAU); else if (s.a) { const u = Math.cos(s.a), n = Math.sin(s.a); [[s.lx0, s.lz0], [s.lx1, s.lz0], [s.lx1, s.lz1], [s.lx0, s.lz1]].forEach(([a, b], i) => { const dx = a - s.x, dz = b - s.z, X = at(s.x + dx * u + dz * n), Z = at(s.z - dx * n + dz * u); i ? x.lineTo(X, Z) : x.moveTo(X, Z); }); x.closePath(); } else x.rect(at(s.x0), at(s.z0), (s.x1 - s.x0) * PX, (s.z1 - s.z0) * PX);
     if (s.k === 'r') { const g = s.ax === 'x' ? x.createLinearGradient(at(s.x0), 0, at(s.x1), 0) : x.createLinearGradient(0, at(s.z0), 0, at(s.z1)); g.addColorStop(0, tone(s.ya)); g.addColorStop(1, tone(s.yb)); x.fillStyle = g; } else x.fillStyle = tone(topAt(s, s.x, s.z)); x.fill(); if (s.y1 > 3 && s.x1 - s.x0 > 2.5 && s.z1 - s.z0 > 2.5) { x.strokeStyle = '#0d1420'; x.lineWidth = 1.4; x.stroke(); }
   }
-  for (const p of POOLS) { x.fillStyle = p.c === 'mud' ? '#7d6446' : '#1fa3b8'; x.globalAlpha = p.c === 'dark' ? 0.4 : p.c === 'lake' ? 0.55 : 0.95; x.beginPath(); if (p.r) x.arc(at(p.x), at(p.z), p.r * PX, 0, TAU); else x.rect(at(p.x0), at(p.z0), (p.x1 - p.x0) * PX, (p.z1 - p.z0) * PX); x.fill(); } x.globalAlpha = 1; return plan;
+  for (const p of POOLS) { x.fillStyle = { mud: '#7d6446', chai: '#b8713a', mint: '#5f9e35', ketchup: '#c23a2c' }[p.c] || '#1fa3b8'; x.globalAlpha = p.c === 'dark' ? 0.4 : p.c === 'lake' ? 0.55 : 0.95; x.beginPath(); if (p.r) x.arc(at(p.x), at(p.z), p.r * PX, 0, TAU); else x.rect(at(p.x0), at(p.z0), (p.x1 - p.x0) * PX, (p.z1 - p.z0) * PX); x.fill(); } x.globalAlpha = 1; return c;
 }
 const arrow = (x, s) => { x.beginPath(); x.moveTo(0, -s * 1.25); x.lineTo(s * 0.92, s); x.lineTo(0, s * 0.5); x.lineTo(-s * 0.92, s); x.closePath(); };
 
@@ -107,7 +106,7 @@ export class Hud {
   bigMap(cv) {
     const S = this.S, { g } = S, n = cv.width, all = HALF + 2, p = !g.zone && PLACES.find((q) => q.k === g.place), w = p ? p.r * 1.5 + 14 : all, X = p ? clamp(p.x, w - all, all - w) : 0, Z = p ? clamp(p.z, w - all, all - w) : 0, k = n / (w * 2), x = cv.getContext('2d'), c = S.focus(); x.setTransform(1, 0, 0, 1, 0, 0); x.imageSmoothingQuality = 'high'; x.drawImage(cityPlan(), at(X - w), at(Z - w), w * 2 * PX, w * 2 * PX, 0, 0, n, n); x.translate(n / 2 - X * k, n / 2 - Z * k); this.blips(x, k, true);
     if (c) { x.save(); x.translate(c.x * k, c.z * k); x.rotate(Math.PI - S.yaw); arrow(x, 13); x.fillStyle = '#fff'; x.strokeStyle = '#080c14'; x.lineWidth = 4; x.stroke(); x.fill(); x.restore(); }
-    x.textAlign = 'center'; x.font = `750 ${Math.round(n / (p ? 25 : 30))}px Archivo, Onest, sans-serif`; for (const q of PLACES) { if (Math.abs(q.x - X) > w - 12 || Math.abs(q.z - Z) > w - 6) continue; const t = q.name.replace(/^The (.)/, (_, a) => a.toUpperCase()); x.lineWidth = n / 150; x.strokeStyle = '#0a101bd9'; x.strokeText(t, q.x * k, q.z * k); x.fillStyle = '#fff3dc'; x.fillText(t, q.x * k, q.z * k); }
+    x.textAlign = 'center'; x.font = `750 ${Math.round(n / (p ? 25 : 30))}px Archivo, Onest, sans-serif`; for (const q of PLACES) { if (Math.abs(q.x - X) > w - 6 || Math.abs(q.z - Z) > w - 6) continue; const t = q.name.replace(/^The (.)/, (_, a) => a.toUpperCase()); const side = n / 2 - x.measureText(t).width / 2 - n / 60, tx = clamp(q.x * k, X * k - side, X * k + side); x.lineWidth = n / 150; x.strokeStyle = '#0a101bd9'; x.strokeText(t, tx, q.z * k); x.fillStyle = '#fff3dc'; x.fillText(t, tx, q.z * k); }
     if (p) { const s = n * 0.27, o = n - s - 14; x.setTransform(1, 0, 0, 1, o, o); x.fillStyle = '#0a101b'; x.fillRect(-5, -5, s + 10, s + 10); this.where(x, s, X, Z, w); }
   }
   // the whole city, small, with a square around one part of it

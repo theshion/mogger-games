@@ -3,7 +3,7 @@ import json, math, os, sys; H = os.path.dirname(os.path.abspath(__file__)); sys.
 import numpy as np
 from look import *
 OUT = os.environ.get('OUT', H + '/../out/respawn/') + '/'
-M = json.load(open(OUT + 'map.json')); S = M['S']; F = M['F']
+M = json.load(open(OUT + 'map.json')); HALF = M['HALF']; PART = HALF/2; S = M['S']; F = M['F']
 rng = np.random.default_rng(7); cl = lambda x, a, b: max(a, min(b, x))
 SOFT = 'sacks bale cot hay loom tyres tankwagon coalwagon flatwagon wagon engine bogie under flywheel pump seats trough solar stall fence bumper horse ship lantern tent iron crash drum cone fire scope vent'.split() # drawn smaller than the box they are: what stands behind or under them stays whole
 for i, s in enumerate(S): s['i'] = i; s['soft'] = any(s.get(k) not in (None, 0, False) for k in SOFT)
@@ -37,7 +37,7 @@ def floor(x, y, z): # the floor below a point
     for s in GRID.get((int((x + 200)//CELL), int((z + 200)//CELL)), ()):
         if s['x0'] <= x <= s['x1'] and s['z0'] <= z <= s['z1'] and (s['k'] != 'c' or (x - s['x'])**2 + (z - s['z'])**2 <= s['r']**2) and (not s.get('a') or inside(s, x, s['y1'], z)): t = top(s, x, z); b = max(b, t) if t <= y else b
     return b
-ROOMS = [d for d in M['DECOR'] if d['n'] == 'room']; HAV = (-25.4, 25.4, -81.4, -38.6); RG = {}
+ROOMS = [d for d in M['DECOR'] if d['n'] == 'room']; HAV = (0, 0, 0, 0) if PARK else (-25.4, 25.4, -81.4, -38.6); RG = {}
 for d in ROOMS:
     for a in range(int((d['x0'] + 200)//8), int((d['x1'] + 200)//8) + 1):
         for b in range(int((d['z0'] + 200)//8), int((d['z1'] + 200)//8) + 1): RG.setdefault((a, b), []).append(d)

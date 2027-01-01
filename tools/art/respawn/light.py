@@ -3,8 +3,8 @@ light-<time>-<part>.webp with all details for one part of the city, far-<time>.w
 import os, sys; H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
 import ctypes, glob, numpy as np
 from PIL import Image
-OUT = os.environ.get('OUT', H + '/../out/respawn/') + '/'; TO = os.environ.get('TO', H + '/../../../public/img/respawn') + '/'; GAIN = dict(golden=4., dusk=2.2, night=1.1)
-MIX = dict(golden=(('golden', 1.), ('roofs', 1.9)), dusk=(('dusk', 1.), ('lamps', 1.)), night=(('night', 1.), ('lamps', .95))) # the sky and so much of the lamps
+OUT = os.environ.get('OUT', H + '/../out/respawn/') + '/'; TO = os.environ.get('TO', H + '/../../../public/img/respawn') + '/'; GAIN = dict(neon=2.4) if os.environ.get('MAP') == 'park' else dict(golden=4., dusk=2.2, night=1.1)
+MIX = dict(golden=(('golden', 1.), ('roofs', 1.9)), dusk=(('dusk', 1.), ('lamps', 1.)), night=(('night', 1.), ('lamps', .95)), neon=(('neon', 1.), ('lamps', 1.))) # the sky and so much of the lamps
 def denoise(a): # Intel's filter for light maps, which Blender brings along
     p = glob.glob(sys.prefix + '/lib/python*/site-packages/bpy/lib/libOpenImageDenoise.so*')
     if not p: print('no denoiser found'); return a

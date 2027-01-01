@@ -3,6 +3,7 @@ OUT=folder with map.json (node map.mjs)   python city.py   ->  city.npz (points,
 import json, math, os, sys; H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
 import numpy as np
 from draw import *; from houses import *; from quarters import *
+if PARK: import park
 
 # ---------------------------------------------------------------- floors look different in every quarter: [x0, x1, z0, z1, layer, tint]. The first that fits counts
 def quarter(cx, cz, kind, list_): # the same on both sides, like the solids in the game
@@ -24,6 +25,7 @@ AREAS = OLD + quarter(-138.5, -138.5, 'd', [((2.6, 17.4, 2.6, 17.4), 'pave', (.9
     + quarter(-138.5, 50, 'z', [((-23, 23, -2.4, 2.4), 'pave', (.88, .74, .58)), ((-2.4, 2.4, -23, 23), 'pave', (.88, .74, .58)), ((-23, 23, -23, 23), 'earth', (.94, .80, .60)), ((-34, 34, -34, 34), 'pave', (.86, .74, .60)), ((-37.5, 36.5, -42, 42), 'cobble', (.90, .76, .60))]) \
     + quarter(-138.5, -50, 'z', [((-28, 14, 16.4, 19.6), 'brick', (.80, .70, .62)), ((-38, 37.5, -42, 42), 'earth', (.88, .64, .50))]) \
     + [(86, 101, -88, 88, 'asphalt', (1, 1, 1)), (-101, -86, -101, 101, 'earth', (.92, .76, .58)), (-101, 101, -101, -86, 'cobble', (.86, .76, .64)), (-101, 101, 86, 101, 'pave', (.90, .80, .66)), (-176, 176, -176, 176, 'pave', (.86, .76, .64))]
+if PARK: AREAS = park.FLOORS
 def tiles(x0, x1, z0, z1, i=0): # cuts a piece of ground so that every part has one look
     while i < len(AREAS):
         a, b, c, d, l, t = AREAS[i]; a, b, c, d = max(a, x0), min(b, x1), max(c, z0), min(d, z1)
@@ -291,9 +293,10 @@ def build():
         elif s['k'] == 'r': (stairs if s.get('stairs') else slope)(s)
         else: boxes(s)
         WHO[kind] = WHO.get(kind, 0) + len(IX) - n0; OWN.extend([kind]*(len(IX) - n0))
+    if PARK: DECO.update(park.DECO_)
     for d in M['DECOR']:
         if d['n'] in DECO: n0 = len(IX); DECO[d['n']](d); WHO[d['n']] = WHO.get(d['n'], 0) + len(IX) - n0; OWN.extend([d['n']]*(len(IX) - n0))
-    for f in (openings, colonnades, well, posts, cloths, rugs, boards, facing, cinema, lanes, strings, beyond): n0 = len(IX); f(); WHO[f.__name__] = len(IX) - n0; OWN.extend([f.__name__]*(len(IX) - n0))
+    for f in (park.lights, park.edges, park.around) if PARK else (openings, colonnades, well, posts, cloths, rugs, boards, facing, cinema, lanes, strings, beyond): n0 = len(IX); f(); WHO[f.__name__] = len(IX) - n0; OWN.extend([f.__name__]*(len(IX) - n0))
 KINDS = ('house', 'dial', 'stairs', 'crate', 'stall', 'tree', 'col', 'dome', 'pot', 'hedge', 'jag', 'iron', 'grate', 'canopy', 'train', 'seats', 'sacks', 'bale', 'bricks', 'loom', 'arena', 'gallery', 'tent', 'drum', 'tyres', 'sign', 'container', 'rail', 'bench', 'ground', 'tier', 'edge', 'fort', 'saw', 'horse')
 WHO = {}; OWN = []
 
@@ -309,7 +312,7 @@ def look(job): # how far is the nearest eye that sees each face? (inf: nobody)
         o, d, l, i = np.concatenate(O), np.concatenate(D_), np.concatenate(L_), np.concatenate(I_); free = sc.run(o, d, dists=np.maximum(l - .05, .01).astype(np.float32), query='OCCLUDED') < 0; np.minimum.at(near_, i[free], l[free]); O.clear(); D_.clear(); L_.clear(); I_.clear()
     for (cx, cz), part in cells:
         q = np.hypot(eyes[:, 0] - cx, eyes[:, 2] - cz); C = []
-        if max(abs(cx), abs(cz)) > 184: C = [eyes[r.integers(0, len(eyes), 600)], high[r.integers(0, len(high), 400)]]
+        if max(abs(cx), abs(cz)) > HALF + 8: C = [eyes[r.integers(0, len(eyes), 600)], high[r.integers(0, len(high), 400)]]
         else:
             for e, f, n in ((0, 16, 700), (16, 32, 350), (32, 55, 250), (55, 90, 200), (90, 160, 120)): i = np.nonzero((q >= e) & (q < f))[0]; C.append(eyes[r.choice(i, n, replace=False)] if len(i) > n else eyes[i])
         C = np.concatenate(C)
@@ -339,7 +342,7 @@ def shelves(size, width): # packs rectangles into rows. Returns their corners an
     return at, y + row
 def pack(C, D, pad=1, width=2048): # charts [w, h] with points a metre D. Corner, turned?, size
     n = np.maximum(1, np.ceil(C*D[:, None] - 1e-6)).astype(int) + 1; turn = (n[:, 1] > n[:, 0]) & (n[:, 1] > 24); m = np.where(turn[:, None], n[:, ::-1], n) + 2*pad; at, high = shelves(m.tolist(), width); return at + pad, turn, n, high
-SECTOR = lambda m: np.where(np.maximum(abs(m[:, 0]), abs(m[:, 1])) > 176.8, 16, np.clip(np.floor((m[:, 0] + 176)/88), 0, 3) + 4*np.clip(np.floor((m[:, 1] + 176)/88), 0, 3)).astype(int)
+SECTOR = lambda m: np.where(np.maximum(abs(m[:, 0]), abs(m[:, 1])) > HALF + .8, 16, np.clip(np.floor((m[:, 0] + HALF)/PART), 0, 3) + 4*np.clip(np.floor((m[:, 1] + HALF)/PART), 0, 3)).astype(int)
 
 def once(E): # what was built twice in the same place and the same way round stays only once. Backs are marked: the same three corners the other way round
     P, T = E['pos'], E['idx'].astype(int); real = np.nonzero(E['cls'] > 0)[0]; m = P[T[real]]; n = np.cross(m[:, 1] - m[:, 0], m[:, 2] - m[:, 0]); n /= np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]; q = np.sort(np.round(m*1000).astype(np.int64)@np.array([4000037, 2003, 1]), 1); _, a, g = np.unique(q, axis=0, return_index=True, return_inverse=True); g = g.ravel(); way = ((n*n[a[g]]).sum(1) < 0).astype(int)
@@ -368,7 +371,7 @@ if __name__ == '__main__':
     import time; t0 = time.time(); K = float(os.environ.get('DENSITY', '1')); build(); print('faces', len(IX), 'points', len(P), 'charts', len(CHART), 'leaves', len(LEAF), f'{time.time() - t0:.0f} s', flush=True)
     T = np.array(IX); size_ = np.array(SZ); far = np.array(FAR) == 1; own = np.array(OWN); dist, behind = cull() if '--all' not in sys.argv else (np.full(len(T), 5.), np.full(len(T), np.inf)); print('looked at', f'{time.time() - t0:.0f} s', flush=True)
     # thin things that somebody sees from behind get a back: the same face the other way round, darker if it is the underside of something that lies in the sun
-    V = np.array(P); m = V[T]; n = np.cross(m[:, 1] - m[:, 0], m[:, 2] - m[:, 0]); n /= np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]; b = np.nonzero(np.isfinite(behind) & (m[..., 1].mean(1) > -11) & (own != 'beyond'))[0]; k0 = len(P)
+    V = np.array(P); m = V[T]; n = np.cross(m[:, 1] - m[:, 0], m[:, 2] - m[:, 0]); n /= np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]; b = np.nonzero(np.isfinite(behind) & (m[..., 1].mean(1) > -11) & (own != 'beyond') & (own != 'around'))[0]; k0 = len(P)
     for i in b:
         for j in (0, 2, 1): q = T[i, j]; k = .5 if n[i, 1] > .5 else .92; pt(P[q], UV[q], ST[q], CH[q], shade(TI[q], k), LA[q], GL[q])
     T = np.concatenate([T, k0 + np.arange(3*len(b)).reshape(-1, 3)]); size_, far, own, dist = [np.concatenate([a, a[b] if a is not dist else behind[b]]) for a in (size_, far, own, dist)]; print('backs', len(b))
@@ -377,7 +380,7 @@ if __name__ == '__main__':
     for i, (a, b) in prox.items(): alive2[i] = alive[a:b].any() # a plain box lives as long as what it stands for
     keep = np.where(far, alive2[tc], seen); print('kept', int(keep.sum()), 'of', len(T), 'stand-ins', int((keep & far).sum())); own_ = own[keep]; IX = T; k_, n_ = np.unique(own_, return_counts=True); print('triangles by kind:', ', '.join(f'{a} {b}' for b, a in sorted(zip(n_, k_), reverse=True)[:40]))
     T = T[keep]; size_, far, tc = size_[keep], far[keep], tc[keep]; use = np.unique(T); new = np.full(len(P), -1); new[use] = np.arange(len(use)); T = new[T]; pos, uv, st, tint = [np.array(a, np.float64)[use] for a in (P, UV, ST, TI)]; ch = ch_[use]; lay = np.array(LA, np.uint8)[use]; gl = np.array(GL, np.uint8)[use]
-    cu = np.unique(ch); cn = np.full(len(CHART), -1); cn[cu] = np.arange(len(cu)); ch = cn[ch]; C = np.array([CHART[i][:2] for i in cu]); D = np.array([CHART[i][2] for i in cu])*K; proxy_ = np.array([i in prox for i in cu]); cnt = np.bincount(ch, minlength=len(cu)); mid = np.stack([np.bincount(ch, pos[:, a], len(cu))/cnt for a in (0, 2)], 1); sec = SECTOR(mid); wide = np.zeros(len(cu)); np.maximum.at(wide, ch, np.abs(pos[:, [0, 2]]).max(1)); sec[wide > 180] = 16; d = cd[cu]; D = D*np.select([d < 10, d < 20, d < 35], [1, .76, .56], .42); D[sec == 16] = np.minimum(D[sec == 16], .5)
+    cu = np.unique(ch); cn = np.full(len(CHART), -1); cn[cu] = np.arange(len(cu)); ch = cn[ch]; C = np.array([CHART[i][:2] for i in cu]); D = np.array([CHART[i][2] for i in cu])*K; proxy_ = np.array([i in prox for i in cu]); cnt = np.bincount(ch, minlength=len(cu)); mid = np.stack([np.bincount(ch, pos[:, a], len(cu))/cnt for a in (0, 2)], 1); sec = SECTOR(mid); wide = np.zeros(len(cu)); np.maximum.at(wide, ch, np.abs(pos[:, [0, 2]]).max(1)); sec[wide > HALF + 4] = 16; d = cd[cu]; D = D*np.select([d < 10, d < 20, d < 35], [1, .76, .56], .42); D[sec == 16] = np.minimum(D[sec == 16], .5)
     at, turn, size, high = np.zeros((len(cu), 2), int), np.zeros(len(cu), bool), np.zeros((len(cu), 2), int), []
     for s in range(17): i = np.nonzero((sec == s) & ~proxy_)[0]; a, t, n, h = pack(C[i], D[i]); at[i], turn[i], size[i] = a, t, n; high.append(int(math.ceil(max(h, 8)/8)*8))
     f = st/np.maximum(C[ch], 1e-9)*(np.maximum(size[ch] - 1, 0)); q = np.where(turn[ch][:, None], f[:, ::-1], f); lm = at[ch] + .5 + np.clip(q, 0, np.where(turn[:, None], size[:, ::-1], size)[ch] - 1) # from the middle of the first point to the middle of the last one

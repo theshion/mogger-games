@@ -10,13 +10,13 @@ import WebSocket from 'ws';
 import * as R from '../server/games/respawn.js';
 import * as nav from '../server/games/respawnnav.js';
 import { World, body, step, eye, tall, way, meets, barrier, stormAt, arm, health, uses, GUNS, TOOLS, CARDS, RUN, LASTS } from '../public/js/respawn/play.js';
-import { PLACES, STARTS, S, HALF } from '../public/js/respawn/map.js';
+import { PLACES, STARTS, S, HALF, M, use } from '../public/js/respawn/map.js';
 import { WHERE, ABOUT, headline, why, score, now } from '../public/js/respawn/text.js';
 import { unpack } from '../public/js/respawn/unpack.js';
 import { BEDS, row } from '../public/js/respawn/around.js';
 
 const rng = (a) => (n) => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) % n; };
-const match = (n = 2, mode = 'classic', opts = {}, seed = 1) => { const rnd = rng(seed), g = R.create(n, { ...R.modes[mode].opts, talk: 6, ...opts }, rnd); g.names = ['Meher', 'Zoya', 'Kabir', 'Arjun'].slice(0, n); const auto = []; return { g, rnd, auto, tick: (k = 1) => { for (; k > 0; k--) R.tick(g, 50, rnd, auto); }, till: (p) => { for (let i = 0; i < 9000 && g.phase !== p && !g.over; i++) R.tick(g, 50, rnd, auto); assert.equal(g.phase, p); } }; };
+const match = (n = 2, mode = 'classic', opts = {}, seed = 1) => { const rnd = rng(seed), g = R.create(n, { ...R.modes[mode].opts, talk: 6, map: 1, ...opts }, rnd); g.names = ['Meher', 'Zoya', 'Kabir', 'Arjun'].slice(0, n); const auto = []; return { g, rnd, auto, tick: (k = 1) => { for (; k > 0; k--) R.tick(g, 50, rnd, auto); }, till: (p) => { for (let i = 0; i < 9000 && g.phase !== p && !g.over; i++) R.tick(g, 50, rnd, auto); assert.equal(g.phase, p); } }; };
 // Everybody stands still on the open square, people on one side and their opponents on the other.
 const field = (x, gap = 8) => { const { g } = x; x.till('play'); g.auto.fill(false); g.storm = [[0, 0, 62, 300], [999, 0, 62, 300]]; const at = [0, 0]; for (const i of R.all(g)) { const t = g.team[i] === g.team[0] ? 0 : 1; Object.assign(g.b[i], body(22 + at[t]++ * 1.4, 0, t ? 50 + gap : 50)); g.hist[i] = []; g.hp[i] = 100; g.st[i] = 0; } x.tick(2); return g; };
 const say = (g, s, m = {}) => { const b = g.b[s]; return R.walk(g, s, m.x ?? b.x, m.y ?? b.y, m.d ?? 0, true, { r: g.r, w: g.warp[s], p: 0, z: m.z ?? b.z, ...m }); };
@@ -24,7 +24,7 @@ const aim = (g, s, j, up = 1.1) => { const a = g.b[s], b = g.b[j], y = eye(a), l
 const foe = (g, s = 0) => R.all(g).find((i) => R.foes(g, s, i)), mate = (g, s = 0) => R.all(g).find((i) => i !== s && !R.foes(g, s, i));
 
 test('every place has words, and ground under everybody at the start', () => {
-  const w = new World(); assert.deepEqual(Object.keys(WHERE).sort(), [...PLACES.map((p) => p.k), 'city'].sort()); assert.deepEqual(Object.keys(ABOUT).sort(), Object.keys(WHERE).sort());
+  const w = new World(); use('park'); const names = PLACES.map((p) => p.k); use('city'); assert.deepEqual(Object.keys(WHERE).sort(), [...PLACES.map((p) => p.k), 'city', ...names, 'park'].sort()); assert.deepEqual(Object.keys(ABOUT).sort(), Object.keys(WHERE).sort());
   for (const [x, z, y = 0] of STARTS) { const f = w.floor(x, y + 0.6, z); assert.ok(f && Math.abs(f.y - y) < 0.7, `nothing under ${x} ${y} ${z}`); }
   for (const mode of ['classic', 'last', 'squads', 'duel']) for (let seed = 1; seed < 8; seed++) { const x = match(3, mode, { talk: 12 }, seed); x.till('ready'); const on = R.all(x.g).filter((i) => x.g.st[i] === 0); for (const i of on) { const b = x.g.b[i]; assert.ok(w.fits(b.x, b.y + 0.02, b.z, 0.05), `${mode}, ${x.g.place}: somebody stands in a wall at ${[b.x, b.y, b.z]}`); } assert.ok(on.length === (mode === 'duel' ? 2 : 12)); }
 });
@@ -148,29 +148,29 @@ test('duel: the winner stays, the loser goes to the end of the line', () => {
 });
 
 for (const [mode, m] of Object.entries(R.modes)) test(`computers finish a whole match, also after it was saved: ${m.name}`, { concurrency: true }, () => {
-  for (const [n, talk] of mode === 'classic' || mode === 'last' ? [[4, 10]] : [[1, 4], [5, 12]]) {
-    const rnd = rng(n * 77 + talk), auto = Array.from({ length: n }, (_, s) => s); let g = R.create(n, { ...m.opts, talk }, rnd); g.names = auto.map((s) => `Player${s}`); let step50 = 0;
+  for (const [n, talk] of mode === 'classic' || mode === 'last' ? [[4, 10], [3, 6]] : [[2, 4], [5, 12]]) {
+    const rnd = rng(n * 77 + talk), auto = Array.from({ length: n }, (_, s) => s); let g = R.create(n, { ...m.opts, talk, ...(n % 2 ? {} : { map: 1 }) }, rnd); g.names = auto.map((s) => `Player${s}`); let step50 = 0;
     for (; step50 < 48000 && !g.over; step50++) { R.tick(g, 50, rnd, auto); if (step50 % 1900 === 900) g = JSON.parse(JSON.stringify(g)); if (step50 % 80 === 0) for (const b of g.b) assert.ok([b.x, b.y, b.z].every(Number.isFinite), 'a place that is no number'); }
     assert.ok(g.over, `${mode} with ${n}`); const min = g.now / 60000; assert.ok(min > (mode === 'duel' ? 1.5 : 2.2) && min < 26, `${min.toFixed(1)} minutes`); assert.ok(g.winner != null && g.log.length === g.r + 1); assert.deepEqual(R.result(g).flat().sort((a, b) => a - b), auto);
     for (const you of [-1, ...auto]) { const v = R.view(g, you); for (const t of [headline(v), why(v), now(v), ...auto.map((s) => score(v, s))]) assert.ok(t && !/undefined|null|NaN/.test(t), t); }
   }
 });
 
-test('the city on the phone: seventeen parts, and light for every part at every time of day', () => {
-  const dir = new URL('../public/img/respawn/', import.meta.url), head = JSON.parse(fs.readFileSync(new URL('city.json', dir))), size = (f) => { const b = fs.readFileSync(new URL(f, dir)); assert.equal(b.toString('latin1', 8, 15), 'WEBPVP8', f); return b.toString('latin1', 12, 16) === 'VP8X' ? [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)] : [b.readUInt16LE(26) & 16383, b.readUInt16LE(28) & 16383]; }; let points = 0, faces = 0, all = 0;
+for (const [map, times, least, most] of [['city', ['golden', 'dusk', 'night'], [8e5, 6e5], 3.4e6], ['park', ['neon'], [1e5, 6e4], 1.6e6]]) test(`the ${map} on the phone: seventeen parts, and light for every part at every time of day`, () => {
+  const dir = new URL(`../public/img/respawn/${map === 'city' ? '' : 'park/'}`, import.meta.url), head = JSON.parse(fs.readFileSync(new URL('city.json', dir))), size = (f) => { const b = fs.readFileSync(new URL(f, dir)); assert.equal(b.toString('latin1', 8, 15), 'WEBPVP8', f); return b.toString('latin1', 12, 16) === 'VP8X' ? [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)] : [b.readUInt16LE(26) & 16383, b.readUInt16LE(28) & 16383]; }; let points = 0, faces = 0, all = 0;
   for (let k = 0; k < 17; k++) {
     const raw = fs.readFileSync(new URL(`city-${k}.bin.br`, dir)), b = zlib.brotliDecompressSync(raw), { chunks, leaf } = unpack(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); all += raw.length; assert.ok(chunks.length > 5 && leaf.P.length === leaf.n * 16);
     for (const c of chunks) { const n = c.place.length / 4, [a, x, y, z] = c.ends; assert.ok(a >= 0 && a <= x && x <= y && y <= z && z === c.index.length && z % 3 === 0 && n <= 65535, `part ${k}`); let top = 0, layer = 0; for (const i of c.index) top = Math.max(top, i); for (let i = 3; i < c.place.length; i += 4) layer = Math.max(layer, c.place[i]); assert.ok(top === n - 1 && layer < head.layers.length, `part ${k}: a point that is not there`); points += n; faces += z / 3; }
-    for (const t of ['golden', 'dusk', 'night']) assert.deepEqual(size(`light-${t}-${k}.webp`), [2048, head.high[k]], `light of part ${k}, ${t}`);
+    for (const t of times) assert.deepEqual(size(`light-${t}-${k}.webp`), [2048, head.high[k]], `light of part ${k}, ${t}`);
   }
-  for (const t of ['golden', 'dusk', 'night']) assert.deepEqual(size(`far-${t}.webp`), [2048, head.far], t); assert.ok(points > 8e5 && faces > 6e5, `${points} points, ${faces} faces`); assert.ok(all < 3.4e6, `${all} bytes for all shapes`);
+  for (const t of times) assert.deepEqual(size(`far-${t}.webp`), [2048, head.far], t); assert.ok(points > least[0] && faces > least[1], `${points} points, ${faces} faces`); assert.ok(all < most, `${all} bytes for all shapes`);
 });
 
-test('the list of what can be seen from where: the ground under everybody is always on it, and most of the city is not', () => {
-  const dir = new URL('../public/img/respawn/', import.meta.url), { see } = JSON.parse(fs.readFileSync(new URL('city.json', dir))), b = zlib.brotliDecompressSync(fs.readFileSync(new URL('seen.bin.br', dir))), n = (HALF * 2) / see.cell, all = n * n * (see.levels.length + 1), rows = new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + all * 2)); let known = 0, most = 0; for (const k of rows) { if (k) known++; most = Math.max(most, k); }
+for (const map of ['city', 'park']) test(`the list of what can be seen from where: the ground under everybody is always on it, and much of the ${map} is not`, () => {
+  use(map); const dir = new URL(`../public/img/respawn/${map === 'city' ? '' : 'park/'}`, import.meta.url), { see } = JSON.parse(fs.readFileSync(new URL('city.json', dir))), b = zlib.brotliDecompressSync(fs.readFileSync(new URL('seen.bin.br', dir))), n = (HALF * 2) / see.cell, all = n * n * (see.levels.length + 1), rows = new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + all * 2)); let known = 0, most = 0; for (const k of rows) { if (k) known++; most = Math.max(most, k); }
   assert.equal(b.length, all * 2 + most * see.size); assert.equal(known, most, 'a list of its own for every square'); let seen = 0, looked = 0; const boxes = []; for (let k = 0; k < 17; k++) { const c = zlib.brotliDecompressSync(fs.readFileSync(new URL(`city-${k}.bin.br`, dir))), { chunks } = unpack(c.buffer.slice(c.byteOffset, c.byteOffset + c.byteLength)); assert.equal(boxes.length, see.first[k], `part ${k}`); for (const x of chunks) boxes.push(x.box); } assert.equal(boxes.length, see.trees[0]);
   for (const s of [...STARTS, ...PLACES.flatMap((p) => [p.a, p.b])]) { const [x, z, y = 0] = s, e = y + 1.5; let l = 0; while (l < see.levels.length && e > see.levels[l]) l++; const k = rows[(l * n + Math.floor((z + HALF) / see.cell)) * n + Math.floor((x + HALF) / see.cell)]; assert.ok(k, `nothing known at ${s}`); const on = (i) => (b[all * 2 + (k - 1) * see.size + (i >> 3)] >> (i & 7)) & 1; looked++; for (let i = 0; i < boxes.length; i++) seen += on(i); assert.ok(boxes.some((q, i) => on(i) && x >= q[0] - 0.1 && x <= q[3] + 0.1 && z >= q[2] - 0.1 && z <= q[5] + 0.1), `no ground at ${s}`); }
-  assert.ok(looked > 120, `${looked} places`); assert.ok(seen / looked < boxes.length * 0.6, `${Math.round(seen / looked)} of ${boxes.length} pieces`);
+  assert.ok(looked > (map === 'city' ? 120 : 50), `${looked} places`); assert.ok(seen / looked < boxes.length * (map === 'city' ? 0.6 : 0.9), `${Math.round(seen / looked)} of ${boxes.length} pieces`);
 });
 
 test('the first round waits for a phone that is still loading the city, but not forever', () => {
@@ -183,8 +183,8 @@ test('a phone asks for every file once, and again only when it did not arrive', 
   const asked = [], real = globalThis.fetch; let ok = false; t.after(() => { globalThis.fetch = real; }); globalThis.fetch = async (u) => { asked.push(u); return { ok, blob: async () => new Blob([u]) }; };
   const { file, buffer } = await import('../public/js/respawn/files.js'); await assert.rejects(file('a.bin')); ok = true;
   const [p, q] = await Promise.all([file('a.bin'), file('a.bin', { priority: 'low' })]); assert.equal(p, q); assert.equal((await buffer('a.bin')).byteLength, 18); assert.deepEqual(asked, ['/img/respawn/a.bin', '/img/respawn/a.bin']);
-  const list = fs.readFileSync(new URL('../public/js/respawn.js', import.meta.url), 'utf8').match(/const list = \[(.*?)\.\.\./)[1].match(/[\w.-]+(?=')/g).filter((x) => x.includes('.')), dir = new URL('../public/img/respawn/', import.meta.url); assert.ok(list.length > 9);
-  for (const f of list) assert.ok(fs.existsSync(new URL(f, dir)) || fs.existsSync(new URL(`${f}.br`, dir)), f); // what the lobby fetches early is there
+  const list = ['city.json', 'skins.webp', 'skins-a.webp', 'seen.bin', ...Array.from({ length: 17 }, (_, k) => `city-${k}.bin`)], dir = new URL('../public/img/respawn/', import.meta.url), code = fs.readFileSync(new URL('../public/js/respawn.js', import.meta.url), 'utf8'); for (const f of list.slice(0, 4)) assert.ok(code.includes(`'${f}'`), f);
+  for (const f of ['runner.bin', 'guns.bin', 'runner-c.webp', ...list, 'far-golden.webp', 'sky-golden.webp', ...[...list, 'far-neon.webp', 'sky-neon.webp'].map((n) => `park/${n}`)]) assert.ok(fs.existsSync(new URL(f, dir)) || fs.existsSync(new URL(`${f}.br`, dir)), f); // what the lobby fetches early is there
 });
 test('the sounds of the places: made in small steps, not too loud, and no seam where a ring closes', () => {
   for (const n of Object.keys(BEDS)) { const it = row(n); let r, k = 0, top = 0, most = 0; while (!(r = it.next()).done) k++; const a = r.value; for (let i = 0; i < a.length; i++) { assert.ok(Number.isFinite(a[i]), n); top = Math.max(top, Math.abs(a[i])); if (i) most = Math.max(most, Math.abs(a[i] - a[i - 1])); } assert.ok(k > 0 && a.length === Math.round(BEDS[n][0] * 16000), n); assert.ok(Math.abs(top - BEDS[n][1]) < 1e-3, `${n} ${top}`); assert.ok(Math.abs(a[0] - a[a.length - 1]) <= most, n); }
@@ -215,4 +215,18 @@ test('two people on the server: play, are stopped when they cheat, and keep thei
   const n = a.n, k = a.bytes; await new Promise((r) => setTimeout(r, 1000)); assert.ok(a.n - n >= 13, `${a.n - n} pictures a second`); assert.ok((a.bytes - k) / 1024 < 24, `${Math.round((a.bytes - k) / 1024)} KB a second`);
   const team = a.room.g.team.join(); await halt(); await boot(); a = await join('Meher', `r_${code}`); await until(() => a.room?.phase === 'play' && a.w); assert.equal(a.room.g.team.join(), team);
   for (const [f, type] of [['img/respawn/city-0.bin', /octet/], ['img/respawn/city.json', /json/], ['img/respawn/skins.webp', /webp/], ['js/respawn/client.js', /javascript/], ['css/respawn.css', /css/], ['fonts/archivo.woff2', /font|woff/]]) { const r = await fetch(`http://127.0.0.1:${port}/${f}`); assert.equal(r.status, 200, f); assert.match(r.headers.get('content-type'), type, f); }
+});
+
+test('the meme park: the map to start with, ground under every start, a way from everywhere to everywhere, and nobody gets stuck', () => {
+  const x = match(3, 'classic', { map: 0 }, 5), { g } = x; assert.equal(g.map, 'park'); assert.equal(M.k, 'park'); assert.equal(PLACES.length, 9); const w = new World(); assert.equal(R.view(g, 0).map, 'park');
+  for (const [a, b, y = 0] of STARTS) { const f = w.floor(a, y + 0.6, b); assert.ok(f && Math.abs(f.y - y) < 0.7 && w.fits(a, f.y + 0.02, b, 0.05), `no good start at ${a} ${y} ${b}`); }
+  const r = rng(11), one = () => r(nav.count); for (let k = 0; k < 60; k++) { const a = one(), b = one(); assert.ok(nav.path(a, b), `no way from ${nav.X[a]} ${nav.Y[a]} ${nav.Z[a]} to ${nav.X[b]} ${nav.Y[b]} ${nav.Z[b]}`); } assert.equal(nav.traps.length, 0);
+  for (const mode of ['classic', 'last', 'squads', 'duel']) for (let seed = 1; seed < 8; seed++) { const q = match(3, mode, { map: 0, talk: 12 }, seed); q.till('ready'); for (const i of R.all(q.g)) if (q.g.st[i] === 0) { const b = q.g.b[i]; assert.ok(w.fits(b.x, b.y + 0.02, b.z, 0.05) && Math.abs(b.x) < HALF && Math.abs(b.z) < HALF, `${mode}, ${q.g.place}: a bad start at ${[b.x, b.y, b.z]}`); } if (q.g.zone) assert.ok(q.g.zone.r <= M.all, mode); }
+});
+
+test('two matches on two maps at the same time do not get into each other, and an old match stays in the city', () => {
+  const a = match(2, 'classic', { map: 0, talk: 8 }, 3), b = match(2, 'classic', { map: 1, talk: 8 }, 4); for (const x of [a, b]) { x.auto.push(0, 1); x.till('play'); }
+  const park = new Set(), city = new Set(); use('park'); for (const p of PLACES) park.add(p.k); use('city'); for (const p of PLACES) city.add(p.k);
+  for (let k = 0; k < 500; k++) { a.tick(); b.tick(); } assert.ok(park.has(a.g.place) && city.has(b.g.place)); for (const p of a.g.b) assert.ok(Math.abs(p.x) < 96 && Math.abs(p.z) < 96);
+  const old = JSON.parse(JSON.stringify(b.g)); delete old.map; assert.equal(R.view(old, 0).map, 'city'); R.tick(old, 50, rng(1), [0, 1]); assert.equal(M.k, 'city');
 });

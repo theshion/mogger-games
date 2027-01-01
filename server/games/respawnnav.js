@@ -1,20 +1,20 @@
 // No Respawn: the ways through the city for the computer players. Worked out once from the map, with the same physics as everybody.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { HALF } from '../../public/js/respawn/map.js';
+import { HALF, M, use, onMap } from '../../public/js/respawn/map.js';
 import { World, topAt, lowAt, gap, TALL } from '../../public/js/respawn/play.js';
 
-const N = HALF * 2, KNEE = 0.45;
+const KNEE = 0.45; let N;
 export let X, Y, Z, CELL, FROM, TO, COST, KIND, count = 0; // nodes sorted by cell: cell k has the nodes CELL[k] to CELL[k + 1], node i the edges FROM[i] to FROM[i + 1]. KIND: 0 walk, 1 jump over or up, 2 drop
 export let traps = []; // where somebody could get in but never out again
 
 // It takes a few seconds, so a running server lets a helper do it on the side. If the ways are needed before that is done, build() works them out at once.
-let helper = null;
 export function warm() {
-  if (count || helper) return; helper = new Worker(new URL(import.meta.url), { workerData: { ways: 1 } }); helper.unref();
-  helper.once('message', (m) => { if (!count) take(m); helper = null; }); helper.once('error', () => { helper = null; });
+  const map = M; if (count || map.helper) return; const h = map.helper = new Worker(new URL(import.meta.url), { workerData: { ways: map.k } }); h.unref();
+  h.once('message', (m) => { if (!map.ways) take(map, m); map.helper = null; }); h.once('error', () => { map.helper = null; });
 }
-function take(m) { ({ X, Y, Z, CELL, FROM, TO, COST, KIND, traps } = m); count = X.length; G = new Float32Array(count); SEEN = new Int32Array(count); PREV = new Int32Array(count); DONE = new Int32Array(count); return count; }
-export const build = () => count || take(work());
+const hold = (w) => { ({ X, Y, Z, CELL, FROM, TO, COST, KIND, traps = [], G, SEEN, PREV, DONE } = w || {}); count = w ? X.length : 0; return count; };
+function take(map, m) { const n = m.X.length; map.ways = { ...m, G: new Float32Array(n), SEEN: new Int32Array(n), PREV: new Int32Array(n), DONE: new Int32Array(n) }; return map === M ? hold(map.ways) : n; }
+export const build = () => count || take(M, work());
 
 function work() {
   const W = new World(), xs = [], ys = [], zs = [], cell = new Int32Array(N * N + 1);
@@ -41,9 +41,9 @@ function work() {
       else if (Math.abs(up) < 0.5) { const top = Math.max(ys[a], ys[b]); if (line(a, b, top + 1.2) && W.fits((xs[a] + xs[b]) / 2, top + 1.2, (zs[a] + zs[b]) / 2, 0.24, 1.3)) add(b, 4, 1); } // a low wall between
     } } }
   from[n] = m;
-  // Only what somebody can reach from the middle of the city, and leave again.
+  // Only what somebody can reach from the middle of the map, and leave again.
   const rf = new Int32Array(n + 1), rt = new Int32Array(m); for (let e = 0; e < m; e++) rf[to[e] + 1]++; for (let i = 0; i < n; i++) rf[i + 1] += rf[i]; { const at = rf.slice(); for (let a = 0; a < n; a++) for (let e = from[a]; e < from[a + 1]; e++) rt[at[to[e]]++] = a; }
-  let first = 0, d0 = 1e9; for (let i = 0; i < n; i++) { const q = Math.hypot(xs[i], ys[i], zs[i] - 33); if (q < d0) { d0 = q; first = i; } }
+  let first = 0, d0 = 1e9; for (let i = 0; i < n; i++) { const q = Math.hypot(xs[i] - M.seed[0], ys[i] - M.seed[1], zs[i] - M.seed[2]); if (q < d0) { d0 = q; first = i; } }
   const spread = (F, T) => { const seen = new Uint8Array(n), q = new Int32Array(n); let l = 1; q[0] = first; seen[first] = 1; for (let k = 0; k < l; k++) for (let e = F[q[k]]; e < F[q[k] + 1]; e++) if (!seen[T[e]]) { seen[T[e]] = 1; q[l++] = T[e]; } return seen; };
   const there = spread(from, to), home = spread(rf, rt), id = new Int32Array(n).fill(-1), lost = []; let c = 0, l = 0; for (let i = 0; i < n; i++) if (there[i] && home[i]) id[i] = c++; else if (there[i]) lost.push([xs[i], ys[i], zs[i]]);
   for (let a = 0; a < n; a++) if (id[a] >= 0) for (let e = from[a]; e < from[a + 1]; e++) if (id[to[e]] >= 0) l++;
@@ -55,6 +55,7 @@ function work() {
 }
 
 let G, SEEN, PREV, DONE, turn = 0;
+onMap((m) => { N = HALF * 2; hold(m.ways); }); // every map keeps its own ways
 // The node nearest to a point, on the same floor if there is one.
 export function node(x, y, z) {
   const i = Math.floor(x + HALF), j = Math.floor(z + HALF); let best = -1, d = 1e9;
@@ -79,4 +80,4 @@ export function around(x, z, r, rnd, y = null, tries = 30) { // some node near a
   for (let k = 0; k < tries; k++) { const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * r, i = Math.floor(x + Math.cos(a) * d + HALF), j = Math.floor(z + Math.sin(a) * d + HALF); if (!(i >= 0 && j >= 0 && i < N && j < N)) continue; const c = CELL[i * N + j], l = CELL[i * N + j + 1] - c; if (l) { const n = c + Math.floor(rnd() * l); if (y == null || Math.abs(Y[n] - y) < 3) return n; } }
   return -1;
 }
-if (!isMainThread && workerData?.ways) { const o = work(); parentPort.postMessage(o, [o.X, o.Y, o.Z, o.CELL, o.FROM, o.TO, o.COST, o.KIND].map((a) => a.buffer)); }
+if (!isMainThread && workerData?.ways) { use(workerData.ways); const o = work(); parentPort.postMessage(o, [o.X, o.Y, o.Z, o.CELL, o.FROM, o.TO, o.COST, o.KIND].map((a) => a.buffer)); }
