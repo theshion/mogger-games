@@ -1,13 +1,13 @@
 // Quiet Hours: the door to the game. The building and everybody in it come only when somebody opens a table.
 import { h, fill } from './ui.js';
-import { headline, why, score, times } from './quiet/text.js';
+import { headline, why, score } from './quiet/text.js';
 
 export { headline, why, score };
 export const wide = true; // on a computer it takes the whole screen
 // What the lobby says about who is on which side.
 export const crowd = (v) => (v.mode === 'hunt' ? 'One of you turns into a neighbour on the way up' : 'All of you together, against the whole building');
 export function finale(v) { // how the night went, in three numbers
-  const g = v.g, c = g.parts?.crew || [], out = c.filter((x) => x[0] === 'safe').length, front = g.parts?.dr?.[0] || 0, help = (g.stat || []).reduce((n, s) => n + s.helped, 0); return h('div.qh-sum', null, h('div', null, h('b', null, front), h('span', null, g.last ? `of ${g.last} doors` : 'Doors')), h('div', null, h('b', null, g.last ? `${out}/${g.N}` : `${Math.max(front, g.best || 0)}`), h('span', null, g.last ? 'Got out' : 'Best of this group')), h('div', null, h('b', null, help), h('span', null, `${times(help, 'time').split(' ')[1]} somebody was helped up`)));
+  const g = v.g, c = g.parts?.crew || [], out = c.filter((x) => x[0] === 'safe').length, front = g.parts?.dr?.[0] || 0, help = (g.stat || []).reduce((n, s) => n + s.helped, 0); return h('div.qh-sum', null, h('div', null, h('b', null, front), h('span', null, g.last ? `of ${g.last} doors` : 'Doors')), h('div', null, h('b', null, g.last ? `${out}/${g.N}` : `${Math.max(front, g.best || 0)}`), h('span', null, g.last ? 'Got out' : 'Best of this group')), h('div', null, h('b', null, help), h('span', null, 'Helped up')));
 }
 let code = null; const client = () => (code ||= import('./quiet/client.js').catch((e) => { code = null; throw e; }));
 // While people wait in the lobby the building is already on its way. Once the game is open, it decides itself what comes next.

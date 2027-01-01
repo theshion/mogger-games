@@ -106,7 +106,7 @@ export function fly(o, dt, w) {
 }
 
 // ---------------------------------------------------------------- what takes a moment: how long, from how far
-export const JOBS = { take: [0.42, 1.9], hide: [0.38, 1.9], help: [2.6, 1.9], fuse: [0.7, 1.9], valve: [1.8, 1.9], lever: [0, 1.9], hold: [0, 2], code: [0, 2], key: [0.5, 2], board: [1.2, 3] };
+export const JOBS = { take: [0.42, 1.9], hide: [0.38, 1.9], help: [2.6, 1.9], fuse: [0.7, 1.9], valve: [1.8, 1.9], lever: [0, 1.9], hold: [0, 2], code: [0, 2], key: [0.5, 2], board: [0.9, 3] };
 // What people do, one number on the line
 export const ACTS = ['stand', 'search', 'hide', 'help', 'down', 'hold', 'throw', 'grab', 'sweep', 'sleep', 'freeze', 'reach', 'ride', 'shout', 'knock', 'cheer', 'rise', 'hit', 'listen', 'climb'];
 export const ACT = Object.fromEntries(ACTS.map((a, i) => [a, i]));

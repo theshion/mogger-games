@@ -16,7 +16,7 @@ export class Hud {
     this.push = h('div.qh-push', { hidden: true }, glyph('hold'), h('div', null, h('b'), h('div', null, h('i')), h('span'))); this.tune = h('div.qh-tune', { hidden: true }, h('div', null, Array.from({ length: 7 }, () => h('i'))), h('b')); this.eye = h('div.qh-eye', { hidden: true }, glyph('eye'), h('div', null, h('i'))); this.tags = h('div.qh-tags'); this.edge = h('div.qh-edge'); this.hit = h('div.qh-hit'); this.cover = h('div.qh-cover', { hidden: true }, h('i'), h('i')); this.dot = h('div.qh-dot'); this.air = h('div.qh-air', { hidden: true }, h('i'));
     this.look = h('div.qh-watch', { hidden: true }, h('button', { 'aria-label': 'The one before', onclick: () => S.nextWatch(-1) }, glyph('prev')), h('div', null, h('span', null, 'Watching'), h('b'), h('p')), h('button', { 'aria-label': 'The next one', onclick: () => S.nextWatch(1) }, glyph('next')));
     this.words = h('div.qh-words', { hidden: true }, SAY.map((t, i) => h('button', { tabindex: -1, onpointerdown: (e) => { e.preventDefault(); e.stopPropagation(); S.talk(i); } }, glyph(SAYS[i]), h('span', null, t), h('kbd', null, i + 1))));
-    this.digits = h('div.qh-digits', null, h('b'), h('b'), h('b')); this.padE = h('div.qh-code', { hidden: true }, h('p', null, 'Type the number of the walls'), this.digits, h('div.keys', null, [1, 2, 3, 4, 5, 6, 7, 8, 9, 'x', 0, '<'].map((k) => h('button', { tabindex: -1, 'aria-label': k === 'x' ? 'Close' : k === '<' ? 'Delete' : String(k), onpointerdown: (e) => { e.preventDefault(); e.stopPropagation(); S.type(k); } }, k === 'x' ? glyph('close') : k === '<' ? glyph('prev') : k))), h('span', null, 'The dots under a number say which place it has'));
+    this.digits = h('div.qh-digits', null, h('b'), h('b'), h('b')); this.padE = h('div.qh-code', { hidden: true }, h('p', null, 'Type the number from the walls'), this.digits, h('div.keys', null, [1, 2, 3, 4, 5, 6, 7, 8, 9, 'x', 0, '<'].map((k) => h('button', { tabindex: -1, 'aria-label': k === 'x' ? 'Close' : k === '<' ? 'Delete' : String(k), onpointerdown: (e) => { e.preventDefault(); e.stopPropagation(); S.type(k); } }, k === 'x' ? glyph('close') : k === '<' ? glyph('prev') : k))), h('span', null, 'The dots under a number say which place it has'));
     this.el = h('div.qh-hud', { hidden: true }, this.cover, this.edge, this.hit, this.tags, this.dot, this.plate, this.where, this.team, this.list, h('div.qh-col', null, this.stepE, this.push, this.tune, this.chat), this.eye, this.mid, this.note, this.state, this.air, this.kit, this.job, this.ask, this.look, this.words, this.padE);
     this.tag = Array.from({ length: 12 }, () => { const e = h('div.qh-tag', null, h('b'), h('i')); this.tags.append(e); return { e, id: '' }; }); this.mark = Array.from({ length: 8 }, () => { const e = h('div.qh-mark', null, h('i'), h('div'), h('span')); this.tags.append(e); return { e, id: '' }; }); this.pings = [];
   }
@@ -32,7 +32,7 @@ export class Hud {
 
   // ---------------------------------------------------------------- the door, the floor, the crew
   door() { const S = this.S, n = S.front, g = S.g; this.once('door', `${n}/${g.last}`, () => { const b = this.plate.firstChild, was = +b.textContent || 0; this.text(b, String(n)); this.text(this.plate.lastChild, g.last ? `of ${g.last}` : 'doors'); if (n > was && this.seen) { this.plate.classList.remove('hop'); void this.plate.offsetWidth; this.plate.classList.add('hop'); } this.seen = true; }); this.text(this.where, S.place || ''); }
-  crew() {
+  crew() { this.veil();
     const S = this.S, l = S.parts.crew || [], g = S.g, N = l.length; if (!N) return; const left = (c) => (c[0] === 'down' ? max(0, ceil(c[4] - (now() - S.crewAt) / 1000)) : 0);
     this.once('crew', `${S.seat}|${this.flat}|${l.map((c, i) => `${c[0]}${round(c[1] / 8)}${left(c)}${c[5] >= 0 ? 'h' : ''}${g.look[i]}`)}`, () => fill(this.team, l.map((c, i) => h('div', { cls: `${c[0]} ${i === S.seat ? 'me' : ''} ${c[5] >= 0 ? 'hid' : ''}`, style: { '--c': tint(g.look[i]?.[1] ?? 0), '--k': clamp(c[1] / 100).toFixed(2) } }, h('i', null, c[0] === 'down' ? left(c) : c[0] === 'safe' ? glyph('check') : c[0] === 'turned' ? glyph('claw') : c[0] === 'out' ? glyph('close') : [...S.name(i, true)][0]?.toUpperCase() || '?'), h('span', null, S.name(i, true)))))); this.team.classList.toggle('many', N > 6);
   }
@@ -64,7 +64,7 @@ export class Hud {
     const t = post(text, ...a); if (!t) return; const [name, c] = FROM[who] || FROM.grp, e = h('div.qh-card', { style: { '--c': c } }, h('i', null, name[0]), h('div', null, h('b', null, name), h('span', null, t))); this.chat.prepend(e); while (this.chat.children.length > 2) this.chat.lastChild.remove(); setTimeout(() => e.classList.add('off'), 5600); setTimeout(() => e.remove(), 6000);
   }
   ouch(hp) { const e = this.hit; e.style.setProperty('--h', clamp(hp / 50, 0.35, 1)); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
-  cause(k) { return FOE_[k] || ['The neighbours', 'Stay together and listen']; }
+  cause(k) { return FOE_[k === 9 && this.S.at === this.S.last ? 11 : k] || ['The neighbours', 'Stay together and listen']; }
 
   // ---------------------------------------------------------------- quick words and the number lock
   say2(on) { this.words.hidden = !on; if (on) this.keypad(false); }
@@ -73,7 +73,7 @@ export class Hud {
   typed(s) { [...this.digits.children].forEach((e, i) => { this.text(e, s[i] ?? ''); e.className = s[i] != null ? 'on' : ''; }); }
   wrong() { this.padE.classList.remove('bad'); void this.padE.offsetWidth; this.padE.classList.add('bad'); this.typed(''); }
   // In a hiding place: only a slit is left to look through
-  veil() { const S = this.S, w = S.sit && !S.watching() ? S.sit.way || 'in' : ''; this.cover.hidden = !w; this.cover.className = `qh-cover ${w}`; this.air.hidden = !w; }
+  veil() { const S = this.S, w = S.sit && !S.watching() ? `${S.sit.way || 'in'} ${S.sit.k || ''}` : ''; this.once('veil', w, () => { this.cover.hidden = this.air.hidden = !w; this.cover.className = `qh-cover ${w}`; }); }
 
   // ---------------------------------------------------------------- every picture
   frame(dt) {

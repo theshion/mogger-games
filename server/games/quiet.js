@@ -178,7 +178,7 @@ function doors(g) {
 
 // ---------------------------------------------------------------- hurt, down, up again
 export function harm(g, s, hp, k, far) {
-  if (!up(g, s) || g.hurt[s] > g.q || g.phase !== 'play') return false; hp *= [1, 0.75, 1.2][g.opts.wild || 0] * (g.N < 2 ? 0.75 : 1); g.hp[s] -= hp; g.hurt[s] = g.q + 1.3; g.by[s] = k; quit(g, s); g.fxq.push(['hurt', s, k, round(hp)]); touch(g, 'crew'); if (g.hp[s] > 0) { note(g, s, 'hit', k); return true; }
+  if (!up(g, s) || g.hurt[s] > g.q || g.phase !== 'play') return false; hp *= [1, 0.75, 1.2][g.opts.wild || 0] * (g.N < 2 ? 0.75 : 1); g.hp[s] -= hp; g.hurt[s] = g.q + 1.3; g.by[s] = k; if (g.hp[s] <= 0 || g.job[s]?.k !== 'board') quit(g, s); /* nobody is pulled out of the helicopter */ g.fxq.push(['hurt', s, k, round(hp)]); touch(g, 'crew'); if (g.hp[s] > 0) { note(g, s, 'hit', k); return true; }
   g.hp[s] = 0; leave(g, s); g.st[s] = 'down'; g.dn[s] = g.q + (g.opts.hunt ? 16 : BACK); g.stat[s].downs++; g.warp[s]++; g.fxq.push(['down', s, k]); note(g, s, 'down', k); g.evs.push({ e: 'down', s, k }); void far; const R = roomOf(g, g.at[s]), b = g.b[s]; if (R.k !== 'land') { const n = R.nav.free(b.x, b.z, 12); if (n >= 0) { const p = R.nav.at(n); b.x = p[0]; b.z = p[1]; b.y = R.y + R.nav.h[n]; } } return true;
 }
 function lives(g, dt) {

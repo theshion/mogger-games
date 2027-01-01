@@ -11,6 +11,7 @@ export const FOE_ = [
   ['The night watchman', 'He walks the whole floor once. Hide when you hear the whistle and wait until he has gone back'], ['The delivery rider', 'He rides through every open door. When an order comes in, hide or stand close to a wall'], ['Aunty from the flat', 'She hardly sees anything, but she hears every step. Crouch, or throw a cracker into a corner'],
   ['The collector', 'Push the door shut, all together, until he gives up'], ['The wedding band', 'Move while they play. When the music stops, do not take a single step'], ['The plumber', 'He only swims. Stay on the planks and on the furniture'], ['A sleeper', 'They wake up from noise. Crouch past the beds'], ['The laundry', 'Sheets only move while nobody looks. Keep your eyes on them'],
   ['The Secretary', 'He never stops. Run, and break his line of sight before you hide'], ['The society meeting', 'Run, and do not look back. Nobody can talk to a crowd'], ['One of your own', 'Turned friends cannot stand your torch. Keep the light on them'],
+  ['The neighbours from below', 'They climb up the walls. Hold your torch on them until they let go'], // the same crowd, but on the roof
 ];
 export const CAUSE = ['watch', 'rider', 'aunty', 'collect', 'band', 'plumber', 'sleeper', 'laundry', 'sec', 'crowd', 'hunter'];
 // The group chat of the society
