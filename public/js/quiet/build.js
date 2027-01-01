@@ -5,8 +5,8 @@ import { KIND } from './kinds.js';
 export const HALF = 0.1, CELL = 0.25, STEP = 0.42, LANE = 0.5, BODY = 0.32; // half a wall, how fine the floor is looked at, a step, half the width of the way from door to door, and of somebody who walks
 const OPP = { s: 0, l: 1, n: 2, r: 3 }, over = (a, b, m = 0) => a[0] < b[1] - m && a[1] > b[0] + m && a[2] < b[3] - m && a[3] > b[2] + m;
 export const LAMP = { // what a lamp gives: colour, strength, how long it is, how it hangs
-  tube: { c: [0.80, 1, 0.84], p: 1.0, len: 1.2, k: 'tubel' }, strip: { c: [1, 0.96, 0.88], p: 1.25, len: 1.2, k: 'strip' }, bulb: { c: [1, 0.66, 0.34], p: 0.8, k: 'bulb' }, sodium: { c: [1, 0.52, 0.16], p: 1.5, k: 'sodium' }, red: { c: [1, 0.07, 0.035], p: 0.55, k: 'redl', own: 1 },
-  exit: { c: [0.10, 0.9, 0.42], p: 0.16, k: 'exitl', own: 1 }, fairy: { c: [1, 0.60, 0.24], p: 0.42, len: 2.8, k: 'fairy' }, chand: { c: [1, 0.74, 0.44], p: 1.7, k: 'chand' }, tv: { c: [0.45, 0.68, 1], p: 0.5, own: 1 }, cold: { c: [0.66, 0.84, 1], p: 0.5, own: 1 }, sign: { c: [1, 0.16, 0.50], p: 0.4, own: 1 },
+  tube: { c: [0.80, 1, 0.84], p: 1.0, len: 1.2, k: 'tubel' }, strip: { c: [1, 0.96, 0.88], p: 1.25, len: 1.2, k: 'strip' }, bulb: { c: [1, 0.75, 0.50], p: 0.8, k: 'bulb' }, sodium: { c: [1, 0.60, 0.26], p: 1.5, k: 'sodium' }, red: { c: [1, 0.07, 0.035], p: 0.55, k: 'redl', own: 1 },
+  exit: { c: [0.10, 0.9, 0.42], p: 0.16, k: 'exitl', own: 1 }, fairy: { c: [1, 0.68, 0.36], p: 0.42, len: 2.8, k: 'fairy' }, chand: { c: [1, 0.80, 0.56], p: 1.7, k: 'chand' }, tv: { c: [0.45, 0.68, 1], p: 0.5, own: 1 }, cold: { c: [0.66, 0.84, 1], p: 0.5, own: 1 }, sign: { c: [1, 0.16, 0.50], p: 0.4, own: 1 },
 };
 
 export class Build {

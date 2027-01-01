@@ -65,7 +65,7 @@ export function play(ctx, root, first, progress) {
   const jump = () => { IN.jump = now(); IN.low = false; }, flip1 = () => { if (!control() || S.sit || S.turned) return; S.torch = !S.torch; sfx('torch', { vol: 0.5 }); buzz('tick'); if (S.torch && own.batt <= 0) hud.tell('The torch is empty. Look for a battery', 1800); };
   const B = {
     main: button('main', 'Do it', 'hand', () => mainDown()), run: button('run', 'Run', 'run', () => { IN.sprint = !IN.sprint; buzz('tick'); }), jump: button('jump', 'Jump', 'jump', jump), low: button('low', 'Crouch', 'low', () => { IN.low = !IN.low; buzz('tick'); }), torch: button('torch', 'Torch', 'torch', flip1),
-    say: button('say', 'Quick words', 'chat', () => { buzz('tick'); hud.say2(!hud.talks); }), vent: button('vent', 'Vent', 'stairs', () => vent()), mic: button('mic', 'Talk', 'mic', () => voice.press(), () => voice.lift()),
+    say: button('qk', 'Quick words', 'chat', () => { buzz('tick'); hud.say2(!hud.talks); }), vent: button('vent', 'Vent', 'stairs', () => vent()), mic: button('mic', 'Talk', 'mic', () => voice.press(), () => voice.lift()),
   }; B.main.append(h('span')); B.mic.append(h('i'));
   acts.append(...Object.values(B), h('button.qh-gear', { 'aria-label': 'Settings', onclick: () => { giveBack(); menu.settings(); } }, glyph('gear')));
   const wide = canFill() && h('button.qh-gear.full', { onclick: () => { buzz('tick'); swap(); } }), sized = () => { wide.setAttribute('aria-label', filled() ? 'Leave full screen' : 'Full screen'); wide.replaceChildren(glyph(filled() ? 'small' : 'full')); lay(); }; if (wide) acts.append(wide);
