@@ -34,7 +34,8 @@ export const foes = (g, i, j) => i !== j && g.team[i] !== g.team[j], inn = (g, i
 // g.plain: whose head start rests. That one plays like everybody else and only sees where the others are.
 const FULL = BOOST.map((q) => q.k), kit = (g, i) => (!g.ace?.includes(i) ? null : g.plain?.[i] || g.robot?.[i] ? SIGHT : g.kit?.[i] || FULL); export const robot = (g, i) => !!g.robot?.[i] && !!kit(g, i), boost = (g, i) => (g.auto[i] && !robot(g, i) ? null : kit(g, i)), has = (g, i, k) => !!boost(g, i)?.includes(k);
 export const held = (g, i) => arm(g.gun[i], g.cards[i], boost(g, i)); // the weapon in somebody's hands
-const stays = (g, i) => stands(g, i) || (g.st[i] === 1 && has(g, i, 'rise')); // on their feet, or soon again
+const rises = (g, i) => g.st[i] === 1 && !!g.alone?.[i] && has(g, i, 'rise'); // down is down: only who had that part on before they fell gets up alone, switching while they lie there changes nothing
+const stays = (g, i) => stands(g, i) || rises(g, i); // on their feet, or soon again
 const worlds = new WeakMap();
 export const world = (g) => { let w = worlds.get(g); if (!w) { w = new World(); worlds.set(g, w); } w.walls = g.walls; w.smoke = g.smoke; return w; };
 
@@ -81,7 +82,7 @@ export function snap(g, s) {
   const p = [], on = ['ready', 'play', 'after', 'crown'].includes(g.phase);
   if (on) for (const i of all(g)) { if (i === s || g.st[i] === 2) continue; const b = g.b[i]; p.push(i, c(b.x), c(b.y), c(b.z), a8(g.yaw[i]), Math.round(g.pitch[i] * 60), g.flag[i] | (g.st[i] === 1 ? 64 : 0) | (g.load[i] > g.q ? 16 : 0), s < 0 || g.team[i] === g.team[s] || g.st[s] === 2 || has(g, s, 'eyes') ? Math.ceil(g.hp[i]) : -1); }
   const b = s >= 0 ? g.b[s] : null;
-  return { t: 'w', r: g.r, q: Math.round(g.q * 1000), p, e: g.fx, sh: g.shells.map((o) => [o.id, o.k, c(o.x), c(o.y), c(o.z), o.s]), me: b && [c(b.x), c(b.y), c(b.z), g.warp[s], a8(g.yaw[s]), Math.ceil(g.hp[s]), g.st[s], g.mag[s], g.uses[s], Math.max(0, Math.round((g.wait[s] - g.q) * 10)), g.st[s] === 1 ? Math.round(((has(g, s, 'rise') ? lies(g, s) + ACE.rise : g.life[s]) - g.q) * 10) : 0, helped(g, s)] };
+  return { t: 'w', r: g.r, q: Math.round(g.q * 1000), p, e: g.fx, sh: g.shells.map((o) => [o.id, o.k, c(o.x), c(o.y), c(o.z), o.s]), me: b && [c(b.x), c(b.y), c(b.z), g.warp[s], a8(g.yaw[s]), Math.ceil(g.hp[s]), g.st[s], g.mag[s], g.uses[s], Math.max(0, Math.round((g.wait[s] - g.q) * 10)), g.st[s] === 1 ? Math.round(((rises(g, s) ? lies(g, s) + ACE.rise : g.life[s]) - g.q) * 10) : 0, helped(g, s)] };
 }
 const helped = (g, s) => { for (const i of all(g)) if (g.help[i]?.to === s) return Math.round((g.help[i].t / (HELP * (have(g.cards[i], 'medic') ? 0.5 : 1))) * 100); return g.help[s] ? Math.round((g.help[s].t / (HELP * (have(g.cards[s], 'medic') ? 0.5 : 1))) * 100) : 0; };
 export function view(g, you) {
@@ -177,14 +178,14 @@ export function use(g, s, u) {
 // ---------------------------------------------------------------- health
 export function harm(g, j, d, s = -1, { head = false, gun = -1, why = 'shot' } = {}) {
   if (g.phase !== 'play' || !inn(g, j) || d <= 0) return; const b = g.b[j]; g.hurt[j] = g.q; if (s === j) d *= 0.5; if (has(g, j, 'skin')) d *= ACE.hurt;
-  if (g.st[j] === 1) { if (has(g, j, 'rise') || g.q - lies(g, j) < SAFE) return; g.life[j] -= d * 0.2; if (s >= 0) g.fxq.push(['h', s, j, Math.round(d), head ? 1 : 0]); if (g.life[j] <= g.q) out(g, j, s, { head, gun, why }); return; }
+  if (g.st[j] === 1) { if (rises(g, j) || g.q - lies(g, j) < SAFE) return; g.life[j] -= d * 0.2; if (s >= 0) g.fxq.push(['h', s, j, Math.round(d), head ? 1 : 0]); if (g.life[j] <= g.q) out(g, j, s, { head, gun, why }); return; }
   const real = Math.min(d, g.hp[j]); g.hp[j] -= d; g.heal[j] = 0;
   if (s >= 0 && s !== j) { g.stat[s].dmg += real; if (head) g.stat[s].head++; g.by[j][s] = (g.by[j][s] || 0) + real; g.fxq.push(['h', s, j, Math.round(d), head ? 1 : 0]); if (g.auto[j]) bots.felt(g, j, s); }
   else if (s < 0 || s === j) g.fxq.push(['ouch', j, Math.round(d)]);
   if (g.hp[j] > 0) return;
   const mates = all(g).some((i) => i !== j && g.team[i] === g.team[j] && stays(g, i));
   if (!mates && !has(g, j, 'rise')) return out(g, j, s, { head, gun, why });
-  g.st[j] = 1; g.hp[j] = 0; g.life[j] = g.q + LASTS; (g.fell ||= [])[j] = g.q; g.warp[j]++; g.help[j] = null; if (s >= 0 && s !== j) { g.stat[s].down++; reward(g, s); } g.fxq.push(['down', j, s, gun, head ? 1 : 0]); g.mind[j] = {}; b.hook = null;
+  g.st[j] = 1; g.hp[j] = 0; g.life[j] = g.q + LASTS; (g.fell ||= [])[j] = g.q; (g.alone ||= {})[j] = has(g, j, 'rise'); g.warp[j]++; g.help[j] = null; if (s >= 0 && s !== j) { g.stat[s].down++; reward(g, s); } g.fxq.push(['down', j, s, gun, head ? 1 : 0]); g.mind[j] = {}; b.hook = null;
 }
 export const lies = (g, j) => g.fell?.[j] ?? -99; // since when somebody is on the ground
 function reward(g, s) { const k = g.cards[s]; if (g.st[s] !== 0) return; if (have(k, 'second')) g.hp[s] = Math.min(health(k), g.hp[s] + 40); if (have(k, 'refill')) { g.mag[s] = held(g, s).mag; g.load[s] = 0; } if (have(k, 'rush')) g.rush[s] = g.q + 4; }
@@ -288,7 +289,7 @@ function play(g, dt, rnd, ev) {
   for (const i of all(g)) {
     if (!inn(g, i)) continue; const b = g.b[i], k = g.cards[i], a = held(g, i), v = RUN * speed(g, i), loose = g.loose[i] > g.q; g.room[i] = Math.min(loose ? 30 : 5, g.room[i] + (v * 1.55 + 1) * dt); g.rise[i] = Math.min(loose ? 30 : 3.4, g.rise[i] + 7 * dt); g.heat[i] = Math.min(a.burst ? 6 : 3, g.heat[i] + a.rate * (a.burst || 1) * 1.14 * dt);
     if (a.free || (g.load[i] && g.load[i] <= g.q)) { g.load[i] = 0; g.mag[i] = a.mag; }
-    if (g.st[i] === 1 && has(g, i, 'rise') && g.q - lies(g, i) >= ACE.rise) { g.st[i] = 0; g.hp[i] = health(k); g.warp[i]++; g.by[i] = {}; g.mind[i] = {}; g.fxq.push(['up', i, i]); }
+    if (rises(g, i) && g.q - lies(g, i) >= ACE.rise) { g.st[i] = 0; g.hp[i] = health(k); g.warp[i]++; g.by[i] = {}; g.mind[i] = {}; g.fxq.push(['up', i, i]); }
     if (g.st[i] === 1) { // down: somebody has to help
       const by = all(g).find((j) => g.help[j]?.to === i && g.q - g.help[j].at < 0.4 && stands(g, j) && g.team[j] === g.team[i] && far(g.b[j], b) < 2.3);
       if (by == null) { if (g.life[i] <= g.q) out(g, i, -1, { why: 'bled' }); continue; }

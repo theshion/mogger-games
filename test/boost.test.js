@@ -89,6 +89,13 @@ test('Auto: the computer plays for them without the boost, finds everybody, and 
   R.act(y, 0, { a: 'auto', v: 0 }); x.tick(2); assert.equal(y.auto[0], false); assert.ok(y.warp[0] > w); assert.equal(R.view(y, 0).robot, undefined); assert.deepEqual(JSON.parse(JSON.stringify(y.robot)), { 0: false }); assert.ok(R.has(y, 0, 'gun'), 'the boost is as they left it');
 });
 
+test('down is down: switching to Auto or to the boost while lying there gets nobody up', () => {
+  for (const [rest, m, up] of [[true, { a: 'auto', v: 1 }, false], [true, { a: 'plain', v: 0 }, false], [false, { a: 'auto', v: 1 }, false], [false, null, true]]) {
+    const rnd = rng(5), g = R.create(1, { ...R.modes.classic.opts, sides: [0], cpu: [[0, 0], [0, 0, 0]] }, rnd), run = (k) => { for (; k > 0; k--) R.tick(g, 50, rnd, []); }; g.names = ['Kabir']; g.ace = [0]; g.plain = { 0: rest };
+    for (let i = 0; i < 9000 && g.phase !== 'play'; i++) run(1); run(40); R.harm(g, 0, 5000, -1); assert.equal(g.st[0], 1); if (m) R.act(g, 0, m, rnd); run(70); assert.equal(g.phase, 'play'); assert.equal(g.st[0], up ? 0 : 1, JSON.stringify([rest, m]));
+  }
+});
+
 test('the owner has the head start without being named, until somebody says otherwise', () => {
   const ask = (env) => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', "import { cfg } from './server/config.js'; console.log(JSON.stringify(cfg.boost));"], { cwd: path.join(import.meta.dirname, '..'), env: { PATH: process.env.PATH, ...env } }));
   assert.deepEqual(ask({}), []); assert.deepEqual(ask({ OWNER_ID: '7001' }), [7001]); assert.deepEqual(ask({ OWNER_ID: '7001', BOOST_IDS: '' }), []); assert.deepEqual(ask({ OWNER_ID: '7001', BOOST_IDS: '501,502' }), [501, 502]); assert.deepEqual(ask({ OWNER_ID: '0' }), [], 'computer players have no number');
