@@ -70,7 +70,7 @@ start() {
   # The web server gets and renews the HTTPS certificate by itself.
   docker rm -f "$WEB" >/dev/null 2>&1 || true
   if ! have LOCAL_PORT; then
-    docker run -d --name "$WEB" "${keep[@]}" -p 80:80 -p 443:443 -e "DOMAIN=$(value DOMAIN)" -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$WEB:/data" caddy:2-alpine >/dev/null
+    docker run -d --name "$WEB" "${keep[@]}" -p 80:80 -p 443:443 -e "DOMAIN=$(value DOMAIN)" -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" -v mogger-sites:/etc/caddy/sites -v "$WEB:/data" caddy:2-alpine >/dev/null
   fi
   local url word=""; url="https://$(value DOMAIN)"
   wordseek || word=no # whatever happens there, the other games run

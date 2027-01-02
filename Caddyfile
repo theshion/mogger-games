@@ -2,3 +2,5 @@
 	encode zstd gzip
 	reverse_proxy games:8080
 }
+# Other websites on the same server put their file here, see the volume mogger-sites in games.sh
+import sites/*.caddy
