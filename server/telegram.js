@@ -10,6 +10,7 @@ import * as podium from './podium.js';
 import * as chat from './chat.js';
 import * as town from './town.js';
 import * as store from './store.js';
+import * as seek from './seek.js';
 import { headline, score } from './airtext.js';
 import * as airchat from './airchat.js';
 import * as night from '../public/js/hollowtext.js';
@@ -46,6 +47,7 @@ export const link = (start) => (me.direct ? `https://t.me/${me.username}?startap
 
 const COMMANDS = [['play', 'Pick a game'], ['paw', 'Open a Paw Heist table'], ['deadair', 'Play Dead Air · Easy'], ['howto', 'Dead Air kaise khelein? Baaki: /howto zombie, /howto hide, /howto heist'], ['uno', 'Open an Uno table'], ['ludo', 'Open a Ludo table'], ['snakes', 'Open a Snakes & Ladders table'], ['mafia', 'Open a Mafia table'], ['join', 'Join a table, add its code for a certain one'], ['modes', 'All games and modes'], ['roles', 'Who is who in Mafia'], ['top', 'Leaderboard of this week'], ['rank', 'Your rank card, or as a reply somebody else\'s'], ['profile', 'Your level, coins and items'], ['store', 'Spend your coins'], ['help', 'How it works']];
 const IN_GROUP = [...COMMANDS.slice(0, 9), ['begin', 'Start the game, for the host'], ['invite', 'Call people to the table'], ['skipturn', 'Skip a player who takes too long'], ['leave', 'Leave the table'], ['close', 'Close the table'], ...COMMANDS.slice(9)];
+if (seek.on) { COMMANDS.splice(1, 0, ...seek.PRIVATE); IN_GROUP.splice(1, 0, ...seek.GROUP); }
 const commandList = (list, scope) => ({ commands: list.map(([command, description]) => ({ command, description })), ...(scope ? { scope } : {}) });
 for (const list of [COMMANDS, IN_GROUP]) list.splice(1, 0, ['last', 'Open Last Alive, a 3D survival show'], ['cutline', 'Open Cutline, a live 3D survival show'], ['hollow', 'Open a Hollow table, a night in a haunted hotel']);
 for (const list of [COMMANDS, IN_GROUP]) list.splice(1, 0, ['zombie', 'Open Quiet Hours, sixty doors in a society full of zombies'], ['heist', 'Open Paint Job, thieves and security in a crowded museum'], ['hide', 'Open Act Natural, hide and seek where you turn into anything'], ['respawn', 'Open No Respawn, a 3D team shooter with one life a round']);
@@ -163,7 +165,7 @@ async function openTable(where, game, mode, from, m) {
 }
 async function meet() {
   const m = await api('getMe');
-  Object.assign(me, { id: m.id, username: m.username, direct: !!m.has_main_web_app, inline: !!m.supports_inline_queries });
+  Object.assign(me, { id: m.id, username: m.username, direct: !!m.has_main_web_app, all: !!m.can_read_all_group_messages, inline: !!m.supports_inline_queries });
 }
 
 // Keep the table message in the group up to date, at most once every three seconds.
@@ -185,7 +187,7 @@ hooks.changed = (room, ev) => {
 };
 
 const HOME_TEXT = '<b>Mogger Games</b>\n\nPaw Heist, Dead Air, Uno, Ludo, Snakes & Ladders and Mafia with your friends, live, right here in Telegram.\n\n<blockquote><b>In a group:</b> Send /play and pick a game\n<b>With friends:</b> Share your table link\n<b>Alone:</b> Quick match or the computer</blockquote>'.replace('Snakes & ', 'Snakes &amp; ');
-const GROUP_TEXT = '<b>Mogger Games</b>\n\n<blockquote>/play Pick a game\n/join Join the table\n/begin Start the game\n/invite Call people to the table\n/modes All games and modes\n/top Leaderboard of this group\n/rank Your rank card</blockquote>\n\nDead Air, Uno and Mafia run right here in the chat and in the app. Paw Heist (/paw), Ludo and Snakes &amp; Ladders open in the app. Dead Air samjho /howto · Khelo /deadair easy. Hide and seek samjho /howto hide · Khelo /hide. Museum ki chori samjho /howto heist · Khelo /heist. Zombie wala game samjho /howto zombie · Khelo /zombie';
+const GROUP_TEXT = '<b>Mogger Games</b>\n\n<blockquote>/play Pick a game\n/join Join the table\n/begin Start the game\n/new WordSeek, guess the hidden word\n/invite Call people to the table\n/modes All games and modes\n/top Leaderboard of this group\n/rank Your rank card</blockquote>\n\nDead Air, Uno and Mafia run right here in the chat and in the app. Paw Heist (/paw), Ludo and Snakes &amp; Ladders open in the app. Dead Air samjho /howto · Khelo /deadair easy. Hide and seek samjho /howto hide · Khelo /hide. Museum ki chori samjho /howto heist · Khelo /heist. Zombie wala game samjho /howto zombie · Khelo /zombie';
 const HIDE_TEXT = ['<b>Act Natural · Chhupo ya dhundho</b>',
   'Raat ka film set. Kuch log cheezein ban kar chhupte hain, baaki air gun lekar unhe dhundhte hain.',
   '<b>Kaun kya banega</b> · Har round ke shuru mein game khud randomly chunta hai aur bada likh kar batata hai: You are a hider ya You are a seeker. Khud chunna ho toh host lobby mein We choose dabaye.',
@@ -223,6 +225,7 @@ pickKeys.splice(1, 0, [{ text: 'Cutline', callback_data: 'new:cutline:classic', 
 pickKeys.unshift([{ text: 'Act Natural', callback_data: 'new:act:classic', style: 'primary' }, { text: 'No Respawn', callback_data: 'new:respawn:classic', style: 'primary' }]);
 pickKeys.unshift([{ text: 'Paint Job', callback_data: 'new:gallery:classic', style: 'primary' }]);
 pickKeys.unshift([{ text: 'Quiet Hours · Zombies', callback_data: 'new:quiet:classic', style: 'primary' }]);
+if (seek.on) pickKeys.splice(1, 0, [{ text: 'WordSeek · Guess the word', callback_data: 'w:new', style: 'primary' }]);
 const withHollow = (text) => text.replace('Dead Air, Uno, Ludo', 'Quiet Hours, Paint Job, Act Natural, No Respawn, Last Alive, Cutline, Hollow, Dead Air, Uno, Ludo').replace(/ open in the app\./, ' and Hollow open in the app.').replace(/Ludo and Snakes &amp; Ladders and Hollow/, 'Quiet Hours, Paint Job, Act Natural, No Respawn, Last Alive, Cutline, Hollow, Ludo and Snakes &amp; Ladders');
 
 // A voice chat has just started. In a group that plays already, once a night at most; the message leaves after a minute.
@@ -243,6 +246,7 @@ async function onMessage(m) {
   if (m.new_chat_title && rank.chatOf(m.chat.id)) return rank.meetChat({ ...m.chat, title: m.new_chat_title });
   if (m.video_chat_started && m.chat.type !== 'private') return nightcall(m);
   if (m.from && m.chat.type !== 'private' && (town.hush(m) || airchat.heard(m))) return;
+  if (seek.take(m)) return;
   if (m.from && m.chat.type === 'private' && m.text && m.text[0] !== '/') return town.heard(m);
   const text = m.text || '', cmd = text.match(/^\/([a-z]+)(?:@(\w+))?(?:\s+(\S+))?/i);
   if (!cmd || (cmd[2] && cmd[2].toLowerCase() !== me.username.toLowerCase()) || !m.from || m.from.is_bot) return;
@@ -260,7 +264,7 @@ async function onMessage(m) {
   }
   if (name === 'air' && !arg) arg = 'easy';
   if (name === 'modes') { for (const text of chat.modesText()) await api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', text, ...(m.is_topic_message ? { message_thread_id: m.message_thread_id } : {}) }); return; }
-  if (['top', 'leaderboard', 'ranks', 'lb'].includes(name)) return podium.top(m, arg);
+  if (['top', 'leaderboard', 'ranks'].includes(name)) return podium.top(m, arg);
   if (name === 'rank') return podium.card(m);
   if (name === 'roles') return api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', text: town.rolesText() });
   if (name === 'profile' || name === 'store') {
@@ -284,7 +288,7 @@ async function onMessage(m) {
     if (name === 'start' && /^(b_([0-9a-f]{12}|all)|p_[\w-]{12})$/.test(arg)) return api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', text: arg[0] === 'p' ? '<b>Ready for a duel?</b>\nTap to see their card and challenge them' : '<b>The ranks</b>\nTap to see the whole board', reply_markup: { inline_keyboard: [[open(arg[0] === 'p' ? 'Open the card' : 'Open the ranks', arg)]] } });
     if (name === 'start' && known) return api('sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', text: '<b>Your table is ready</b>\nTap to sit down', reply_markup: { inline_keyboard: [[open('Join the table', arg)]] } });
     if (GAMES[name]) return photo(m.chat.id, name, `<b>${esc(TITLES[name])}</b>\nPick a mode and play`, [[open('Play', `o_${name}`)]]);
-    if (['start', 'help', 'play'].includes(name)) return photo(m.chat.id, 'home', withHollow(HOME_TEXT), [[open('Play')], [{ text: 'Profile', callback_data: 's:open:me' }, { text: 'Store', callback_data: 's:open:home' }], [{ text: 'Ranks', callback_data: 'r:top' }], [{ text: 'Add to a group', url: `https://t.me/${me.username}?startgroup=true` }]]);
+    if (['start', 'help', 'play'].includes(name)) return photo(m.chat.id, 'home', withHollow(HOME_TEXT), [[open('Play')], [{ text: 'Profile', callback_data: 's:open:me' }, { text: 'Store', callback_data: 's:open:home' }], ...(seek.on ? [[{ text: 'WordSeek', callback_data: 'w:new' }, { text: 'Word of the day', callback_data: 'w:daily' }]] : []), [{ text: 'Ranks', callback_data: 'r:top' }], [{ text: 'Add to a group', url: `https://t.me/${me.username}?startgroup=true` }]]);
     return;
   }
   if (Object.hasOwn(GAMES, name)) return openTable(m.chat, name, Object.hasOwn(GAMES[name].modes, arg.toLowerCase()) ? arg.toLowerCase() : 'classic', m.from, m);
@@ -310,6 +314,7 @@ async function dressUp(id) {
 const taps = new Map();
 async function onCallback(q) {
   const old = /^t:again:(\w+?)(?::(\w+))?$/.exec(q.data || '');
+  if (seek.tap(q)) return;
   if (q.data?.startsWith('m:')) return town.tap(q);
   if (q.data?.startsWith('x:')) return chat.closeTap(q);
   if (q.data?.startsWith('a:')) return airchat.tap(q);
@@ -330,7 +335,7 @@ async function onCallback(q) {
 
 // Added to a group: say hello, and give the group its own command list right away.
 async function onMember(u) {
-  const now = u.new_chat_member?.status, was = u.old_chat_member?.status;
+  const now = u.new_chat_member?.status, was = u.old_chat_member?.status; seek.member(u);
   if (!/group$/.test(u.chat.type) || !['member', 'administrator'].includes(now)) return;
   rank.meetChat(u.chat);
   await api('setMyCommands', commandList(IN_GROUP, { type: 'chat', chat_id: u.chat.id })).catch((e) => log(e.message));
@@ -342,7 +347,7 @@ export const sharedBy = (code) => shared.get(code) || null;
 const share = (code, from) => { if (from) { db.login(from); shared.set(code, from.id); if (shared.size > 6000) for (const k of [...shared.keys()].slice(0, 2000)) shared.delete(k); } return code; };
 const onInline = (q) => api('answerInlineQuery', {
   inline_query_id: q.id, cache_time: 0, is_personal: true,
-  results: chat.cards(q) || Object.keys(GAMES).map((g) => {
+  results: seek.shared(q) || chat.cards(q) || Object.keys(GAMES).map((g) => {
     const code = share(Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[b % 31]).join(''), q.from);
     return { type: 'article', id: code, title: TITLES[g], description: 'Open a table in this chat', thumbnail_url: `${cfg.url}/img/${g}-t.jpg`,
       input_message_content: { message_text: `<b>${esc(TITLES[g])}</b>\nA table is open, come and play`, parse_mode: 'HTML' }, reply_markup: { inline_keyboard: [[{ text: 'Join the table', url: link(`g_${g}_${code}`), style: 'primary' }]] } };
@@ -388,6 +393,7 @@ export async function run() {
       log(e.message); await sleep(wait * 1000);
     }
   }
+  seek.serve();
   log(`Bot @${me.username} is on.`, me.direct ? 'Links open the app directly.' : 'Tip: set the main Mini App in BotFather so links open the app directly.', me.inline ? '' : 'Tip: turn on Inline Mode in BotFather to play Uno in group chats.');
   const setup = [['setMyCommands', commandList(COMMANDS)], ['setMyCommands', commandList(COMMANDS, { type: 'all_private_chats' })], ['setMyCommands', commandList(IN_GROUP, { type: 'all_group_chats' })], ['setMyCommands', commandList(IN_GROUP, { type: 'all_chat_administrators' })]];
   if (cfg.url) setup.push(['setChatMenuButton', { menu_button: { type: 'web_app', text: 'Play', web_app: { url: `${cfg.url}/` } } }]);

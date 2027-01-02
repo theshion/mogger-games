@@ -18,6 +18,7 @@ A museum heist, hide and seek, a team shooter and more big 3D games, Paw Heist, 
 | Act Natural | 1 to 16 | Full shoot, Short take, Last one hidden, Lights out |
 | Paint Job | 1 to 12 | The big job, Quick job, Quiet day |
 | Cutline | 1 to 30 | Full show, Short show, One life, Points |
+| WordSeek, in the chat | Everybody | 4, 5 or 6 letters, Word of the day |
 
 - Quick match, private tables with a code and an invite link, or games against the computer
 - House rules and seconds a turn, chosen by the host
@@ -299,6 +300,14 @@ How it runs: the building comes out of one number (`public/js/quiet/tower.js`), 
 | `./games.sh stop` | Stop everything, results are kept |
 
 Already have a web server on ports 80 and 443? Put `LOCAL_PORT=8080` and `DOMAIN=your.domain` in `.env` before the setup. Then only the app starts, on `127.0.0.1:8080`, and your web server has to pass your domain, WebSockets included, to it.
+
+## WordSeek
+
+The word game of the group chat is [WordSeek](https://github.com/binamralamsal/WordSeek) by Binamra Lamsal, MIT License (`wordseek/LICENSE`). Its whole program is in the folder `wordseek`, copied at commit `ac14f51`, and plays through this bot: `/new`, `/new4`, `/new6`, `/end`, `/leaderboard`, `/score`, `/daily` in the private chat, `/seekauth` and the topic settings for admins. `/wordseek` shows its help, `/howto word` explains it in Hinglish.
+
+`./games.sh update` builds it and starts it with its own Postgres and Redis, three small containers called `mogger-games-word…` that are not open to the outside. Points stay over updates. Telegram gives the messages of a bot to one program only, so `server/seek.js` stands in between: it hands WordSeek the commands, the one-word messages of four to six letters and the buttons that are for it, and passes its answers on. The bot has to be an admin in the group to read the guesses. If WordSeek does not start, all other games run without it. Its log: `./games.sh logs word`.
+
+Changed in `wordseek`: no links to the channels, donations and contacts of the other bot; `/help` is called `/wordseek`; the word of the day takes its meaning from the list in the repo if there is no `GEMINI_API_KEYS` in `.env`; `Dockerfile` and `.dockerignore` are new.
 
 ## The owner
 

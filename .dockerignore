@@ -5,4 +5,5 @@ data/
 .git
 test
 tools
+wordseek
 *.md
